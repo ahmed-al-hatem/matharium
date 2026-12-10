@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useStore, type Panel } from './store/project';
 import { useT } from './i18n/i18n';
 import { TopBar } from './components/TopBar';
-import { Stage } from './components/Stage';
 import { AlgebraPanel } from './components/AlgebraPanel';
 import { ToolsPanel } from './components/ToolsPanel';
 import { TablePanel } from './components/TablePanel';
@@ -16,13 +15,12 @@ import { ContextMenuHost } from './components/ContextMenu';
 import { Icon } from './components/Icons';
 import { openProject, saveProject } from './io/fileio';
 import { applyUpdate } from './io/pwa';
+import { APPS } from './apps/registry';
+import { LoadBoundary } from './components/LoadBoundary';
 
-const RAIL: { id: Panel; icon: () => JSX.Element; in3d: boolean }[] = [
-  { id: 'algebra', icon: Icon.algebra, in3d: true },
-  { id: 'tools', icon: Icon.tools, in3d: true },
-  { id: 'table', icon: Icon.table, in3d: false },
-  { id: 'spreadsheet', icon: Icon.sheet, in3d: false },
-];
+const PANEL_ICONS: Record<Panel, () => JSX.Element> = {
+  algebra: Icon.algebra, tools: Icon.tools, table: Icon.table, spreadsheet: Icon.sheet,
+};
 
 const isTyping = (e: KeyboardEvent) => {
   const el = e.target as HTMLElement;
@@ -90,14 +88,16 @@ export default function App() {
   }, [lang]);
 
   const st = useStore.getState();
-  const rail = RAIL.filter((r) => mode !== '3d' || r.in3d);
+  const app = APPS[mode];
+  const Main = app.Main;
+  const shownPanel = panel && app.rail.includes(panel) ? panel : null;
 
   return (
     <div className="app">
       <TopBar onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} />
       <div className="main">
-        <nav className="rail" aria-label="Views">
-          {rail.map(({ id, icon: Ic }) => (
+        <nav className={`rail${app.rail.length ? '' : ' empty'}`} aria-label="Views">
+          {app.rail.map((id) => ({ id, icon: PANEL_ICONS[id] })).map(({ id, icon: Ic }) => (
             <button key={id} className={panel === id ? 'active' : ''} onClick={() => st.setPanel(panel === id ? null : id)} aria-pressed={panel === id}>
               <Ic />{t(`panel.${id}`)}
             </button>
@@ -105,19 +105,19 @@ export default function App() {
           <div className="spacer hide-sm" />
           <button className="hide-sm" onClick={() => setHelp(true)} style={{ marginBottom: 16 }}><Icon.help />{t('help').split(' ')[0]}</button>
         </nav>
-        {panel && (
-          <aside className="panel" style={{ ['--panel-w' as string]: `${width}px` }} aria-label={t(`panel.${panel}`)}>
-            {panel === 'algebra' && <AlgebraPanel />}
-            {panel === 'tools' && <ToolsPanel />}
-            {panel === 'table' && <TablePanel />}
-            {panel === 'spreadsheet' && <SpreadsheetPanel />}
+        {shownPanel && (
+          <aside className="panel" style={{ ['--panel-w' as string]: `${width}px` }} aria-label={t(`panel.${shownPanel}`)}>
+            {shownPanel === 'algebra' && <AlgebraPanel />}
+            {shownPanel === 'tools' && <ToolsPanel />}
+            {shownPanel === 'table' && <TablePanel />}
+            {shownPanel === 'spreadsheet' && <SpreadsheetPanel />}
             <div className="panel-resize" onPointerDown={() => { resizing.current = true; document.body.style.cursor = 'col-resize'; }} role="separator" aria-orientation="vertical" />
           </aside>
         )}
-        <Stage />
+        <LoadBoundary resetKey={mode}><Suspense fallback={<section className="stage" />}><Main /></Suspense></LoadBoundary>
         {propsIds && <PropertiesPanel ids={propsIds} />}
       </div>
-      {keyboardOpen && <MathKeyboard />}
+      {keyboardOpen && app.keyboard && <MathKeyboard />}
       {settingsTab && <SettingsDialog tab={settingsTab} />}
       <ContextMenuHost />
       {help && <HelpDialog onClose={() => setHelp(false)} />}

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { APP_IDS, APPS, appList, isAppId, panelFor, retryImport } from './registry';
+import { translate } from '../i18n/i18n';
+
+const PANELS = ['algebra', 'tools', 'table', 'spreadsheet'];
+const TABS = ['general', 'graphics', '3d'];
+
+describe('app registry', () => {
+  it('registers the six apps of the suite once each, in switcher order', () => {
+    expect(APP_IDS).toEqual(['graphing', 'geometry', '3d', 'cas', 'probability', 'scientific']);
+    expect(appList.map((a) => a.id)).toEqual([...APP_IDS]);
+    for (const id of APP_IDS) expect(APPS[id].id).toBe(id);
+  });
+
+  it('every app has a title, short name and description in English and Arabic', () => {
+    for (const id of APP_IDS) for (const part of ['title', 'short', 'desc']) {
+      const key = `app.${id}.${part}`;
+      const en = translate('en', key), ar = translate('ar', key);
+      expect(en, key).not.toBe(key);
+      expect(ar, key).not.toBe(en);
+      expect(ar, key).toMatch(/[؀-ۿ]/);
+    }
+  });
+
+  it('rail sections, default section and settings tabs are valid', () => {
+    for (const app of appList) {
+      for (const p of app.rail) expect(PANELS).toContain(p);
+      expect(new Set(app.rail).size).toBe(app.rail.length);
+      if (app.defaultPanel) expect(app.rail).toContain(app.defaultPanel);
+      else expect(app.rail).toEqual([]);
+      expect(app.settings[0]).toBe('general');
+      for (const tab of app.settings) expect(TABS).toContain(tab);
+      expect(typeof app.icon).toBe('function');
+      expect(app.Main).toBeTruthy();
+    }
+  });
+
+  it('apps that are not built yet have no rail and no keyboard', () => {
+    for (const id of ['cas', 'probability', 'scientific'] as const) {
+      expect(APPS[id].ready).toBe(false);
+      expect(APPS[id].rail).toEqual([]);
+      expect(APPS[id].keyboard).toBeNull();
+      expect(APPS[id].graphics).toBe(false);
+    }
+    for (const id of ['graphing', 'geometry', '3d'] as const) expect(APPS[id].ready).toBe(true);
+  });
+
+  it('isAppId accepts only registered ids', () => {
+    expect(isAppId('cas')).toBe(true);
+    expect(isAppId('3d')).toBe(true);
+    for (const x of ['CAS', 'foo', '', null, 3, undefined]) expect(isAppId(x)).toBe(false);
+  });
+
+  it('panelFor keeps the open section where the app has it', () => {
+    expect(panelFor(APPS.graphing, 'table')).toBe('table');
+    expect(panelFor(APPS['3d'], 'table')).toBe('algebra');
+    expect(panelFor(APPS['3d'], 'tools')).toBe('tools');
+    expect(panelFor(APPS.geometry, 'algebra')).toBe('tools'); // geometry always opens on its tools
+    expect(panelFor(APPS.graphing, null)).toBe('algebra');
+    expect(panelFor(APPS.cas, 'algebra')).toBeNull();
+  });
+});
+
+describe('retryImport', () => {
+  it('tries again after a failed load and gives up after the last try', async () => {
+    let calls = 0;
+    const flaky = () => (++calls < 3 ? Promise.reject(new Error('net')) : Promise.resolve('ok'));
+    await expect(retryImport(flaky, 3, 1)).resolves.toBe('ok');
+    expect(calls).toBe(3);
+    calls = 0;
+    await expect(retryImport(() => { calls++; return Promise.reject(new Error('down')); }, 2, 1)).rejects.toThrow('down');
+    expect(calls).toBe(2);
+  });
+});

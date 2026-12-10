@@ -2,8 +2,15 @@ import { useCallback } from 'react';
 import { useStore } from '../store/project';
 
 const en: Record<string, string> = {
-  'mode.graphing': 'Graphing Calculator', 'mode.geometry': 'Geometry', 'mode.3d': '3D Calculator',
-  'modeShort.graphing': 'Graphing', 'modeShort.geometry': 'Geometry', 'modeShort.3d': '3D Graphing',
+  'app.graphing.title': 'Graphing Calculator', 'app.graphing.short': 'Graphing', 'app.graphing.desc': 'Graph functions, solve equations, plot data',
+  'app.geometry.title': 'Geometry', 'app.geometry.short': 'Geometry', 'app.geometry.desc': 'Construct points, lines, circles and polygons',
+  'app.3d.title': '3D Calculator', 'app.3d.short': '3D Graphing', 'app.3d.desc': 'Plot surfaces, curves and solids in 3D',
+  'app.cas.title': 'CAS Calculator', 'app.cas.short': 'CAS', 'app.cas.desc': 'Simplify, factor, solve and differentiate symbolically',
+  'app.probability.title': 'Probability Calculator', 'app.probability.short': 'Probability', 'app.probability.desc': 'Distributions, probabilities and statistics',
+  'app.scientific.title': 'Scientific Calculator', 'app.scientific.short': 'Scientific', 'app.scientific.desc': 'Everyday and scientific calculations',
+  apps: 'Apps', switchApp: 'Switch app', soon: 'Soon', comingSoon: 'Coming soon',
+  'comingSoon.body': 'This calculator is being built. Meanwhile, open one of these:',
+  loadFailed: 'This part of Matharium could not be loaded. Check the connection and reload.',
   'panel.algebra': 'Algebra', 'panel.tools': 'Tools', 'panel.table': 'Table', 'panel.spreadsheet': 'Spreadsheet',
   input: 'Input…', file: 'File', new: 'New', open: 'Open…', save: 'Save', saveAs: 'Save as…',
   exportPng: 'Export image (PNG)', exportSvg: 'Export vector (SVG)', exportCsv: 'Export table (CSV)', exportSheetCsv: 'Export spreadsheet (CSV)',
@@ -123,8 +130,15 @@ const en: Record<string, string> = {
 };
 
 const ar: Record<string, string> = {
-  'mode.graphing': 'الآلة الحاسبة البيانية', 'mode.geometry': 'الهندسة', 'mode.3d': 'الحاسبة ثلاثية الأبعاد',
-  'modeShort.graphing': 'الرسم البياني', 'modeShort.geometry': 'الهندسة', 'modeShort.3d': 'الرسم ثلاثي الأبعاد',
+  'app.graphing.title': 'الآلة الحاسبة البيانية', 'app.graphing.short': 'الرسم البياني', 'app.graphing.desc': 'ارسم الدوال وحُلّ المعادلات ومثّل البيانات',
+  'app.geometry.title': 'الهندسة', 'app.geometry.short': 'الهندسة', 'app.geometry.desc': 'أنشئ النقاط والمستقيمات والدوائر والمضلعات',
+  'app.3d.title': 'الحاسبة ثلاثية الأبعاد', 'app.3d.short': 'الرسم ثلاثي الأبعاد', 'app.3d.desc': 'ارسم السطوح والمنحنيات والمجسمات في الفضاء',
+  'app.cas.title': 'حاسبة الجبر الرمزي', 'app.cas.short': 'الجبر الرمزي', 'app.cas.desc': 'بسّط وحلّل وحُلّ واشتقّ رمزيًا',
+  'app.probability.title': 'حاسبة الاحتمالات', 'app.probability.short': 'الاحتمالات', 'app.probability.desc': 'التوزيعات والاحتمالات والإحصاء',
+  'app.scientific.title': 'الحاسبة العلمية', 'app.scientific.short': 'العلمية', 'app.scientific.desc': 'العمليات الحسابية اليومية والعلمية',
+  apps: 'التطبيقات', switchApp: 'تبديل التطبيق', soon: 'قريبًا', comingSoon: 'قريبًا',
+  'comingSoon.body': 'هذه الحاسبة قيد الإنشاء. يمكنك الآن فتح أحد هذه التطبيقات:',
+  loadFailed: 'تعذّر تحميل هذا الجزء من Matharium. تحقّق من الاتصال ثم أعد التحميل.',
   'panel.algebra': 'الجبر', 'panel.tools': 'الأدوات', 'panel.table': 'الجدول', 'panel.spreadsheet': 'الجدول الحسابي',
   input: 'إدخال…', file: 'ملف', new: 'جديد', open: 'فتح…', save: 'حفظ', saveAs: 'حفظ باسم…',
   exportPng: 'تصدير صورة (PNG)', exportSvg: 'تصدير متجه (SVG)', exportCsv: 'تصدير الجدول (CSV)', exportSheetCsv: 'تصدير الجدول الحسابي (CSV)',

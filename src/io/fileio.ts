@@ -174,7 +174,7 @@ export function loadFromHash(): boolean {
   if (!m) return false;
   try {
     const p = JSON.parse(decodeURIComponent(escape(atob(m[1])))) as ProjectFile;
-    if (p.app === 'matharium') { useStore.getState().load(p, 'Shared'); history.replaceState(null, '', location.pathname); return true; }
+    if (p.app === 'matharium') { useStore.getState().load(p, 'Shared'); history.replaceState(null, '', `${location.pathname}#/${useStore.getState().mode}`); return true; }
   } catch { /* ignore */ }
   return false;
 }
@@ -194,7 +194,7 @@ export function startAutosave() {
   let t: number | undefined;
   useStore.subscribe((s, prev) => {
     if (s.settings.lang !== prev.settings.lang) try { localStorage.setItem('matharium.lang', s.settings.lang); } catch { /* ignore */ }
-    if (s.objects === prev.objects && s.sheet === prev.sheet && s.view === prev.view && s.mode === prev.mode && s.settings === prev.settings) return;
+    if (s.objects === prev.objects && s.sheet === prev.sheet && s.view === prev.view && s.mode === prev.mode && s.settings === prev.settings && s.data === prev.data) return;
     clearTimeout(t);
     t = window.setTimeout(() => {
       try { localStorage.setItem(AUTOSAVE, JSON.stringify({ project: s.toFile(), fileName: s.fileName })); } catch { /* ignore */ }

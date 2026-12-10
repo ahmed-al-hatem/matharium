@@ -5,10 +5,14 @@ import { startAutosave } from './io/fileio';
 import { initPwa } from './io/pwa';
 import { useStore } from './store/project';
 import { startAnimator } from './store/animate';
+import { startRouter } from './apps/route';
+import { preloadMain } from './apps/registry';
 import './styles/fonts.css';
 import './styles/app.css';
 
+preloadMain();
 startAutosave();
+startRouter();
 initPwa();
 startAnimator();
 // exposes the store to the Playwright suite (dev server only)

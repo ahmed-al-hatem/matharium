@@ -100,6 +100,40 @@ html[dir='rtl'] .app-title { font-family: var(--font-ui-ar); }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
 .menu kbd { margin-inline-start: auto; font-family: var(--font-mono); font-size: 11px; color: var(--text-muted-axes); }
 
+/* app switcher */
+.app-switch { position: relative; }
+.app-menu { width: 340px; max-width: calc(100vw - 20px); }
+.app-menu button { align-items: flex-start; padding: 10px 12px; }
+.app-menu button:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: -2px; }
+.app-menu button.active { background: var(--accent-soft); }
+.app-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--bg-hover); color: var(--text-highlight); }
+.app-menu button.active .app-ic { color: var(--accent-blue); }
+.app-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app-name { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--text-highlight); }
+.app-menu button.active .app-name { color: var(--accent-blue); }
+.app-desc { font-size: 12px; line-height: 1.35; color: var(--text-muted-axes); }
+.soon-badge {
+  font-size: 10px; font-weight: 500; letter-spacing: .4px; text-transform: uppercase; padding: 1px 7px; border-radius: 999px;
+  color: var(--curve-mustard); border: 1px solid currentColor; margin-inline-start: 6px; line-height: 16px;
+}
+.drawer .soon-badge { margin-inline-start: auto; }
+
+/* an app that is not built yet */
+.coming-soon { display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--bg-canvas); }
+.soon-card { max-width: 440px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.soon-icon { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: var(--bg-raised); border: 1px solid var(--line-strong); color: var(--accent-blue); }
+.soon-icon .icon { width: 40px; height: 40px; }
+.soon-card h1 { margin: 6px 0 0; font-weight: 500; font-size: 26px; color: var(--text-ui-white); }
+.soon-desc { margin: 0; color: var(--text-equation); }
+.soon-badge.big { font-size: 12px; padding: 3px 12px; margin: 6px 0 0; }
+.soon-body { margin: 10px 0 0; font-size: 13px; color: var(--text-muted-axes); }
+.soon-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.soon-app {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong);
+  color: var(--text-highlight);
+}
+.soon-app:hover { background: var(--bg-hover); color: var(--text-ui-white); }
+
 .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 60; }
 .drawer {
   position: fixed; top: 0; bottom: 0; inset-inline-start: 0; width: 300px; max-width: 86vw; background: var(--bg-pure-black);
@@ -469,6 +503,9 @@ html[dir='rtl'] .props-panel h2 { padding: 10px 16px 10px 8px; }
   .keyboard { padding: 8px 8px 10px; }
   .help-grid { grid-template-columns: 1fr; }
   .rail button { font-size: 11px; }
+  .rail.empty { display: none; }
+  .app-switch { position: static; }
+  .app-menu { position: fixed; top: calc(var(--topbar-h) + 4px); inset-inline: 8px; width: auto; max-width: none; max-height: calc(100vh - var(--topbar-h) - 16px); overflow: auto; }
   .props-panel { position: absolute; inset-inline: 0; top: 0; width: auto; max-width: none; height: 62%; border-inline-start: 0; border-bottom: 1px solid var(--line-strong); box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 30; }
 }
 @media (max-width: 560px) {

@@ -41,6 +41,12 @@ export const Icon = {
   graph: () => <I><path d="M3 20c4-14 7-14 9-8s5 6 9-8" /></I>,
   geometry: () => <I><path d="M4 19 12 5l8 14z" /><circle cx="12" cy="5" r="1.5" fill="currentColor" /></I>,
   cube: () => <I><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z" /><path d="m4 7.5 8 4.5 8-4.5M12 12v9" /></I>,
+  /** Symbolic algebra: an x and an equals sign between brackets. */
+  cas: () => <I><path d="M6 4H4v16h2M18 4h2v16h-2" /><path d="m8 9 4 6M12 9l-4 6M14.5 10.5h3M14.5 13.5h3" /></I>,
+  /** Probability: a bell curve over an axis with one tail shaded. */
+  probability: () => <I><path d="M3 19h18" /><path d="M3 18.5c3 0 4-11 9-11s6 11 9 11" /><path d="M15.6 11.5c1 2.6 1.9 7 5.4 7.5h-5.4z" fill="currentColor" stroke="none" opacity=".55" /></I>,
+  /** Scientific calculator: display above a keypad. */
+  scientific: () => <I><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 6.5h8v3H8z" /><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01" strokeWidth={2.4} /></I>,
   label: () => <I><path d="M4 7h16M4 12h10M4 17h7" /></I>,
   template: () => <I><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M4 10h16M10 10v10" /></I>,
   print: () => <I><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2" /><path d="M7 14h10v6H7z" /></I>,

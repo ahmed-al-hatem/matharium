@@ -38,7 +38,7 @@ export function TemplatesDialog({ onClose }: { onClose(): void }) {
         {TEMPLATES.map(({ id, project }) => (
           <button key={id} className="tpl-card" data-template={id} onClick={() => open(project, project.meta!.title[lang])}>
             <Thumb project={project} />
-            <span className="tpl-mode">{t(`modeShort.${project.mode}`)}</span>
+            <span className="tpl-mode">{t(`app.${project.mode}.short`)}</span>
             <strong>{project.meta!.title[lang]}</strong>
             <span className="tpl-desc">{project.meta!.description[lang]}</span>
           </button>
@@ -51,7 +51,7 @@ export function TemplatesDialog({ onClose }: { onClose(): void }) {
           <div key={u.id} className="tpl-card user" data-user-template={u.title}>
             <button className="tpl-open" onClick={() => open(u.project, u.title)}>
               <Thumb project={u.project} />
-              <span className="tpl-mode">{t(`modeShort.${u.project.mode}`)}</span>
+              <span className="tpl-mode">{t(`app.${u.project.mode}.short`)}</span>
               <strong dir="auto">{u.title}</strong>
             </button>
             <button className="icon-btn tpl-del" aria-label={`${t('delete')} ${u.title}`} title={t('delete')}

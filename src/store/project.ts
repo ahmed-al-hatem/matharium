@@ -2,11 +2,13 @@ import { create } from 'zustand';
 import { categorize, splitDefinition } from '../math/parser';
 import { missingSymbols } from '../math/engine';
 import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Vec3 } from '../math/types';
+import { APPS, isAppId, panelFor, type AppId } from '../apps/registry';
 
 export const PALETTE = ['#E45B45', '#6DC4AA', '#E1B549', '#3282F6'];
 export const EXTRA_COLORS = ['#DCDCDC', '#B07CE8', '#E87CB0', '#8FCB5A'];
 
-export type Mode = 'graphing' | 'geometry' | '3d';
+/** The open app of the suite (see src/apps/registry.ts). */
+export type Mode = AppId;
 export type Panel = 'algebra' | 'tools' | 'table' | 'spreadsheet';
 export type ToolId =
   | 'move' | 'point' | 'pointOn' | 'segment' | 'line' | 'ray' | 'vector' | 'polygon' | 'circle' | 'circle3'
@@ -37,13 +39,19 @@ export interface Settings {
 
 interface Snapshot { objects: MObj[]; sheet: Record<string, string> }
 
-/** What each mode (graphing / geometry / 3D) keeps for itself while another mode is open. */
-export interface Workspace { objects: MObj[]; sheet: Record<string, string>; view: View; table: TableCfg }
+/** What each app keeps for itself while another app is open. */
+export interface Workspace {
+  objects: MObj[]; sheet: Record<string, string>; view: View; table: TableCfg;
+  /** The app's own state (e.g. calculator history), checked by its registry entry's migrateData. */
+  data?: unknown;
+}
 
 export interface ProjectFile {
-  app: 'matharium'; version: 5; mode: Mode; view: View; settings: Omit<Settings, 'lang'>;
+  app: 'matharium'; version: 6; mode: Mode; view: View; settings: Omit<Settings, 'lang'>;
   objects: MObj[]; sheet: Record<string, string>; table: TableCfg;
-  /** The other modes' workspaces (the current mode's lives in the fields above). */
+  /** The current app's own state (see Workspace.data). */
+  data?: unknown;
+  /** The other apps' workspaces (the current app's lives in the fields above). */
   workspaces?: Partial<Record<Mode, Workspace>>;
   /** Lesson templates only: what the "New from template" dialog shows. */
   meta?: TemplateMeta;
@@ -68,9 +76,17 @@ export const DEFAULT_SETTINGS: Settings = {
 /**
  * File versions: v1 had boolean labels and shared 2D/3D axes and grid; v2 split them; v3 added grid type and projection;
  * v4 added the optional per-object `fixed` flag (older objects simply lack it, so objects need no migration);
- * v5 added the object properties (caption, label text, style, equation form, digits, show-if condition, layer), checked by migrateObjects.
+ * v5 added the object properties (caption, label text, style, equation form, digits, show-if condition, layer), checked by migrateObjects;
+ * v6 made it a suite: `mode` and the workspace keys may name any app in the registry, and each workspace may carry the
+ * app's own `data`. Older files need nothing new; an unknown app falls back to graphing and unknown workspaces are dropped.
  */
-export const FILE_VERSION = 5;
+export const FILE_VERSION = 6;
+
+/** A file's app, or graphing when the file names one this version does not know. */
+export const migrateMode = (m: unknown): Mode => (isAppId(m) ? m : 'graphing');
+
+/** An app's saved data, kept only if the app knows how to read it. */
+export const migrateData = (mode: Mode, raw: unknown): unknown => (raw === undefined ? undefined : APPS[mode].migrateData?.(raw));
 
 /** Bring settings from any file version up to the current one. */
 export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<Settings, 'lang'> {
@@ -126,6 +142,8 @@ export function labelDefault(s: Pick<Settings, 'labels'>, mode: Mode, isPoint: b
 interface State {
   mode: Mode;
   objects: MObj[];
+  /** The current app's own state (undefined for apps without one). */
+  data: unknown;
   sheet: Record<string, string>;
   view: View;
   settings: Settings;
@@ -157,6 +175,8 @@ interface State {
   autoRotate: boolean;
 
   setMode(m: Mode): void;
+  /** Replace the current app's own state (marks the project changed). */
+  setData(data: unknown): void;
   setPanel(p: Panel | null): void;
   setTool(t: ToolId): void;
   select(id: string | null): void;
@@ -255,6 +275,7 @@ export const useStore = create<State>((set, get) => {
   return {
     mode: 'graphing',
     objects: [],
+    data: undefined,
     sheet: {},
     view: { ...DEFAULT_VIEW },
     settings: { ...DEFAULT_SETTINGS },
@@ -281,26 +302,29 @@ export const useStore = create<State>((set, get) => {
 
     setMode(mode) {
       const s = get();
-      if (mode === s.mode) return;
+      if (mode === s.mode || !isAppId(mode)) return;
       get().stopAll();
-      // each mode has its own objects, sheet, view and history; park the current one and bring back the target's
-      const parked: ParkedWorkspace = { objects: s.objects, sheet: s.sheet, view: s.view, table: s.table, past: s.past, future: s.future };
-      const next = s.workspaces[mode] ?? { objects: [], sheet: {}, view: { ...DEFAULT_VIEW }, table: { ...DEFAULT_TABLE }, past: [], future: [] };
+      // each app has its own objects, sheet, view, data and history; park the current one and bring back the target's
+      const parked: ParkedWorkspace = { objects: s.objects, sheet: s.sheet, view: s.view, table: s.table, data: s.data, past: s.past, future: s.future };
+      const next = s.workspaces[mode] ?? { objects: [], sheet: {}, view: { ...DEFAULT_VIEW }, table: { ...DEFAULT_TABLE }, data: undefined, past: [], future: [] };
       const workspaces = { ...s.workspaces, [s.mode]: parked };
       delete workspaces[mode];
+      const app = APPS[mode];
       set({
         mode,
         workspaces,
         ...next,
+        data: next.data,
         selectedId: null,
         editingId: null,
         propsIds: null,
         tool: 'move',
-        panel: mode === 'geometry' ? 'tools' : s.panel === 'table' || s.panel === 'spreadsheet' ? (mode === '3d' ? 'algebra' : s.panel) : s.panel ?? 'algebra',
-        settings: mode === '3d' ? s.settings : { ...s.settings, grid: mode !== 'geometry', axes: mode !== 'geometry' },
+        panel: panelFor(app, s.panel),
+        settings: { ...s.settings, ...app.onEnter },
         traces: {},
       });
     },
+    setData: (data) => set({ data, dirty: true }),
     setPanel: (panel) => set({ panel }),
     setTool: (tool) => set({ tool }),
     select: (selectedId) => set({ selectedId }),
@@ -313,7 +337,8 @@ export const useStore = create<State>((set, get) => {
     },
     setSettings: (p) => set({ settings: { ...get().settings, ...p } }),
     setKeyboard: (keyboardOpen) => set({ keyboardOpen }),
-    openSettings: (tab) => set({ settingsTab: tab ?? (get().mode === '3d' ? '3d' : 'graphics') }),
+    // by default the most specific tab the app has (3D for 3D, Graphics for 2D, General otherwise)
+    openSettings: (tab) => set({ settingsTab: tab ?? APPS[get().mode].settings[APPS[get().mode].settings.length - 1] }),
     closeSettings: () => set({ settingsTab: null }),
     openProperties: (ids) => set({ propsIds: ids }),
     closeProperties: () => set({ propsIds: null }),
@@ -445,18 +470,21 @@ export const useStore = create<State>((set, get) => {
     },
     load(p, fileName) {
       get().stopAll();
+      const mode = migrateMode(p.mode);
       set({
         traces: {},
-        mode: p.mode ?? 'graphing',
+        mode,
         objects: migrateObjects(p.objects),
         sheet: p.sheet ?? {},
         view: p.view ?? { ...DEFAULT_VIEW },
+        data: migrateData(mode, p.data),
         settings: { ...migrateSettings(p.settings as Record<string, unknown> | undefined), lang: get().settings.lang },
         table: p.table ?? get().table,
         workspaces: Object.fromEntries(Object.entries(p.workspaces ?? {})
-          .filter(([m]) => m !== (p.mode ?? 'graphing'))
-          .map(([m, w]) => [m, { ...w, objects: migrateObjects(w.objects), past: [], future: [] }])),
+          .filter(([m, w]) => isAppId(m) && m !== mode && w)
+          .map(([m, w]) => [m, { ...w, objects: migrateObjects(w.objects), data: migrateData(m as Mode, w.data), past: [], future: [] }])),
         past: [], future: [], dirty: false, selectedId: null, editingId: null, propsIds: null,
+        panel: panelFor(APPS[mode], get().panel),
         fileName: fileName ?? get().fileName,
         homeToken: get().homeToken + 1,
       });
@@ -465,21 +493,22 @@ export const useStore = create<State>((set, get) => {
       get().stopAll();
       set({
         traces: {},
-        objects: [], sheet: {}, view: { ...DEFAULT_VIEW }, past: [], future: [], dirty: false,
+        objects: [], sheet: {}, data: undefined, view: { ...DEFAULT_VIEW }, past: [], future: [], dirty: false,
         selectedId: null, editingId: null, propsIds: null, fileName: 'Untitled', table: { ...DEFAULT_TABLE }, workspaces: {},
         homeToken: get().homeToken + 1,
-        // geometry starts on a blank sheet, like switching into it does
-        ...(get().mode === 'geometry' ? { settings: { ...get().settings, grid: false, axes: false } } : {}),
+        // a new project starts with the app's own settings, like switching into it does (geometry: a blank sheet)
+        settings: { ...get().settings, ...APPS[get().mode].onEnter },
       });
     },
     toFile() {
       const s = get();
       const workspaces = Object.fromEntries(Object.entries(s.workspaces)
-        .filter(([, w]) => w.objects.length || Object.keys(w.sheet).length)
-        .map(([m, w]) => [m, { objects: w.objects, sheet: w.sheet, view: w.view, table: w.table }]));
+        .filter(([, w]) => w.objects.length || Object.keys(w.sheet).length || w.data !== undefined)
+        .map(([m, w]) => [m, { objects: w.objects, sheet: w.sheet, view: w.view, table: w.table, ...(w.data !== undefined ? { data: w.data } : {}) }]));
       const { lang: _lang, ...settings } = s.settings;
       return {
         app: 'matharium', version: FILE_VERSION, mode: s.mode, view: s.view, settings, objects: s.objects, sheet: s.sheet, table: s.table,
+        ...(s.data !== undefined ? { data: s.data } : {}),
         ...(Object.keys(workspaces).length ? { workspaces } : {}),
       };
     },

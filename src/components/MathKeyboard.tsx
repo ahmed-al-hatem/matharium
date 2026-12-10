@@ -3,6 +3,7 @@ import { useStore } from '../store/project';
 import { useT } from '../i18n/i18n';
 import { getTarget } from './MathField';
 import { Icon } from './Icons';
+import { APPS } from '../apps/registry';
 
 type Act = 'bs' | 'left' | 'right' | 'enter' | 'space' | 'shift';
 interface Key { label: string; ins?: string; back?: number; cls?: string; act?: Act; span?: number; aria?: string }
@@ -91,7 +92,7 @@ export function MathKeyboard() {
   // shift: one letter, or caps lock after a double tap (like phone keyboards)
   const [shift, setShift] = useState<'off' | 'once' | 'lock'>('off');
   const lastShift = useRef(0);
-  const is3d = useStore((s) => s.mode === '3d');
+  const is3d = useStore((s) => APPS[s.mode].keyboard === '3d');
   const close = () => useStore.getState().setKeyboard(false);
 
   const pressShift = () => {
