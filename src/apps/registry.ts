@@ -2,6 +2,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import { Icon } from '../components/Icons';
 // type-only: the store imports this registry, so nothing here may import the store at run time
 import type { Panel, Settings, SettingsTab } from '../store/project';
+import { migrateProbData } from './probability/data';
 
 /**
  * The calculator suite. Everything that differs between apps lives here, so adding an app
@@ -50,6 +51,7 @@ export function retryImport<T>(load: () => Promise<T>, tries = 3, wait = 400): P
 
 const loadStage = () => retryImport(() => import('../components/Stage')).then((m) => ({ default: m.Stage }));
 const Stage = lazy(loadStage);
+const Probability = lazy(() => retryImport(() => import('./probability/ProbabilityApp')).then((m) => ({ default: m.ProbabilityApp })));
 const ComingSoon = lazy(() => retryImport(() => import('../components/ComingSoon')).then((m) => ({ default: m.ComingSoon })));
 
 /** Start fetching the graph view right away (it is what most apps show), in parallel with the first render. */
@@ -74,7 +76,10 @@ export const APPS: Record<AppId, AppDef> = {
     settings: ['general', 'graphics', '3d'], ready: true,
   },
   cas: soon('cas', Icon.cas),
-  probability: soon('probability', Icon.probability),
+  probability: {
+    id: 'probability', icon: Icon.probability, rail: [], defaultPanel: null, Main: Probability, keyboard: null, graphics: false,
+    settings: ['general'], ready: true, migrateData: migrateProbData,
+  },
   scientific: soon('scientific', Icon.scientific),
 };
 

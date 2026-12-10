@@ -7,7 +7,7 @@ const APPS: { id: string; label: AppLabel; title: string; ready: boolean; input?
   { id: 'geometry', label: 'Geometry', title: 'Geometry', ready: true, input: 'A = (1, 2)' },
   { id: '3d', label: '3D Graphing', title: '3D Calculator', ready: true, input: 'z = x y' },
   { id: 'cas', label: 'CAS', title: 'CAS Calculator', ready: false },
-  { id: 'probability', label: 'Probability', title: 'Probability Calculator', ready: false },
+  { id: 'probability', label: 'Probability', title: 'Probability Calculator', ready: true },
   { id: 'scientific', label: 'Scientific', title: 'Scientific Calculator', ready: false },
 ];
 
@@ -17,7 +17,8 @@ async function expectApp(page: Page, app: (typeof APPS)[number]) {
   await expect(page.locator('.app-title')).toHaveText(app.title);
   await expect.poll(() => hash(page)).toBe(`#/${app.id}`);
   expect((await state(page)).mode).toBe(app.id);
-  if (app.ready) await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
+  if (app.id === 'probability') await expect(page.locator('.prob-app .pp-plot svg')).toBeVisible();
+  else if (app.ready) await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
   else {
     await expect(page.getByRole('heading', { name: app.title })).toBeVisible();
     await expect(page.locator('.coming-soon')).toContainText('Coming soon');

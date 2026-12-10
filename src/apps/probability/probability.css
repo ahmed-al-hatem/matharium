@@ -1,0 +1,96 @@
+/* Probability calculator. Colors and fonts only from the design tokens in src/styles/app.css. */
+.prob-app { display: flex; flex-direction: column; overflow: auto; }
+.prob-head { position: sticky; top: 0; z-index: 2; background: var(--bg-canvas); padding: 10px 18px 0; padding-inline-end: 72px; }
+.prob-head .tabs { margin: 0; }
+.prob-head .tabs button { font-size: 15px; }
+.prob-app .stage-gear { top: 10px; }
+.prob-body { padding: 16px 18px 28px; }
+
+.pp-dist, .pp-stats { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.pp-controls { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.pp-view { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+.pp-row { display: flex; flex-direction: column; gap: 6px; }
+.pp-label { font-size: 12px; color: var(--text-muted-axes); text-transform: uppercase; letter-spacing: .04em; }
+.pp-select { font-size: 14px; padding: 8px; background: var(--bg-raised); }
+.pp-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pp-param { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; }
+.pp-sym { font-family: var(--font-math); font-style: italic; font-size: 17px; color: var(--text-highlight); min-width: 1.6em; text-align: center; }
+.pp-param .field { font-size: 14px; padding: 7px 8px; }
+.pp-pname { grid-column: 2; font-size: 11px; color: var(--text-muted-axes); margin-top: 2px; }
+.pp-error { margin: 0; color: var(--curve-coral); font-size: 13px; }
+.pp-note { margin: 0; font-size: 12px; }
+
+.pp-modes { display: inline-flex; gap: 4px; padding: 3px; background: var(--bg-raised); border: 1px solid var(--line); border-radius: 10px; align-self: flex-start; }
+.pp-modes button { width: 46px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--text-muted-axes); }
+.pp-modes button:hover { background: var(--bg-hover); color: var(--text-highlight); }
+.pp-modes button.active { background: var(--accent-soft); color: var(--accent-blue); }
+
+.pp-result { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-family: var(--font-math); font-size: 19px; color: var(--text-ui-white);
+  background: var(--bg-raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.pp-x { font-style: italic; }
+.pp-op, .pp-p { color: var(--text-equation); }
+.pp-result .field { width: 92px; font-size: 15px; padding: 6px 7px; }
+.pp-result .pp-prob { width: 112px; color: var(--accent-blue); font-weight: 600; }
+output.pp-prob { font-family: var(--font-mono); font-size: 15px; padding: 6px 2px; }
+
+.pp-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; }
+.pp-options .check { padding: 4px 0; }
+.pp-digits { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-equation); }
+.pp-digits .field { width: auto; min-width: 58px; }
+.pp-digits .pp-level { width: 70px; }
+.pp-moments { margin: 0; font-family: var(--font-math); font-size: 15px; }
+.pp-hyp { margin: 0; font-family: var(--font-math); font-size: 15px; color: var(--text-highlight); }
+
+.pp-plot { width: 100%; background: var(--bg-panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; touch-action: none; }
+.pp-plot svg { display: block; user-select: none; }
+.pp-grid { stroke: var(--line); }
+.pp-axis { stroke: var(--text-muted-axes); }
+.pp-tick line { stroke: var(--text-muted-axes); }
+.pp-tick, .pp-tick text { fill: var(--text-muted-axes); font-family: var(--font-mono); font-size: 11px; }
+.pp-curve { fill: none; stroke: var(--text-highlight); stroke-width: 2; }
+.pp-fill { fill: var(--accent-blue); opacity: .38; }
+.pp-bar { fill: var(--text-muted-axes); opacity: .55; }
+.pp-bar.on { fill: var(--accent-blue); opacity: .85; }
+.pp-dot { fill: var(--text-muted-axes); }
+.pp-dot.on { fill: var(--accent-blue); }
+.pp-overlay { fill: none; stroke: var(--curve-mustard); stroke-width: 2; stroke-dasharray: 6 4; }
+.pp-marker line { stroke: var(--curve-coral); stroke-width: 2; }
+.pp-marker text { fill: var(--curve-coral); font-family: var(--font-math); font-style: italic; font-size: 14px; }
+.pp-handle { cursor: ew-resize; outline: none; }
+.pp-hit { fill: transparent; }
+.pp-handle line { stroke: var(--accent-blue); stroke-width: 2; }
+.pp-handle circle { fill: var(--accent-blue); stroke: var(--bg-panel); stroke-width: 2; }
+.pp-handle text { fill: var(--text-ui-white); font-family: var(--font-math); font-style: italic; font-size: 11px; pointer-events: none; }
+.pp-handle:hover circle, .pp-handle.drag circle { r: 10; }
+.pp-handle:focus-visible circle { stroke: var(--text-ui-white); }
+
+.pp-table-wrap { max-height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.pp-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pp-table th, .pp-table td { padding: 5px 10px; text-align: end; border-bottom: 1px solid var(--line); }
+.pp-table thead th { position: sticky; top: 0; background: var(--bg-raised); color: var(--text-highlight); font-family: var(--font-math); font-weight: 400; }
+.pp-table tr.on td { background: var(--accent-soft); color: var(--text-ui-white); }
+.pp-table caption { text-align: start; padding: 6px 10px; color: var(--text-muted-axes); font-family: var(--font-ui-en), var(--font-ui-ar); font-size: 12px; }
+.pp-input td { padding: 3px; }
+.pp-input .field { min-width: 56px; text-align: end; }
+.pp-input th { font-family: var(--font-ui-en), var(--font-ui-ar); font-size: 12px; color: var(--text-muted-axes); text-align: start; white-space: nowrap; }
+.pp-results { font-size: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.pp-results th { text-align: start; font-family: var(--font-ui-en), var(--font-ui-ar); font-weight: 400; color: var(--text-muted-axes); }
+.pp-results td { color: var(--text-ui-white); }
+.pp-grid-edit { display: flex; flex-direction: column; gap: 8px; }
+.pp-size { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; }
+.pp-mini { width: 28px; height: 28px; border-radius: 7px; border: 1px solid var(--line-strong); color: var(--text-highlight); }
+.pp-mini:hover { background: var(--bg-hover); }
+
+@media (max-width: 860px) {
+  .pp-dist, .pp-stats { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .prob-head { padding-inline: 10px 60px; }
+  .prob-body { padding: 12px 10px 24px; }
+  .pp-result { font-size: 17px; }
+  .pp-result .field { width: 78px; }
+  .pp-result .pp-prob { width: 100px; }
+}
+.pp-results td.pp-decision { font-family: var(--font-ui-en), var(--font-ui-ar); }
+html[dir='rtl'] .pp-results td.pp-decision { font-family: var(--font-ui-ar), var(--font-ui-en); }

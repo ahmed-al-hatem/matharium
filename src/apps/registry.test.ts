@@ -36,13 +36,13 @@ describe('app registry', () => {
   });
 
   it('apps that are not built yet have no rail and no keyboard', () => {
-    for (const id of ['cas', 'probability', 'scientific'] as const) {
+    for (const id of ['cas', 'scientific'] as const) {
       expect(APPS[id].ready).toBe(false);
       expect(APPS[id].rail).toEqual([]);
       expect(APPS[id].keyboard).toBeNull();
       expect(APPS[id].graphics).toBe(false);
     }
-    for (const id of ['graphing', 'geometry', '3d'] as const) expect(APPS[id].ready).toBe(true);
+    for (const id of ['graphing', 'geometry', '3d', 'probability'] as const) expect(APPS[id].ready).toBe(true);
   });
 
   it('isAppId accepts only registered ids', () => {
