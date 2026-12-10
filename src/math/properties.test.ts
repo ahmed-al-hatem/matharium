@@ -117,7 +117,7 @@ describe('file version 5', () => {
     expect(useStore.getState().past.length).toBe(1);
     const out = useStore.getState().toFile();
     expect(out.version).toBe(FILE_VERSION);
-    expect(FILE_VERSION).toBe(5);
+    expect(FILE_VERSION).toBeGreaterThanOrEqual(5); // later versions keep the v5 properties (v6: see store/project.test.ts)
     expect(out.objects.every((x) => x.lineStyle === 'dashed' && x.layer === 3)).toBe(true);
     st.undo();
     expect(useStore.getState().objects.some((x) => x.lineStyle)).toBe(false);

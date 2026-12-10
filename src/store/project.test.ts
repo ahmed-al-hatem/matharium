@@ -1,0 +1,132 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { FILE_VERSION, migrateMode, useStore, type ProjectFile } from './project';
+import { APP_IDS, APPS } from '../apps/registry';
+
+const st = () => useStore.getState();
+const inputs = () => st().objects.map((o) => o.input);
+
+beforeEach(() => {
+  st().load({ app: 'matharium', version: FILE_VERSION, mode: 'graphing' } as ProjectFile, 'Untitled');
+});
+
+describe('apps keep their own workspaces', () => {
+  it('switching through all six apps keeps each one’s objects, data and history', () => {
+    for (const id of APP_IDS) {
+      st().setMode(id);
+      expect(st().mode).toBe(id);
+      expect(st().objects).toEqual([]);
+      if (APPS[id].ready) st().addObject(`${id === '3d' ? 'P' : 'A'} = (1, 2${id === '3d' ? ', 3' : ''})`);
+      else st().setData({ note: id });
+    }
+    for (const id of APP_IDS) {
+      st().setMode(id);
+      if (APPS[id].ready) {
+        expect(inputs()).toHaveLength(1);
+        expect(st().past).toHaveLength(1); // its own undo history came back too
+      } else {
+        expect(st().objects).toEqual([]);
+        expect(st().data).toEqual({ note: id });
+      }
+    }
+  });
+
+  it('each app opens with its own panel, settings and tabs', () => {
+    st().setPanel('table');
+    st().setMode('3d');
+    expect(st().panel).toBe('algebra');
+    st().setMode('geometry');
+    expect(st().panel).toBe('tools');
+    expect(st().settings).toMatchObject({ grid: false, axes: false });
+    st().setMode('cas');
+    expect(st().panel).toBeNull();
+    st().openSettings();
+    expect(st().settingsTab).toBe('general');
+    st().setMode('3d');
+    st().openSettings();
+    expect(st().settingsTab).toBe('3d');
+    st().setMode('graphing');
+    expect(st().settings).toMatchObject({ grid: true, axes: true });
+    expect(st().panel).toBe('algebra');
+    st().closeSettings();
+  });
+
+  it('ignores an id that is not an app', () => {
+    st().setMode('nope' as never);
+    expect(st().mode).toBe('graphing');
+  });
+});
+
+describe('project files', () => {
+  const restore = APPS.cas.migrateData;
+  afterEach(() => { APPS.cas.migrateData = restore; });
+
+  it('saves version 6 and reopens every app’s workspace and data', () => {
+    // an app that keeps its own state (steps 6–8 register one like this)
+    APPS.cas.migrateData = (raw) => (raw && typeof raw === 'object' && 'rows' in raw ? raw : undefined);
+    st().addObject('f(x) = x^2');
+    st().setMode('cas');
+    st().setData({ rows: ['x+x'] });
+    st().setMode('3d');
+    st().addObject('z = x y');
+    const file = JSON.parse(JSON.stringify(st().toFile())) as ProjectFile;
+    expect(file.version).toBe(6);
+    expect(file.mode).toBe('3d');
+    expect(Object.keys(file.workspaces ?? {}).sort()).toEqual(['cas', 'graphing']);
+    expect(file.workspaces?.cas?.data).toEqual({ rows: ['x+x'] });
+
+    st().reset();
+    st().load(file, 'x.mth');
+    expect(inputs()).toEqual(['z = x y']);
+    st().setMode('cas');
+    expect(st().data).toEqual({ rows: ['x+x'] });
+    st().setMode('graphing');
+    expect(inputs()).toEqual(['f(x) = x^2']);
+  });
+
+  it('drops data an app cannot read, and data of apps that keep none', () => {
+    APPS.cas.migrateData = (raw) => (raw && typeof raw === 'object' && 'rows' in raw ? raw : undefined);
+    st().load({
+      app: 'matharium', version: 6, mode: 'graphing', data: { stray: 1 },
+      workspaces: { cas: { objects: [], sheet: {}, view: { ox: 0, oy: 0, sx: 50, sy: 50 }, table: { ids: [], start: -5, end: 5, step: 1 }, data: 'garbage' } },
+    } as unknown as ProjectFile);
+    expect(st().data).toBeUndefined();
+    st().setMode('cas');
+    expect(st().data).toBeUndefined();
+  });
+
+  it('opens a phase-1 file (version 1)', () => {
+    // the format of the first release: boolean labels, shared 2D/3D grid and axes, the language saved inside, no table
+    const v1 = {
+      app: 'matharium', version: 1, mode: 'geometry', view: { ox: 1, oy: 2, sx: 40, sy: 40 },
+      settings: { grid: false, axes: true, snap: true, labels: true, digits: 3, range3d: 6, lang: 'ar', polarGrid: true },
+      objects: [{ id: 'a', name: 'A', input: 'A = (1, 2)', color: '#3282F6', visible: true }],
+      sheet: { A1: '1' },
+      workspaces: {
+        graphing: { objects: [{ id: 'f', name: 'f', input: 'f(x) = x^2', color: '#E45B45', visible: true }], sheet: {}, view: { ox: 0, oy: 0, sx: 50, sy: 50 } },
+        '3d': { objects: [{ id: 's', name: 'f', input: 'z = x y', color: '#E45B45', visible: true }], sheet: {}, view: { ox: 0, oy: 0, sx: 50, sy: 50 } },
+      },
+    } as unknown as ProjectFile;
+    st().load(v1, 'old.mth');
+    expect(st().mode).toBe('geometry');
+    expect(inputs()).toEqual(['A = (1, 2)']);
+    expect(st().settings).toMatchObject({ labels: 'all', grid: false, grid3d: false, axes3d: true, gridType: 'polar', digits: 3, lang: 'en' });
+    expect(st().sheet).toEqual({ A1: '1' });
+    st().setMode('graphing');
+    expect(inputs()).toEqual(['f(x) = x^2']);
+    st().setMode('3d');
+    expect(inputs()).toEqual(['z = x y']);
+    expect(st().toFile().version).toBe(6);
+  });
+
+  it('a file naming an unknown app opens in graphing, and unknown workspaces are dropped', () => {
+    expect(migrateMode('notebook')).toBe('graphing');
+    expect(migrateMode('scientific')).toBe('scientific');
+    st().load({
+      app: 'matharium', version: 7, mode: 'notebook', objects: [{ id: 'a', name: 'a', input: 'a = 1', color: '#fff', visible: true }],
+      workspaces: { spreadsheet: { objects: [], sheet: { A1: '9' } } },
+    } as unknown as ProjectFile);
+    expect(st().mode).toBe('graphing');
+    expect(inputs()).toEqual(['a = 1']);
+    expect(Object.keys(st().workspaces)).toEqual([]);
+  });
+});

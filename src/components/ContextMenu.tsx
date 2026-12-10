@@ -111,7 +111,7 @@ export function useContextTrigger(onOpen: (x: number, y: number, via: Via, targe
 const FOCUSABLE = '[role=menuitem]:not([aria-disabled=true]), [role=menuitemcheckbox], [role=menuitemradio]';
 
 /** Arrow-key movement inside one menu level: ↑/↓ between rows, ←/→ inside an icon row, Home/End. */
-function moveFocus(menu: HTMLElement, key: string, rtl: boolean): boolean {
+export function moveFocus(menu: HTMLElement, key: string, rtl: boolean): boolean {
   const all = [...menu.querySelectorAll<HTMLElement>(FOCUSABLE)];
   if (!all.length) return false;
   const cur = all.indexOf(document.activeElement as HTMLElement);

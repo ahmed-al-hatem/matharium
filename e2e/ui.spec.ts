@@ -26,12 +26,12 @@ test('Arabic switches to a right-to-left layout and keeps math left-to-right', a
 test('settings open on the tab of the current app and switch tabs with the keyboard', async ({ page }) => {
   await openSettings(page);
   await expect(page.getByRole('tab', { name: 'Graphics', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // each app offers only its own tabs: graphing has no 3D tab
+  await expect(page.getByRole('tab')).toHaveText(['General', 'Graphics']);
   await page.getByRole('tab', { name: 'Graphics', exact: true }).focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: '3D Graphics' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: '3D Graphics' })).toBeFocused();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); // wraps around
   await expect(page.getByRole('tab', { name: 'General' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'General' })).toBeFocused();
   await expect(page.getByRole('tabpanel')).toContainText('Angle unit');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -40,6 +40,7 @@ test('settings open on the tab of the current app and switch tabs with the keybo
   await setMode(page, '3D Graphing');
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.locator('.drawer button', { hasText: 'Settings' }).click();
+  await expect(page.getByRole('tab')).toHaveText(['General', 'Graphics', '3D Graphics']);
   await expect(page.getByRole('tab', { name: '3D Graphics' })).toHaveAttribute('aria-selected', 'true');
   await page.getByLabel('Show xy-plane').uncheck();
   expect(await page.evaluate(() => (window as any).__matharium.getState().settings.plane3d)).toBe(false);

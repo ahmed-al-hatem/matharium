@@ -5,6 +5,7 @@ import { Canvas2D } from '../graph2d/Canvas2D';
 import { cam3d } from '../graph3d/handle';
 import { Icon } from './Icons';
 import { stopRecording } from '../io/record';
+import { APPS } from '../apps/registry';
 
 const Canvas3D = lazy(() => import('../graph3d/Canvas3D').then((m) => ({ default: m.Canvas3D })));
 
@@ -46,7 +47,7 @@ export function Stage() {
         <button className="fab" onClick={() => zoom(0.8)} aria-label={t('zoomOut')} title={t('zoomOut')}><Icon.zoomOut /></button>
         <button className="fab" onClick={fullscreen} aria-label={t('fullscreen')} title={t('fullscreen')}><Icon.fullscreen /></button>
       </div>
-      {!keyboardOpen && (
+      {!keyboardOpen && APPS[mode].keyboard && (
         <button className="fab kb-toggle" onClick={() => st.setKeyboard(true)} aria-label={t('keyboard')} title={t('keyboard')}><Icon.keyboard /></button>
       )}
     </section>

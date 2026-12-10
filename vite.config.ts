@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'Matharium',
         short_name: 'Matharium',
-        description: 'Graph functions, solve equations, build geometry and plot in 3D. Works offline.',
+        description: 'A suite of math calculators: graphing, geometry, 3D, CAS, probability and scientific. Works offline.',
         start_url: '.',
         scope: '.',
         display: 'standalone',
@@ -27,6 +27,15 @@ export default defineConfig({
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
           { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // one shortcut per app of the suite (src/apps/registry.ts); the hash picks the app
+        shortcuts: [
+          ['graphing', 'Graphing Calculator', 'Graphing'],
+          ['geometry', 'Geometry', 'Geometry'],
+          ['3d', '3D Calculator', '3D'],
+          ['cas', 'CAS Calculator', 'CAS'],
+          ['probability', 'Probability Calculator', 'Probability'],
+          ['scientific', 'Scientific Calculator', 'Scientific'],
+        ].map(([id, name, short_name]) => ({ name, short_name, url: `./#/${id}`, icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }] })),
         file_handlers: [{ action: '.', accept: { 'application/x-matharium+json': ['.mth'] } }],
       },
       workbox: {

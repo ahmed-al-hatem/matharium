@@ -53,9 +53,11 @@ export async function clickWorld(page: Page, x: number, y: number) {
   await page.mouse.click(p.x, p.y);
 }
 
-export async function setMode(page: Page, label: 'Graphing' | 'Geometry' | '3D Graphing') {
+export type AppLabel = 'Graphing' | 'Geometry' | '3D Graphing' | 'CAS' | 'Probability' | 'Scientific';
+/** Switch app with the top-bar app switcher (labels are the apps' short English names). */
+export async function setMode(page: Page, label: AppLabel) {
   await page.locator('.mode-pill').click();
-  await page.getByRole('menuitem', { name: label, exact: true }).click();
+  await page.getByRole('menuitemradio', { name: label, exact: true }).click();
 }
 
 export async function showPanel(page: Page, label: string) {

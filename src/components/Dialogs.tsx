@@ -4,6 +4,7 @@ import { useT } from '../i18n/i18n';
 import { Viewport } from '../graph2d/viewport';
 import { Icon } from './Icons';
 import { helpRows, type HelpGroup } from '../math/commands';
+import { APPS } from '../apps/registry';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: React.ReactNode; wide?: boolean }) {
   useEffect(() => {
@@ -21,11 +22,13 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   );
 }
 
-const TABS: SettingsTab[] = ['general', 'graphics', '3d'];
 
-export function SettingsDialog({ tab }: { tab: SettingsTab }) {
+export function SettingsDialog({ tab: asked }: { tab: SettingsTab }) {
   const t = useT();
   const lang = useStore((x) => x.settings.lang);
+  // each app offers its own tabs (see src/apps/registry.ts)
+  const TABS = useStore((x) => APPS[x.mode].settings);
+  const tab = TABS.includes(asked) ? asked : TABS[0];
   const st = useStore.getState();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const close = () => st.closeSettings();

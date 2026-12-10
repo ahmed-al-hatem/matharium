@@ -91,7 +91,7 @@ test('share link restores the project in a fresh browser', async ({ page, contex
   await other.goto(url);
   await other.waitForFunction(() => !!(window as any).__matharium);
   expect(await other.evaluate(() => (window as any).__matharium.getState().objects.map((o: { input: string }) => o.input))).toEqual(['f(x) = sin(x)', 'A = (2, 3)']);
-  expect(await other.evaluate(() => location.hash)).toBe('');
+  expect(await other.evaluate(() => location.hash)).toBe('#/graphing'); // the project data leaves the URL; the app stays in it
 });
 
 test('autosave restores the work after a reload', async ({ page }) => {

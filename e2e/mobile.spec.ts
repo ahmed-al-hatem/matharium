@@ -117,3 +117,25 @@ test('phone: a long press on an algebra row opens the object menu and its proper
   await panel.getByRole('radio', { name: 'Dotted' }).tap();
   expect(await page.evaluate(() => (window as any).__matharium.getState().objects[0].lineStyle)).toBe('dotted');
 });
+
+test('phone layout: the app switcher fills the width and switches apps by touch', async ({ page }) => {
+  await open(page);
+  await page.locator('.mode-pill').tap();
+  const menu = page.getByRole('menu', { name: 'Apps' });
+  await expect(menu).toBeVisible();
+  const box = (await menu.boundingBox())!;
+  const iw = await page.evaluate(() => innerWidth);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(iw);
+  expect(box.width).toBeGreaterThan(iw * 0.8);
+  await expect(page.getByRole('menuitemradio')).toHaveCount(6);
+  await page.getByRole('menuitemradio', { name: 'Scientific', exact: true }).tap();
+  await expect(page.locator('.coming-soon h1')).toHaveText('Scientific Calculator');
+  await expect(page.locator('.coming-soon h1')).toBeInViewport();
+  // no empty rail and no keyboard toggle in an app without them
+  await expect(page.locator('.rail')).toBeHidden();
+  await expect(page.locator('.kb-toggle')).toHaveCount(0);
+  expect(await page.evaluate(() => location.hash)).toBe('#/scientific');
+  await page.getByRole('button', { name: 'Graphing', exact: true }).tap();
+  await expect(page.locator('.alg-input-row input')).toBeVisible();
+});
