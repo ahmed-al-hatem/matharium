@@ -4,22 +4,23 @@ import { useT } from '../i18n/i18n';
 import { getTarget } from './MathField';
 import { Icon } from './Icons';
 import { APPS } from '../apps/registry';
+import { SCI_TABS, sciLayout } from '../apps/scientific/keyboard';
 
-type Act = 'bs' | 'left' | 'right' | 'enter' | 'space' | 'shift';
-interface Key { label: string; ins?: string; back?: number; cls?: string; act?: Act; span?: number; aria?: string }
+export type Act = 'bs' | 'left' | 'right' | 'enter' | 'space' | 'shift';
+export interface Key { label: string; ins?: string; back?: number; cls?: string; act?: Act; span?: number; aria?: string }
 /** An empty cell, used to offset the middle letter row like a phone keyboard. */
-interface Gap { gap: number }
-type Cell = Key | Gap;
-interface Block { cols: number; half?: boolean; full?: boolean; cells: Cell[] }
+export interface Gap { gap: number }
+export type Cell = Key | Gap;
+export interface Block { cols: number; half?: boolean; full?: boolean; cells: Cell[] }
 
-const k = (label: string, ins = label, cls = '', back = 0): Key => ({ label, ins, cls, back });
-const fn = (name: string, label = name): Key => ({ label, ins: `${name}()`, back: 1, cls: 'fn' });
+export const k = (label: string, ins = label, cls = '', back = 0): Key => ({ label, ins, cls, back });
+export const fn = (name: string, label = name): Key => ({ label, ins: `${name}()`, back: 1, cls: 'fn' });
 const cmd = (name: string): Key => ({ label: name, ins: `${name}()`, back: 1, cls: 'fn' });
-const BS: Key = { label: '⌫', act: 'bs', cls: 'ctrl', aria: 'kb.backspace' };
-const ENTER: Key = { label: '↵', act: 'enter', cls: 'ctrl enter', aria: 'kb.enter' };
-const LEFT: Key = { label: '←', act: 'left', cls: 'ctrl', aria: 'kb.left' };
-const RIGHT: Key = { label: '→', act: 'right', cls: 'ctrl', aria: 'kb.right' };
-const space = (span = 1): Key => ({ label: '␣', act: 'space', cls: 'ctrl space', span, aria: 'kb.space' });
+export const BS: Key = { label: '⌫', act: 'bs', cls: 'ctrl', aria: 'kb.backspace' };
+export const ENTER: Key = { label: '↵', act: 'enter', cls: 'ctrl enter', aria: 'kb.enter' };
+export const LEFT: Key = { label: '←', act: 'left', cls: 'ctrl', aria: 'kb.left' };
+export const RIGHT: Key = { label: '→', act: 'right', cls: 'ctrl', aria: 'kb.right' };
+export const space = (span = 1): Key => ({ label: '␣', act: 'space', cls: 'ctrl space', span, aria: 'kb.space' });
 
 const NUMPAD: Key[] = [
   k('7'), k('8'), k('9'), k('×', '*', 'op'), k('÷', '/', 'op'),
@@ -28,7 +29,7 @@ const NUMPAD: Key[] = [
   k('0'), k('.'), LEFT, RIGHT, ENTER,
 ];
 
-function layout(tab: string, is3d: boolean, upper: boolean): Block[] {
+export function layout(tab: string, is3d: boolean, upper: boolean): Block[] {
   switch (tab) {
     case '123': return [{
       cols: 4,
@@ -88,11 +89,14 @@ function layout(tab: string, is3d: boolean, upper: boolean): Block[] {
 
 export function MathKeyboard() {
   const t = useT();
-  const [tab, setTab] = useState('123');
+  const [chosenTab, setTab] = useState('123');
   // shift: one letter, or caps lock after a double tap (like phone keyboards)
   const [shift, setShift] = useState<'off' | 'once' | 'lock'>('off');
   const lastShift = useRef(0);
-  const is3d = useStore((s) => APPS[s.mode].keyboard === '3d');
+  const kind = useStore((s) => APPS[s.mode].keyboard);
+  const is3d = kind === '3d';
+  const tabs: readonly string[] = kind === 'scientific' ? SCI_TABS : ['123', 'fx', 'abc', 'sym'];
+  const tab = tabs.includes(chosenTab) ? chosenTab : '123';
   const close = () => useStore.getState().setKeyboard(false);
 
   const pressShift = () => {
@@ -117,12 +121,12 @@ export function MathKeyboard() {
     }
   };
 
-  const blocks = layout(tab, is3d, shift !== 'off');
+  const blocks = kind === 'scientific' ? sciLayout(tab, shift !== 'off') : layout(tab, is3d, shift !== 'off');
 
   return (
     <div className="keyboard" role="group" aria-label={t('keyboard')}>
       <div className="kb-tabs">
-        {(['123', 'fx', 'abc', 'sym'] as const).map((id) => (
+        {tabs.map((id) => (
           <button key={id} className={tab === id ? 'on' : ''} onMouseDown={(e) => e.preventDefault()} onClick={() => setTab(id)}>{t(`kb.${id}`)}</button>
         ))}
       </div>

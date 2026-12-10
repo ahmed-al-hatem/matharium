@@ -1,0 +1,53 @@
+/* Scientific calculator (loaded with the app). Colours and fonts come from the design tokens in app.css. */
+.stage.sci { display: flex; flex-direction: column; background: var(--bg-panel); }
+
+.sci-bar {
+  display: flex; align-items: center; gap: 12px; padding: 10px 20px;
+  border-bottom: 1px solid var(--line); flex: none;
+}
+.sci-tabs { display: flex; gap: 6px; flex: 1; }
+.sci-tabs button { padding: 6px 14px; border-radius: 999px; color: var(--text-equation); font-size: 14px; }
+.sci-tabs button:hover { background: var(--bg-hover); color: var(--text-ui-white); }
+.sci-tabs button.on { background: var(--accent-blue); color: #fff; }
+.sci-angle {
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; padding: 4px 10px;
+  border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-highlight);
+}
+.sci-angle:hover { border-color: var(--accent-blue); color: var(--text-ui-white); }
+
+.sci-scroll { flex: 1; overflow: auto; padding: 8px 20px 96px; }
+.sci-scroll > * { max-width: 860px; margin-inline: auto; }
+
+.sci-rows { list-style: none; margin: 0 auto; padding: 0; }
+.sci-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sci-num { font-family: var(--font-mono); color: var(--text-muted-axes); font-size: 13px; min-width: 2.4em; padding-top: 9px; text-align: end; flex: none; }
+.sci-body { flex: 1; min-width: 0; }
+.sci-body .math-input { width: 100%; padding: 6px 0; }
+.sci-result {
+  display: flex; align-items: baseline; justify-content: flex-end; gap: 6px; flex-wrap: wrap;
+  font-family: var(--font-math); font-size: calc(20px * var(--font-k, 1)); color: var(--text-highlight);
+}
+.sci-result .eq { color: var(--text-muted-axes); }
+.sci-value { overflow-wrap: anywhere; }
+.sci-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; }
+.sci-note { color: var(--text-muted-axes); font-size: 13px; margin-top: 4px; }
+.sci-del { width: 32px; height: 32px; opacity: .55; }
+.sci-row:hover .sci-del, .sci-del:focus-visible { opacity: 1; }
+
+.sci-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 0; }
+
+.sci-pane { display: flex; flex-direction: column; gap: 12px; padding-top: 8px; }
+.sci-fn { display: flex; align-items: center; gap: 10px; font-family: var(--font-math); font-size: 18px; color: var(--text-equation); border-bottom: 1px solid var(--line-strong); }
+.sci-fn .math-input { flex: 1; }
+.sci-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-equation); }
+.sci-list textarea { resize: vertical; font-size: 14px; }
+.sci-h { font-size: 15px; font-weight: 500; color: var(--text-highlight); margin: 4px 0 0; }
+table.values.sci-stats, table.values.sci-values { width: 100%; max-width: 480px; }
+table.sci-stats th { text-align: start; font-weight: 400; color: var(--text-equation); }
+table.sci-stats td { text-align: end; font-family: var(--font-mono); }
+
+@media (max-width: 720px) {
+  .sci-bar { padding: 8px 12px; }
+  .sci-scroll { padding: 4px 12px 88px; }
+  .sci-tabs button { padding: 6px 10px; }
+}
