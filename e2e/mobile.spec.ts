@@ -80,16 +80,19 @@ test('phone keyboard: space on every tab, no arrows outside 123, normal-size Ent
   await key('A').tap();
   await key('b').tap();
   await key('Space').tap();
-  await key('Shift').tap();
-  await key('Shift').tap();
+  // two taps inside the 350 ms double-tap window (separate taps can be slower than that on a busy CI machine)
+  await key('Shift').dblclick();
   await key('C').tap();
   await key('D').tap();
   await expect(input).toHaveValue('Ab CD');
   await key('Shift').tap();
   await key('e').tap();
   await expect(input).toHaveValue('Ab CDe');
-  // Enter submits from the ABC tab too
+  // Enter submits from the ABC tab too. Wait a frame first: each key places the caret in a
+  // requestAnimationFrame, and one landing after fill() would turn its replace into an append
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await input.fill('k = 2');
+  await expect(input).toHaveValue('k = 2');
   await key('Enter').tap();
   await expect(page.locator('.alg-item')).toHaveCount(1);
 });
