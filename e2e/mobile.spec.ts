@@ -133,12 +133,16 @@ test('phone layout: the app switcher fills the width and switches apps by touch'
   expect(box.width).toBeGreaterThan(iw * 0.8);
   await expect(page.getByRole('menuitemradio')).toHaveCount(6);
   await page.getByRole('menuitemradio', { name: 'CAS', exact: true }).tap();
-  await expect(page.locator('.coming-soon h1')).toHaveText('CAS Calculator');
-  await expect(page.locator('.coming-soon h1')).toBeInViewport();
-  // no empty rail and no keyboard toggle in an app without them
+  await expect(page.locator('.cas-row input').first()).toBeInViewport();
+  // no empty rail in an app without one
   await expect(page.locator('.rail')).toBeHidden();
-  await expect(page.locator('.kb-toggle')).toHaveCount(0);
   expect(await page.evaluate(() => location.hash)).toBe('#/cas');
-  await page.getByRole('button', { name: 'Graphing', exact: true }).tap();
+  await page.locator('.mode-pill').tap();
+  await page.getByRole('menuitemradio', { name: 'Probability', exact: true }).tap();
+  await expect(page.locator('.prob-app')).toBeVisible();
+  // no keyboard toggle in an app without a keyboard
+  await expect(page.locator('.kb-toggle')).toHaveCount(0);
+  await page.locator('.mode-pill').tap();
+  await page.getByRole('menuitemradio', { name: 'Graphing', exact: true }).tap();
   await expect(page.locator('.alg-input-row input')).toBeVisible();
 });

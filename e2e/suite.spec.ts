@@ -6,7 +6,7 @@ const APPS: { id: string; label: AppLabel; title: string; ready: boolean; input?
   { id: 'graphing', label: 'Graphing', title: 'Graphing Calculator', ready: true, input: 'f(x) = x^2' },
   { id: 'geometry', label: 'Geometry', title: 'Geometry', ready: true, input: 'A = (1, 2)' },
   { id: '3d', label: '3D Graphing', title: '3D Calculator', ready: true, input: 'z = x y' },
-  { id: 'cas', label: 'CAS', title: 'CAS Calculator', ready: false },
+  { id: 'cas', label: 'CAS', title: 'CAS Calculator', ready: true },
   { id: 'probability', label: 'Probability', title: 'Probability Calculator', ready: true },
   { id: 'scientific', label: 'Scientific', title: 'Scientific Calculator', ready: true },
 ];
@@ -19,11 +19,8 @@ async function expectApp(page: Page, app: (typeof APPS)[number]) {
   expect((await state(page)).mode).toBe(app.id);
   if (app.id === 'scientific') await expect(page.locator('.sci-rows')).toBeVisible();
   else if (app.id === 'probability') await expect(page.locator('.prob-app .pp-plot svg')).toBeVisible();
-  else if (app.ready) await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
-  else {
-    await expect(page.getByRole('heading', { name: app.title })).toBeVisible();
-    await expect(page.locator('.coming-soon')).toContainText('Coming soon');
-  }
+  else if (app.id === 'cas') await expect(page.locator('.cas-rows')).toBeVisible();
+  else await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
 }
 
 test('the switcher lists six apps, and each app keeps its own work', async ({ page }) => {
@@ -33,10 +30,8 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
   await expect(items).toHaveCount(6);
   await expect(items.nth(0)).toHaveAttribute('aria-checked', 'true');
   await expect(items.nth(3)).toContainText('Simplify, factor, solve and differentiate symbolically');
-  // only CAS is still coming soon
-  await expect(items.nth(3)).toContainText('Soon');
-  await expect(items.nth(4)).not.toContainText('Soon');
-  await expect(items.nth(5)).not.toContainText('Soon');
+  // every app is built: none is marked "Soon" any more
+  for (let i = 0; i < 6; i++) await expect(items.nth(i)).not.toContainText('Soon');
   await page.keyboard.press('Escape');
 
   for (const app of APPS) {
@@ -50,9 +45,7 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
     await expectApp(page, app);
     expect((await state(page)).objects.map((o) => o.input)).toEqual(app.input ? [app.input] : []);
   }
-  // the coming-soon screen links to the apps that work today
-  await setMode(page, 'CAS');
-  await page.locator('.soon-app', { hasText: 'Geometry' }).click();
+  await setMode(page, 'Geometry');
   await expectApp(page, APPS[1]);
 
   // reload: the open app and every app's work survive (autosave + hash)

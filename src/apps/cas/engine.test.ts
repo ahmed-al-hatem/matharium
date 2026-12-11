@@ -1,0 +1,299 @@
+import { describe, expect, it } from 'vitest';
+import { math } from '../../math/compile';
+import { divisors, evaluateRows, isPrime, type CasResult } from './engine';
+import { CAS_COMMANDS } from './data';
+
+/**
+ * Every symbolic result is checked numerically: the result string (engine syntax, `ref`) is evaluated with
+ * mathjs at seeded random points and compared with what it must equal there.
+ */
+
+let seed = 12345;
+const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+/** Random points in [lo, hi], away from 0 and the integers (poles of the test functions). */
+const points = (n = 5, lo = 0.3, hi = 2.7) => Array.from({ length: n }, () => {
+  let v = lo + (hi - lo) * rand();
+  if (Math.abs(v - Math.round(v)) < 0.05) v += 0.1;
+  return v;
+});
+
+const run1 = (input: string): CasResult => evaluateRows([input])[0];
+function ev(expr: string, scope: Record<string, number>): number {
+  const v = math.evaluate(expr.replace(/\blog\(/g, 'log('), scope);
+  return typeof v === 'number' ? v : NaN;
+}
+function close(a: number, b: number, tol = 1e-6) {
+  expect(Number.isFinite(a), `value ${a}`).toBe(true);
+  expect(Math.abs(a - b)).toBeLessThan(tol * Math.max(1, Math.abs(b)));
+}
+
+/** The result equals `expected` (an expression of the same letters) at random points. */
+function same(input: string, expected: string, vars = ['x']) {
+  const r = run1(input);
+  expect(r.kind, `${input}: ${r.errCode} ${r.error ?? ''}`).toBe('value');
+  for (const _ of [0, 1, 2, 3, 4]) {
+    const scope = Object.fromEntries(vars.map((v) => [v, points(1)[0]]));
+    close(ev(r.ref!, scope), ev(expected, scope));
+  }
+  return r;
+}
+
+const fd = (f: (x: number) => number, x: number, h = 1e-5) => (f(x + h) - f(x - h)) / (2 * h);
+
+/** d/dx of the result equals the integrand. */
+function antideriv(input: string, integrand: string) {
+  const r = run1(`Integral(${input})`);
+  expect(r.kind, `${input}: ${r.errCode}`).toBe('value');
+  for (const x of points()) close(fd((t) => ev(r.ref!, { x: t }), x), ev(integrand, { x }), 1e-5);
+  return r;
+}
+
+/** The result equals the derivative of `expr`. */
+function deriv(expr: string) {
+  const r = run1(`Derivative(${expr})`);
+  expect(r.kind).toBe('value');
+  for (const x of points()) close(ev(r.ref!, { x }), fd((t) => ev(expr, { x: t }), x), 1e-5);
+  return r;
+}
+
+/** Every root solves lhs = rhs, and there are `count` of them. */
+function roots(input: string, lhs: string, rhs: string, count: number, scope: Record<string, number> = {}) {
+  const r = run1(input);
+  expect(r.kind, `${input}: ${r.errCode}`).toBe('solutions');
+  expect(r.roots).toHaveLength(count);
+  for (const root of r.roots!) {
+    const x = ev(root, scope);
+    close(ev(lhs, { ...scope, x }), ev(rhs, { ...scope, x }), 1e-8);
+  }
+  return r;
+}
+
+describe('acceptance examples', () => {
+  it('Integral(x e^x) gives (x − 1)e^x', () => {
+    const r = antideriv('x e^x', 'x * e^x');
+    expect(r.text).toBe('(x − 1)e^x');
+  });
+  it('Solve(x^2 - 2 = 0) gives x = ±√2', () => {
+    const r = roots('Solve(x^2 - 2 = 0)', 'x^2 - 2', '0', 2);
+    expect(r.text).toBe('x = ±√2');
+  });
+  it('Limit(sin(x)/x, x, 0) gives 1', () => {
+    const r = run1('Limit(sin(x)/x, x, 0)');
+    expect(r.text).toBe('1');
+    close(ev(r.ref!, {}), Math.sin(1e-6) / 1e-6);
+  });
+  it('Factor(x^4 - 1) gives (x − 1)(x + 1)(x² + 1)', () => {
+    const r = same('Factor(x^4 - 1)', 'x^4 - 1');
+    expect(r.text).toBe('(x − 1)(x + 1)(x² + 1)');
+  });
+});
+
+describe('Simplify, Expand, Factor', () => {
+  it('expands', () => {
+    expect(same('Expand((x + 1)^3)', '(x + 1)^3').text).toBe('x³ + 3x² + 3x + 1');
+    same('Expand((2x - 3)(x + 4))', '(2x - 3)(x + 4)');
+    same('Expand((a + b)^2)', '(a + b)^2', ['a', 'b']);
+    same('Expand(x(x - 1)(x + 2))', 'x * (x - 1) * (x + 2)');
+  });
+  it('simplifies', () => {
+    expect(same('Simplify((x^2 - 1)/(x - 1))', '(x^2 - 1)/(x - 1)').text).toBe('x + 1');
+    expect(same('Simplify(sin(x)^2 + cos(x)^2)', '1').text).toBe('1');
+    same('Simplify((x^2 + 2x + 1)/(x + 1) + 1/x)', '(x^2 + 2x + 1)/(x + 1) + 1/x');
+    same('Simplify(2x + 3x - x)', '4x');
+  });
+  it('factors', () => {
+    expect(same('Factor(x^3 - 6x^2 + 11x - 6)', 'x^3 - 6x^2 + 11x - 6').text).toBe('(x − 1)(x − 2)(x − 3)');
+    expect(same('Factor(2x^2 - 8)', '2x^2 - 8').text).toBe('2(x − 2)(x + 2)');
+    same('Factor(x^2 - y^2)', 'x^2 - y^2', ['x', 'y']);
+    same('Factor(x^3 + x^2 + x + 1)', 'x^3 + x^2 + x + 1');
+    expect(run1('Factor(360)').text).toBe('2³·3²·5');
+  });
+});
+
+describe('Solve', () => {
+  it('solves polynomials exactly', () => {
+    expect(roots('Solve(x^3 - 6x^2 + 11x - 6 = 0)', 'x^3 - 6x^2 + 11x - 6', '0', 3).text).toBe('{x = 1, x = 2, x = 3}');
+    roots('Solve(x^2 - 5x + 6)', 'x^2 - 5x + 6', '0', 2);
+    roots('Solve(2x + 3 = 7)', '2x + 3', '7', 1);
+    roots('Solve(x^4 - 5x^2 + 4 = 0)', 'x^4 - 5x^2 + 4', '0', 4);
+    roots('Solve(x^2 + x - 1 = 0)', 'x^2 + x - 1', '0', 2);
+    roots('Solve(x^3 = 2)', 'x^3', '2', 1);
+  });
+  it('keeps only real solutions', () => {
+    expect(roots('Solve(x^2 + 1 = 0)', 'x^2 + 1', '0', 0).text).toBe('{ }');
+  });
+  it('gives the quadratic formula with parameters', () => {
+    const r = run1('Solve(a x^2 + b x + c = 0, x)');
+    expect(r.text).toBe('x = (−b ± √(b² − 4ac))/(2a)');
+    const s = { a: 1.3, b: 4.1, c: 0.7 };
+    for (const root of r.roots!) close(ev(`a*${'x'}^2 + b*x + c`, { ...s, x: ev(root, s) }), 0, 1e-8);
+  });
+  it('solves exponential and trig equations', () => {
+    roots('Solve(e^x = 5)', 'e^x', '5', 1);
+    const r = run1('Solve(sin(x) = 1/2)');
+    expect(r.text).toBe('{x = π/6 + 2πk, x = 5π/6 + 2πk}');
+    for (const root of r.roots!) for (const k of [-1, 0, 2]) close(Math.sin(ev(root, { _n: k })), 0.5, 1e-9);
+  });
+  it('solves systems', () => {
+    const lin = run1('Solve({x + y = 3, x - y = 1}, {x, y})');
+    expect(lin.text).toBe('{x = 2, y = 1}');
+    const non = run1('Solve({x^2 + y^2 = 25, x - y = 1})');
+    expect(non.systemRoots).toHaveLength(2);
+    for (const sol of non.systemRoots!) {
+      const [x, y] = [ev(sol.x, {}), ev(sol.y, {})];
+      close(x * x + y * y, 25); close(x - y, 1);
+    }
+    const three = run1('Solve({x + y + z = 6, x - y = 0, 2x + z = 4})');
+    for (const sol of three.systemRoots!) {
+      const [x, y, z] = [ev(sol.x, {}), ev(sol.y, {}), ev(sol.z, {})];
+      close(x + y + z, 6); close(x - y, 0); close(2 * x + z, 4);
+    }
+  });
+});
+
+describe('Derivative', () => {
+  it('differentiates', () => {
+    expect(deriv('sin(x^2)').text).toBe('2x·cos(x²)');
+    deriv('x^3 e^x');
+    deriv('ln(x^2 + 1)');
+    deriv('(x + 1)/(x - 3)');
+    deriv('sqrt(x) cos(x)');
+    deriv('tan(x)');
+  });
+  it('takes higher derivatives and other variables', () => {
+    const r = run1('Derivative(x^3 e^x, x, 2)');
+    for (const x of points()) close(ev(r.ref!, { x }), (6 * x + 6 * x * x + x ** 3) * Math.exp(x));
+    const t = run1('Derivative(t^2 sin(t), t)');
+    for (const v of points()) close(ev(t.ref!, { t: v }), 2 * v * Math.sin(v) + v * v * Math.cos(v));
+  });
+});
+
+describe('Integral', () => {
+  it('integrates', () => {
+    antideriv('x^2 sin(x)', 'x^2 * sin(x)');
+    antideriv('1/(x^2 + 1)', '1/(x^2 + 1)');
+    antideriv('ln(x)', 'log(x)');
+    antideriv('sin(x)^2', 'sin(x)^2');
+    antideriv('x/(x^2 + 1)', 'x/(x^2 + 1)');
+    antideriv('e^x sin(x)', 'e^x * sin(x)');
+    antideriv('sqrt(x)', 'sqrt(x)');
+    antideriv('x ln(x)', 'x * log(x)');
+  });
+  it('integrates rational functions through partial fractions', () => {
+    expect(antideriv('1/(x^2 - 1)', '1/(x^2 - 1)').text).not.toMatch(/i|atan/);
+    antideriv('(2x + 3)/(x^2 - x - 2)', '(2x + 3)/(x^2 - x - 2)');
+  });
+  it('computes definite integrals', () => {
+    expect(run1('Integral(x^2, x, 0, 1)').text).toBe('1/3');
+    close(ev(run1('Integral(sin(x), x, 0, pi)').ref!, {}), 2);
+  });
+  it('says when it cannot integrate', () => {
+    expect(run1('Integral(e^(x^2))').errCode).toBe('cantIntegrate');
+  });
+});
+
+describe('Limit and Sum', () => {
+  it('finds limits', () => {
+    close(ev(run1('Limit((1 - cos(x))/x^2, x, 0)').ref!, {}), 0.5);
+    close(ev(run1('Limit((3x^2 + 1)/(x^2 - 2), x, ∞)').ref!, {}), 3);
+    close(ev(run1('Limit((1 + 1/n)^n, n, ∞)').ref!, {}), Math.E);
+    close(ev(run1('Limit((x^2 - 4)/(x - 2), 2)').ref!, {}), 4);
+    expect(run1('Limit(1/x, x, 0)').errCode).toBe('noLimit');
+  });
+  it('sums', () => {
+    const r = run1('Sum(k^2, k, 1, n)');
+    expect(r.text).toBe('n(n + 1)(2n + 1)/6');
+    for (let n = 1; n <= 8; n++) close(ev(r.ref!, { n }), (n * (n + 1) * (2 * n + 1)) / 6);
+    const g = run1('Sum(k, k, 1, n)');
+    for (let n = 1; n <= 8; n++) close(ev(g.ref!, { n }), (n * (n + 1)) / 2);
+    expect(run1('Sum(1/2^k, k, 0, ∞)').text).toBe('2');
+    expect(run1('Sum(k^2, k, 1, 10)').text).toBe('385');
+  });
+});
+
+describe('Substitute, Numeric, Numerator, Denominator, PartialFractions', () => {
+  it('substitutes', () => {
+    const r = run1('Substitute(x^2 + y, x = a + 1)');
+    for (const a of points()) close(ev(r.ref!, { a, y: 0.7 }), (a + 1) ** 2 + 0.7);
+    expect(run1('Substitute(x^2 + 1, x, 3)').text).toBe('10');
+    expect(run1('Substitute(x + y, {x = 1, y = 2})').text).toBe('3');
+  });
+  it('gives decimals to any number of digits', () => {
+    expect(run1('Numeric(sqrt(2), 30)').text).toBe('1.41421356237309504880168872421');
+    expect(run1('Numeric(pi, 5)').text).toBe('3.1416');
+  });
+  it('splits fractions', () => {
+    const n = run1('Numerator((x + 1)/(x - 2) + 1/x)'), d = run1('Denominator((x + 1)/(x - 2) + 1/x)');
+    for (const x of points()) close(ev(n.ref!, { x }) / ev(d.ref!, { x }), (x + 1) / (x - 2) + 1 / x);
+    const p = same('PartialFractions((x^2 + 1)/(x^3 - x))', '(x^2 + 1)/(x^3 - x)');
+    expect(p.text).toBe('1/(x + 1) + 1/(x − 1) − 1/x');
+    same('PartialFractions(1/((x + 1)(x + 2)))', '1/((x + 1)(x + 2))');
+  });
+});
+
+describe('number theory', () => {
+  it('GCD, LCM', () => {
+    expect(run1('GCD(12, 18)').text).toBe('6');
+    expect(run1('LCM(4, 6, 10)').text).toBe('60');
+    expect(run1('GCD({24, 36, 60})').text).toBe('12');
+    same('GCD(x^2 - 1, x^2 + 2x + 1)', 'x + 1');
+  });
+  it('Divisors and IsPrime', () => {
+    expect(run1('Divisors(36)').text).toBe('{1, 2, 3, 4, 6, 9, 12, 18, 36}');
+    expect(divisors(97n)).toEqual([1n, 97n]);
+    expect(run1('IsPrime(97)').bool).toBe(true);
+    expect(run1('IsPrime(91)').bool).toBe(false);
+    expect(isPrime(1000000007n)).toBe(true);
+    expect(isPrime(1000000007n * 998244353n)).toBe(false);
+    expect(run1('IsPrime(2.5)').errCode).toBe('notInt');
+  });
+});
+
+describe('rows', () => {
+  it('refers to earlier rows with $n and $', () => {
+    const rs = evaluateRows(['x^2 - 1', 'Factor($1)', 'Expand($)', '$1 + 1', '$9']);
+    expect(rs[1].text).toBe('(x − 1)(x + 1)');
+    expect(rs[2].text).toBe('x² − 1');
+    expect(rs[3].text).toBe('x²');
+    expect(rs[4]).toMatchObject({ kind: 'error', errCode: 'ref' });
+    expect(evaluateRows(['$'])[0].errCode).toBe('ref');
+    expect(evaluateRows(['1/0 +', '$1'])[1].errCode).toBe('ref');
+  });
+  it('defines names and functions with :=', () => {
+    const rs = evaluateRows(['f(x) := x^2 + 1', 'f(3)', 'a := 5', 'a x', 'Derivative(f(x))']);
+    expect(rs[0]).toMatchObject({ kind: 'define', text: 'f(x) := x² + 1', graph: 'f(x) = 1 + x ^ 2' });
+    expect(rs[1].text).toBe('10');
+    expect(rs[3].text).toBe('5x');
+    expect(rs[4].text).toBe('2x');
+  });
+  it('evaluates plain input exactly, with a numeric value', () => {
+    const r = run1('1/3 + 1/6');
+    expect(r).toMatchObject({ text: '1/2', approxText: '0.5' });
+    expect(run1('sqrt(8)')).toMatchObject({ text: '2√2', approxText: '2.828427' });
+    expect(run1('50!').text).toBe('30414093201713378043612608166064768844377641568960512000000000000');
+  });
+  it('marks what can be drawn', () => {
+    expect(run1('x^2 + y^2 = 25').graph).toBe('x ^ 2 + y ^ 2 = 25');
+    expect(run1('Expand((x + 1)^2)').graph).toBeTruthy();
+    expect(run1('Solve(x^2 = 4)').graph).toBeUndefined();
+    expect(run1('a + b').graph).toBeUndefined();
+  });
+  it('reports errors', () => {
+    expect(run1('Foo(x)')).toMatchObject({ kind: 'error', errCode: 'unknownCmd', arg: 'Foo' });
+    expect(run1('Solve()')).toMatchObject({ kind: 'error' });
+    expect(run1('2 +* 3').kind).toBe('error');
+    expect(run1('Factor(x, y, z)')).toMatchObject({ errCode: 'args', arg: 'Factor' });
+  });
+  it('implements every command the help line lists', () => {
+    for (const c of CAS_COMMANDS) expect(run1(`${c}(x)`).errCode, c).not.toBe('unknownCmd');
+  });
+  it('accepts lower-case command names and pretty symbols', () => {
+    expect(run1('factor(x^2 - 1)').text).toBe('(x − 1)(x + 1)');
+    expect(run1('√(9) + π − π').text).toBe('3');
+  });
+  it('points the phase-1 steps at the row', () => {
+    expect(run1('Solve(x^2 - 2x = 3)').steps).toEqual({ kind: 'solve', lhs: 'x ^ 2 - 2 x', rhs: '3', v: 'x' });
+    expect(run1('Factor(x^2 - 1)').steps?.kind).toBe('factor');
+    expect(run1('Derivative(x^3)').steps?.kind).toBe('derivative');
+  });
+});

@@ -56,6 +56,9 @@ export default defineConfig({
     }),
   ],
   server: { port: 5173 },
+  // nerdamer is imported only by the CAS worker, so the dev server would find it on first use and reload
+  // mid-session (a cold CI run lost its first CAS computation that way); pre-bundle it at startup instead
+  optimizeDeps: { include: ['nerdamer'] },
   build: { chunkSizeWarningLimit: 1600 },
   test: { environment: 'node', exclude: ['e2e/**', 'node_modules/**'] },
 } as never);

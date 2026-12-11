@@ -4,6 +4,7 @@ import { Icon } from '../components/Icons';
 import type { Panel, Settings, SettingsTab } from '../store/project';
 import { migrateSciData } from './scientific/data';
 import { migrateProbData } from './probability/data';
+import { migrateCasData } from './cas/data';
 
 /**
  * The calculator suite. Everything that differs between apps lives here, so adding an app
@@ -33,7 +34,7 @@ export interface AppDef {
   settings: SettingsTab[];
   /** Settings applied on entering the app. */
   onEnter?: Partial<Settings>;
-  /** false: the app shows the "coming soon" screen. */
+  /** false: the switcher marks the app "Soon" (an app registered before it is built). */
   ready: boolean;
   /**
    * The app's own saved state (`data` in its workspace) from any file version; return undefined to drop it.
@@ -54,15 +55,13 @@ const loadStage = () => retryImport(() => import('../components/Stage')).then((m
 const Stage = lazy(loadStage);
 const ScientificApp = lazy(() => retryImport(() => import('./scientific/ScientificApp')).then((m) => ({ default: m.ScientificApp })));
 const Probability = lazy(() => retryImport(() => import('./probability/ProbabilityApp')).then((m) => ({ default: m.ProbabilityApp })));
-const ComingSoon = lazy(() => retryImport(() => import('../components/ComingSoon')).then((m) => ({ default: m.ComingSoon })));
+// the CAS engine (nerdamer) lives in the CAS worker chunk only, so no other app loads it
+const CasApp = lazy(() => retryImport(() => import('./cas/CasApp')).then((m) => ({ default: m.CasApp })));
 
 /** Start fetching the graph view right away (it is what most apps show), in parallel with the first render. */
 export const preloadMain = () => { void loadStage().catch(() => { /* the error boundary reports it */ }); };
 
 const PANELS_2D: Panel[] = ['algebra', 'tools', 'table', 'spreadsheet'];
-const soon = (id: AppId, icon: () => JSX.Element): AppDef => ({
-  id, icon, rail: [], defaultPanel: null, Main: ComingSoon, keyboard: null, graphics: false, settings: ['general'], ready: false,
-});
 
 export const APPS: Record<AppId, AppDef> = {
   graphing: {
@@ -77,7 +76,10 @@ export const APPS: Record<AppId, AppDef> = {
     id: '3d', icon: Icon.cube, rail: ['algebra', 'tools'], defaultPanel: 'algebra', Main: Stage, keyboard: '3d', graphics: true,
     settings: ['general', 'graphics', '3d'], ready: true,
   },
-  cas: soon('cas', Icon.cas),
+  cas: {
+    id: 'cas', icon: Icon.cas, rail: [], defaultPanel: null, Main: CasApp, keyboard: '2d', graphics: false,
+    settings: ['general', 'graphics'], ready: true, migrateData: migrateCasData,
+  },
   probability: {
     id: 'probability', icon: Icon.probability, rail: [], defaultPanel: null, Main: Probability, keyboard: null, graphics: false,
     settings: ['general'], ready: true, migrateData: migrateProbData,
