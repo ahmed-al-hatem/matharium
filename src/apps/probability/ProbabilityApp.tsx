@@ -1,22 +1,25 @@
-import { useCallback, useRef, type KeyboardEvent } from 'react';
+import { useCallback, useMemo, useRef, type KeyboardEvent } from 'react';
 import { useStore } from '../../store/project';
 import { useT } from '../../i18n/i18n';
 import { Icon } from '../../components/Icons';
-import { DEFAULT_DATA, type ProbData, type ProbTab } from './data';
+import { DEFAULT_DATA, migrateProbData, type ProbData, type ProbTab } from './data';
 import { DistributionTab } from './DistributionTab';
 import { StatsTab } from './StatsTab';
 import './probability.css';
 
 const TABS: ProbTab[] = ['dist', 'stats'];
 
+const readData = (raw: unknown): ProbData => (raw === undefined ? DEFAULT_DATA : migrateProbData(raw));
+
 /** The probability calculator: distributions with shaded probabilities, and tests / intervals. */
 export function ProbabilityApp() {
   const t = useT();
-  // the store keeps what migrateData returned (or nothing for a new workspace)
-  const data = (useStore((s) => s.data) as ProbData | undefined) ?? DEFAULT_DATA;
+  // checked on every read, not only when a file is opened: a state of the wrong shape becomes defaults, not a crash
+  const raw = useStore((s) => s.data);
+  const data = useMemo(() => readData(raw), [raw]);
   const update = useCallback((f: (d: ProbData) => ProbData) => {
     const st = useStore.getState();
-    st.setData(f((st.data as ProbData | undefined) ?? DEFAULT_DATA));
+    st.setData(f(readData(st.data)));
   }, []);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 

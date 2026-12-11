@@ -8,6 +8,17 @@ describe('probability app data', () => {
     for (const raw of [undefined, null, 3, 'x', [], {}]) expect(migrateProbData(raw)).toEqual(DEFAULT_DATA);
   });
 
+  it('another app\'s data, or a stats state missing its lists, still gives a complete state', () => {
+    const sci = { rows: [{ id: 'a', input: '1+1' }], table: { fn: '', start: 0, step: 1, count: 10 }, stats: { xs: '', ys: '' } };
+    const fromSci = migrateProbData(sci);
+    expect(fromSci.stats).toEqual(DEFAULT_DATA.stats);
+    const partial = migrateProbData({ tab: 'stats', stats: { proc: 'chi2Gof' } });
+    expect(partial.tab).toBe('stats');
+    expect(partial.stats.proc).toBe('chi2Gof');
+    expect(partial.stats.observed).toEqual(DEFAULT_DATA.stats.observed);
+    expect(partial.stats.expected).toEqual(DEFAULT_DATA.stats.expected);
+  });
+
   it('keeps valid saved state', () => {
     const saved = {
       v: 1, tab: 'stats', digits: 6,
