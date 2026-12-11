@@ -142,6 +142,10 @@ test('Arabic: texts, right-to-left layout and errors', async ({ page }) => {
   await expect(page.locator('.sci-error')).toHaveText('متغير غير معرَّف: b');
   await enterRow(page, 1, '1/4');
   await expect(results(page).nth(0)).toHaveText('1/4');
+  // the result line stays left to right, so it reads "= 1/4" and not "1/4 ="
+  const line = page.locator('.sci-result').first();
+  const eq = (await line.locator('.eq').boundingBox())!, value = (await line.locator('.sci-value').boundingBox())!;
+  expect(eq.x).toBeLessThan(value.x);
   await page.getByRole('tab', { name: 'الإحصاء' }).click();
   await expect(page.getByLabel('قيم x (قائمة)')).toBeVisible();
 });

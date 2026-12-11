@@ -173,7 +173,8 @@ function RowOutput({ r, approx, t, opts, onToggle }: { r: RowResult; approx: boo
   if (r.kind === 'stats') return <StatTable lines={r.lines!} t={t} f={(v) => (approx ? null : toExact(v)?.text) ?? fmt(v, opts.digits, opts.sigFigs)} />;
   const text = resultText(r, approx);
   return (
-    <div className="sci-result">
+    // ltr as a whole: in Arabic a right-to-left line would move the "=" after the value ("3 =")
+    <div className="sci-result" dir="ltr">
       <span className="eq">=</span><bdi className="sci-value" dir="ltr">{text}</bdi>
       {r.exact && (
         <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
