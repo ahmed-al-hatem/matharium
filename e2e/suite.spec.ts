@@ -7,7 +7,7 @@ const APPS: { id: string; label: AppLabel; title: string; ready: boolean; input?
   { id: 'geometry', label: 'Geometry', title: 'Geometry', ready: true, input: 'A = (1, 2)' },
   { id: '3d', label: '3D Graphing', title: '3D Calculator', ready: true, input: 'z = x y' },
   { id: 'cas', label: 'CAS', title: 'CAS Calculator', ready: false },
-  { id: 'probability', label: 'Probability', title: 'Probability Calculator', ready: false },
+  { id: 'probability', label: 'Probability', title: 'Probability Calculator', ready: true },
   { id: 'scientific', label: 'Scientific', title: 'Scientific Calculator', ready: true },
 ];
 
@@ -18,6 +18,7 @@ async function expectApp(page: Page, app: (typeof APPS)[number]) {
   await expect.poll(() => hash(page)).toBe(`#/${app.id}`);
   expect((await state(page)).mode).toBe(app.id);
   if (app.id === 'scientific') await expect(page.locator('.sci-rows')).toBeVisible();
+  else if (app.id === 'probability') await expect(page.locator('.prob-app .pp-plot svg')).toBeVisible();
   else if (app.ready) await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
   else {
     await expect(page.getByRole('heading', { name: app.title })).toBeVisible();
@@ -32,7 +33,9 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
   await expect(items).toHaveCount(6);
   await expect(items.nth(0)).toHaveAttribute('aria-checked', 'true');
   await expect(items.nth(3)).toContainText('Simplify, factor, solve and differentiate symbolically');
-  await expect(items.nth(4)).toContainText('Soon');
+  // only CAS is still coming soon
+  await expect(items.nth(3)).toContainText('Soon');
+  await expect(items.nth(4)).not.toContainText('Soon');
   await expect(items.nth(5)).not.toContainText('Soon');
   await page.keyboard.press('Escape');
 

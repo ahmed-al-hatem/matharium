@@ -36,13 +36,13 @@ describe('app registry', () => {
   });
 
   it('apps that are not built yet have no rail and no keyboard', () => {
-    for (const id of ['cas', 'probability'] as const) {
+    for (const id of ['cas'] as const) {
       expect(APPS[id].ready).toBe(false);
       expect(APPS[id].rail).toEqual([]);
       expect(APPS[id].keyboard).toBeNull();
       expect(APPS[id].graphics).toBe(false);
     }
-    for (const id of ['graphing', 'geometry', '3d'] as const) expect(APPS[id].ready).toBe(true);
+    for (const id of ['graphing', 'geometry', '3d', 'probability', 'scientific'] as const) expect(APPS[id].ready).toBe(true);
   });
 
   it('the scientific calculator is ready, with its own keyboard and saved data', () => {
