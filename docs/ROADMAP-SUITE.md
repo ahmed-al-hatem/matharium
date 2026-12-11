@@ -341,3 +341,7 @@ Plan and implement step 9 of docs/ROADMAP-SUITE.md (exam mode). Start in plan mo
 | 7 | ✅ مدموجة | [#15](https://github.com/ahmed-al-hatem/matharium/pull/15) |
 | 8 | ✅ مدموجة | [#14](https://github.com/ahmed-al-hatem/matharium/pull/14) |
 | 9 | ⏳ لم تبدأ | — |
+
+**إصلاحات خارج الخطوات:**
+
+- ✅ مدموج — [#16](https://github.com/ahmed-al-hatem/matharium/pull/16): أرقام محاور الرسم بالعربية تظهر `−2` بدل `2-` (اتجاه النص في canvas وتصدير SVG وملصقات 3D).
