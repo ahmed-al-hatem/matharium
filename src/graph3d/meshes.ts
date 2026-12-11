@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
 import { labelText, shown, type Fn1, type Fn2, type Fn3, type MObj, type Resolved, type Vec2, type Vec3 } from '../math/types';
 import { march } from '../graph2d/march';
+import { isRtl } from '../math/annotate';
 
 export function clipPlanes(R: number) {
   return [
@@ -21,7 +22,11 @@ export function label(text: string, color: string, size: number): THREE.Sprite {
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, 8, 44);
+  // explicit: the canvas would inherit the page's dir="rtl" and move a minus sign to the end
+  const rtl = isRtl(text);
+  ctx.direction = rtl ? 'rtl' : 'ltr';
+  ctx.textAlign = rtl ? 'right' : 'left';
+  ctx.fillText(text, rtl ? w - 8 : 8, 44);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));

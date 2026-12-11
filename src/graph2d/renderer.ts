@@ -15,6 +15,8 @@ export interface Ctx {
   font: string;
   textAlign: CanvasTextAlign;
   textBaseline: CanvasTextBaseline;
+  /** Set explicitly: a canvas otherwise inherits the page's `dir="rtl"` and draws "−2" as "2−". */
+  direction: CanvasDirection;
   globalAlpha: number;
   lineCap: CanvasLineCap;
   lineJoin: CanvasLineJoin;
@@ -393,9 +395,12 @@ function drawLabel(ctx: Ctx, vp: Viewport, v: Extract<Value, { type: 'label' }>,
   const x = v.screen ? v.p.x : vp.px(v.p.x), y = v.screen ? v.p.y : vp.py(v.p.y);
   ctx.font = FONT_TEXT;
   ctx.fillStyle = color;
-  ctx.textAlign = isRtl(v.text) ? 'right' : 'left';
+  const rtl = isRtl(v.text);
+  ctx.textAlign = rtl ? 'right' : 'left';
   ctx.textBaseline = 'top';
+  ctx.direction = rtl ? 'rtl' : 'ltr';
   labelPlain(v.text).split('\n').forEach((line, i) => ctx.fillText(line, x, y + 2 + i * 22));
+  ctx.direction = 'ltr';
 }
 
 function shadeFnIneq(ctx: Ctx, vp: Viewport, f: (x: number) => number, below: boolean) {
@@ -646,6 +651,8 @@ export function draw(ctx: Ctx, items: Resolved[], o: DrawOpts) {
   const vp = new Viewport(o.view, o.W, o.H);
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, o.W, o.H);
+  // numbers and axis names read left to right whatever the UI language; RTL texts switch per label
+  ctx.direction = 'ltr';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   setFontScale((o.settings.fontSize ?? 14) / 14);
@@ -699,8 +706,10 @@ export function draw(ctx: Ctx, items: Resolved[], o: DrawOpts) {
   for (const l of labels) {
     if (!Number.isFinite(l.p.x) || !Number.isFinite(l.p.y)) continue;
     ctx.fillStyle = l.color;
+    ctx.direction = isRtl(l.text) ? 'rtl' : 'ltr';
     halo(ctx, l.text, vp.px(l.p.x) + 7, vp.py(l.p.y) - 5);
   }
+  ctx.direction = 'ltr';
 
   for (const t of texts) drawLabel(ctx, vp, t.v, t.color);
 
