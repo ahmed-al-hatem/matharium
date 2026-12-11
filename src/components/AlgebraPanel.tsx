@@ -1,42 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import katex from 'katex';
-import 'katex/dist/katex.min.css';
+import { useEffect, useRef, useState } from 'react';
 import { beginLive, freeName, useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
 import { evaluateAll, missingSymbols } from '../math/engine';
 import { splitDefinition } from '../math/parser';
 import { is3DOnly, type Resolved } from '../math/types';
-import { formatNote } from '../math/steps';
+import { StepsList, Tex } from './StepsList';
 import { useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
 import { RichText } from './RichText';
 import { openMenu, useContextTrigger } from './ContextMenu';
 import { objectMenu } from './contextMenus';
-
-function Tex({ tex, className = 'alg-tex' }: { tex: string; className?: string }) {
-  const html = useMemo(() => {
-    try { return katex.renderToString(tex, { throwOnError: false, strict: false }); } catch { return tex; }
-  }, [tex]);
-  return <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
-}
-
-function StepsList({ r }: { r: Resolved }) {
-  const t = useT();
-  const lang = useStore((s) => s.settings.lang);
-  const steps = useMemo(() => r.steps?.() ?? null, [r]);
-  if (!steps?.length) return <div className="alg-note">{t('steps.none')}</div>;
-  return (
-    <ol className="steps-list" onClick={(e) => e.stopPropagation()}>
-      {steps.map((s, i) => (
-        <li key={i}>
-          <Tex tex={s.tex} className="step-tex" />
-          <div className="step-note">{formatNote(s, t, lang === 'ar' ? '، ' : ', ')}</div>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 const EXAMPLES = ['f(x) = sin(x)', 'y = x^2 - 3', 'x^2 + y^2 = 9', 'a x^2 + b', 'Solve(x^2 - 2x = 3)', 'A = (1, 2)'];
 const EXAMPLES_3D = ['z = sin(x) cos(y)', 'x^2 + y^2 + z^2 = 9', 'Curve(cos(t), sin(t), t/4, t, 0, 4pi)', 'P = (2, 1, 3)', 'Sphere((0,0,0), 2)'];
@@ -140,7 +114,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
             {stepsOpen ? t('steps.hide') : t('steps.show')}
           </button>
         )}
-        {r.steps && stepsOpen && !editing && <StepsList r={r} />}
+        {r.steps && stepsOpen && !editing && <StepsList load={r.steps} />}
         {r.error && <div className="alg-error">{r.error}</div>}
         {only3d && <div className="alg-note">◇ {t('onlyIn3d')}</div>}
         {isSlider && !editing && <SliderRow r={r} />}

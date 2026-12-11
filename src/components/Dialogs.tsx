@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { emptyCasData, migrateCasData, rowId } from '../apps/cas/data';
 import { GRID_TYPES, PROJECTIONS, useStore, type GridType, type LabelMode, type Projection, type SettingsTab } from '../store/project';
 import { useT } from '../i18n/i18n';
 import { Viewport } from '../graph2d/viewport';
@@ -211,6 +212,15 @@ const EXTRA: Partial<Record<string, { code: string; en: string; ar: string }[]>>
   ],
   'help.geometry': [row('A = (1, 2)', 'free point (drag it)', 'نقطة حرة (اسحبها)')],
   'help.3d': [row('z = x^2 - y^2', 'surface', 'سطح'), row('x^2 + y^2 + z^2 = 4', 'implicit surface', 'سطح ضمني'), row('(1, 2, 3)', '3D point', 'نقطة ثلاثية الأبعاد')],
+  'help.cas': [
+    row('Factor(x^4 - 1)', 'factor', 'تحليل'), row('Expand((x + 1)^3)', 'expand', 'فك الأقواس'), row('Simplify((x^2 - 1)/(x - 1))', 'simplify', 'تبسيط'),
+    row('Solve(a x^2 + b x + c = 0, x)', 'solve with parameters', 'حل بمعاملات'), row('Solve({x + y = 3, x - y = 1})', 'solve a system', 'حل نظام معادلات'),
+    row('Integral(x e^x)', 'antiderivative', 'دالة أصلية'), row('Derivative(sin(x^2))', 'derivative', 'مشتقة'), row('Limit(sin(x)/x, x, 0)', 'limit', 'نهاية'),
+    row('Sum(k^2, k, 1, n)', 'sum', 'مجموع'), row('Substitute(x^2 + y, x = 2)', 'substitute', 'تعويض'), row('Numeric(pi, 30)', 'decimal digits', 'منازل عشرية'),
+    row('PartialFractions(1/(x^2 - 1))', 'partial fractions', 'كسور جزئية'), row('Numerator((x + 1)/x)', 'numerator (also Denominator)', 'البسط (وكذلك Denominator)'),
+    row('GCD(12, 18)', 'greatest common divisor (also LCM)', 'القاسم المشترك الأكبر (وكذلك LCM)'), row('Divisors(36)', 'all divisors', 'كل القواسم'),
+    row('IsPrime(97)', 'prime test', 'اختبار أولية'), row('f(x) := x^2 + 1', 'define a function', 'تعريف دالة'), row('Factor($1)', 'use the result of row 1 ($: the row above)', 'استخدام نتيجة الصف 1 (و$ للصف السابق)'),
+  ],
   'help.keys': [
     row('Ctrl+Z / Ctrl+Y', 'undo / redo', 'تراجع / إعادة'), row('Ctrl+S / Ctrl+Shift+S', 'save / save as', 'حفظ / حفظ باسم'), row('Ctrl+O', 'open', 'فتح'),
     row('Delete', 'delete selected object', 'حذف الكائن المحدد'), row('Esc', 'back to Move tool', 'العودة إلى أداة التحريك'), row('Wheel / pinch', 'zoom', 'تكبير وتصغير'),
@@ -220,7 +230,7 @@ const EXTRA: Partial<Record<string, { code: string; en: string; ar: string }[]>>
 
 const GROUPS: { key: string; table?: HelpGroup }[] = [
   { key: 'help.functions' }, { key: 'help.polar' }, { key: 'help.commands', table: 'commands' }, { key: 'help.fit', table: 'fit' }, { key: 'help.calculus', table: 'calculus' },
-  { key: 'help.geometry', table: 'geometry' }, { key: 'help.stats', table: 'stats' }, { key: 'help.3d', table: '3d' }, { key: 'help.annotate', table: 'annotate' }, { key: 'help.keys' },
+  { key: 'help.geometry', table: 'geometry' }, { key: 'help.stats', table: 'stats' }, { key: 'help.3d', table: '3d' }, { key: 'help.annotate', table: 'annotate' }, { key: 'help.cas' }, { key: 'help.keys' },
 ];
 
 export function helpContent(lang: 'en' | 'ar'): { key: string; rows: Row[] }[] {
@@ -236,6 +246,16 @@ export function HelpDialog({ onClose }: { onClose(): void }) {
   const add = (group: string, s: string) => {
     if (group === 'help.keys') return;
     const st = useStore.getState();
+    if (group === 'help.cas') {
+      // a new CAS row (in the CAS app's own data; its last row is reused when empty)
+      if (st.mode !== 'cas') st.setMode('cas');
+      const rows = (migrateCasData(useStore.getState().data) ?? emptyCasData()).rows;
+      const last = rows[rows.length - 1];
+      const next = last && !last.input.trim() ? [...rows.slice(0, -1), { ...last, input: s }] : [...rows, { id: rowId(), input: s }];
+      useStore.getState().setData({ rows: next });
+      onClose();
+      return;
+    }
     if (group === 'help.3d' && st.mode !== '3d') st.setMode('3d');
     st.addObject(s);
     onClose();

@@ -39,6 +39,8 @@ describe('apps keep their own workspaces', () => {
     expect(st().settings).toMatchObject({ grid: false, axes: false });
     st().setMode('cas');
     expect(st().panel).toBeNull();
+    st().setMode('scientific');
+    expect(st().panel).toBeNull();
     st().openSettings();
     expect(st().settingsTab).toBe('general');
     st().setMode('3d');

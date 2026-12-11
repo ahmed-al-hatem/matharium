@@ -1,0 +1,52 @@
+/* CAS (loaded with the app). Colours and fonts come from the design tokens in app.css. */
+.stage.cas { display: flex; background: var(--bg-panel); }
+.cas-side { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stage.cas.split .cas-side { flex: 0 0 min(46%, 560px); border-inline-end: 1px solid var(--line); }
+.cas-graph { flex: 1; min-width: 0; position: relative; background: var(--bg-canvas); }
+.cas-graph > canvas, .cas-graph .canvas-wrap { position: absolute; inset: 0; }
+
+.cas-bar { display: flex; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
+.cas-quick {
+  min-width: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-strong);
+  color: var(--text-equation); font-size: 14px;
+}
+.cas-quick.sym { font-family: var(--font-math); font-size: 18px; padding: 2px 12px; }
+.cas-quick:hover { background: var(--bg-hover); color: var(--text-ui-white); border-color: var(--accent-blue); }
+
+.cas-scroll { flex: 1; overflow: auto; padding: 8px 20px 96px; }
+.cas-scroll > * { max-width: 860px; margin-inline: auto; }
+.cas-rows { list-style: none; margin: 0 auto; padding: 0; }
+.cas-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.cas-gutter { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; min-width: 2.2em; padding-top: 7px; }
+.cas-num { font-family: var(--font-mono); color: var(--text-muted-axes); font-size: 13px; }
+.cas-dot {
+  width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--dot); background: transparent; padding: 0;
+}
+.cas-dot.on { background: var(--dot); }
+.cas-dot:disabled { border-color: var(--line-strong); opacity: .5; cursor: default; }
+.cas-dot:not(:disabled):hover { box-shadow: 0 0 0 3px color-mix(in srgb, var(--dot) 30%, transparent); }
+.cas-body { flex: 1; min-width: 0; }
+.cas-body .math-input { width: 100%; padding: 6px 0; }
+.cas-result {
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+  font-size: calc(18px * var(--font-k, 1)); color: var(--text-highlight); min-height: 32px;
+}
+.cas-result.stale { opacity: .55; }
+.cas-arrow { color: var(--text-muted-axes); font-family: var(--font-math); }
+.cas-tex { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 4px 0; }
+.cas-bool { font-family: var(--font-mono); }
+.cas-busy { color: var(--text-muted-axes); font-size: 13px; text-align: end; }
+.cas-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; }
+.cas-steps { margin-top: 6px; }
+.cas-del { width: 32px; height: 32px; opacity: .55; }
+.cas-row:hover .cas-del, .cas-del:focus-visible { opacity: 1; }
+.cas-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 0 4px; }
+.cas-help { color: var(--text-muted-axes); font-size: 12.5px; line-height: 1.6; }
+
+@media (max-width: 720px) {
+  .stage.cas.split { flex-direction: column; }
+  .stage.cas.split .cas-side { flex: 1 1 auto; min-height: 0; border-inline-end: 0; border-top: 1px solid var(--line); order: 2; }
+  .stage.cas.split .cas-graph { flex: 0 0 42%; order: 1; }
+  .cas-bar { padding: 8px 12px; }
+  .cas-scroll { padding: 4px 12px 88px; }
+}

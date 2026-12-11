@@ -118,21 +118,10 @@ html[dir='rtl'] .app-title { font-family: var(--font-ui-ar); }
 }
 .drawer .soon-badge { margin-inline-start: auto; }
 
-/* an app that is not built yet */
+/* the screen shown when an app's code cannot be loaded (LoadBoundary) */
 .coming-soon { display: grid; place-items: center; padding: 24px; overflow: auto; background: var(--bg-canvas); }
 .soon-card { max-width: 440px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.soon-icon { width: 76px; height: 76px; border-radius: 22px; display: grid; place-items: center; background: var(--bg-raised); border: 1px solid var(--line-strong); color: var(--accent-blue); }
-.soon-icon .icon { width: 40px; height: 40px; }
-.soon-card h1 { margin: 6px 0 0; font-weight: 500; font-size: 26px; color: var(--text-ui-white); }
 .soon-desc { margin: 0; color: var(--text-equation); }
-.soon-badge.big { font-size: 12px; padding: 3px 12px; margin: 6px 0 0; }
-.soon-body { margin: 10px 0 0; font-size: 13px; color: var(--text-muted-axes); }
-.soon-apps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.soon-app {
-  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong);
-  color: var(--text-highlight);
-}
-.soon-app:hover { background: var(--bg-hover); color: var(--text-ui-white); }
 
 .drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 60; }
 .drawer {

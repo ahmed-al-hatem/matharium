@@ -35,14 +35,14 @@ describe('app registry', () => {
     }
   });
 
-  it('apps that are not built yet have no rail and no keyboard', () => {
-    for (const id of ['cas'] as const) {
-      expect(APPS[id].ready).toBe(false);
-      expect(APPS[id].rail).toEqual([]);
-      expect(APPS[id].keyboard).toBeNull();
-      expect(APPS[id].graphics).toBe(false);
-    }
-    for (const id of ['graphing', 'geometry', '3d', 'probability', 'scientific'] as const) expect(APPS[id].ready).toBe(true);
+  it('every app is ready (none is "coming soon" any more)', () => {
+    for (const id of APP_IDS) expect(APPS[id].ready, id).toBe(true);
+  });
+
+  it('the CAS is ready, with the math keyboard and saved data', () => {
+    expect(APPS.cas).toMatchObject({ ready: true, rail: [], keyboard: '2d', graphics: false, settings: ['general', 'graphics'] });
+    expect(APPS.cas.migrateData?.({ rows: [{ id: 'a', input: 'Factor(x^2 - 1)', show: true }] })).toMatchObject({ rows: [{ id: 'a', input: 'Factor(x^2 - 1)', show: true }] });
+    expect(APPS.cas.migrateData?.('garbage')).toBeUndefined();
   });
 
   it('the scientific calculator is ready, with its own keyboard and saved data', () => {
