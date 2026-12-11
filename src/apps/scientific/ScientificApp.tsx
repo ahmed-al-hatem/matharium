@@ -8,7 +8,7 @@ import { fmt } from '../../math/solve';
 import { toExact } from '../../math/exact';
 import { evaluateRows, exportCsv, exportText, tableValues, type RowResult } from './calc';
 import { stats1, stats2, type StatLine } from './stats2';
-import { emptyData, rowId, type SciData, type SciRow } from './data';
+import { emptyData, migrateSciData, rowId, type SciData, type SciRow } from './data';
 import './scientific.css';
 
 type Tab = 'calc' | 'table' | 'stats';
@@ -17,11 +17,14 @@ type Fmt = (v: number) => string;
 
 /** The current app's data, or a fresh history (not written until the first edit). */
 function useSciData(): [SciData, (patch: Partial<SciData>) => void] {
-  const raw = useStore((s) => s.data) as SciData | undefined;
+  const raw = useStore((s) => s.data);
   const fresh = useRef<SciData | null>(null);
-  const data = raw ?? (fresh.current ??= emptyData());
+  // checked on every read, not only when a file is opened: a state of the wrong shape starts a fresh history, not a crash
+  const checked = useMemo(() => (raw === undefined ? undefined : migrateSciData(raw)), [raw]);
+  const data = checked ?? (fresh.current ??= emptyData());
   const update = (patch: Partial<SciData>) => {
-    const cur = (useStore.getState().data as SciData | undefined) ?? data;
+    const st = useStore.getState().data;
+    const cur = (st === undefined ? undefined : migrateSciData(st)) ?? data;
     useStore.getState().setData({ ...cur, ...patch });
   };
   return [data, update];
