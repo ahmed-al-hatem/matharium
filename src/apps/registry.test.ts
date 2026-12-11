@@ -36,13 +36,19 @@ describe('app registry', () => {
   });
 
   it('apps that are not built yet have no rail and no keyboard', () => {
-    for (const id of ['cas', 'scientific'] as const) {
+    for (const id of ['cas'] as const) {
       expect(APPS[id].ready).toBe(false);
       expect(APPS[id].rail).toEqual([]);
       expect(APPS[id].keyboard).toBeNull();
       expect(APPS[id].graphics).toBe(false);
     }
-    for (const id of ['graphing', 'geometry', '3d', 'probability'] as const) expect(APPS[id].ready).toBe(true);
+    for (const id of ['graphing', 'geometry', '3d', 'probability', 'scientific'] as const) expect(APPS[id].ready).toBe(true);
+  });
+
+  it('the scientific calculator is ready, with its own keyboard and saved data', () => {
+    expect(APPS.scientific).toMatchObject({ ready: true, rail: [], keyboard: 'scientific', graphics: false, settings: ['general'] });
+    expect(APPS.scientific.migrateData?.({ rows: [{ id: 'a', input: '1+1' }] })).toMatchObject({ rows: [{ id: 'a', input: '1+1' }] });
+    expect(APPS.scientific.migrateData?.('garbage')).toBeUndefined();
   });
 
   it('isAppId accepts only registered ids', () => {

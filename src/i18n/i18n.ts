@@ -166,6 +166,24 @@ const en: Record<string, string> = {
   'eqForm.parametric': 'Parametric: X = A + λu', 'props.digits': 'Decimal places', 'props.digitsGlobal': 'As in Settings',
   'props.showIf': 'Condition to show object', 'props.showIfHint': 'e.g. a > 2', 'props.layer': 'Layer',
   untitled: 'Untitled', empty: 'Type a function, equation, point or command',
+  // scientific calculator (step 6)
+  'sci.tab.calc': 'Calculator', 'sci.tab.table': 'Table', 'sci.tab.stats': 'Statistics',
+  'sci.row': 'Row {0}', 'sci.placeholder': 'Calculate…  e.g. 2^10, a = 5, ans * 2', 'sci.deleteRow': 'Delete row {0}', 'sci.deleteRowShort': 'Delete row',
+  'sci.defined': 'Defined {0}', 'sci.exportText': 'Text', 'sci.clear': 'Clear all', 'sci.clearConfirm': 'Clear the whole calculation history?',
+  'sci.err.empty': 'Empty input', 'sci.err.noAns': 'No previous result for ans', 'sci.err.nan': 'Not a real number',
+  'sci.err.list': 'This is a list: use it in a statistics command', 'sci.err.reserved': 'This name is built in and cannot be redefined',
+  'sci.err.args': 'Check the command’s arguments', 'sci.err.undef': 'Undefined variable: {0}', 'sci.err.unknownFn': 'Unknown function: {0}',
+  'sci.err.step': 'The step must be a non-zero number', 'sci.err.listX': 'The x list must contain numbers only',
+  'sci.err.listY': 'The y list must contain numbers only', 'sci.err.sameLength': 'Both lists must have the same length',
+  'sci.table.fn': 'Function to tabulate', 'sci.table.placeholder': 'e.g. x^2 − 1, or a function name such as f',
+  'sci.table.count': 'Rows', 'sci.table.empty': 'Type a function of x to list its values.',
+  'sci.stats.x': 'x values (list)', 'sci.stats.y': 'y values (optional, for two-variable statistics)', 'sci.stats.yHint': 'e.g. 2, 4, 6, 8',
+  'sci.stats.empty': 'Type numbers separated by commas or spaces. Rows also accept Mean({…}), Stats1({…}) and Stats2({…}, {…}).',
+  'sci.stats.one': 'One-variable statistics', 'sci.stats.two': 'Two-variable statistics', 'sci.stats.line': 'Regression line: y = a + bx',
+  'sci.stat.n': 'n', 'sci.stat.sumX': 'Σx', 'sci.stat.sumY': 'Σy', 'sci.stat.sumX2': 'Σx²', 'sci.stat.sumY2': 'Σy²', 'sci.stat.sumXY': 'Σxy',
+  'sci.stat.meanX': 'Mean x̄', 'sci.stat.meanY': 'Mean ȳ', 'sci.stat.sdX': 'σx (population)', 'sci.stat.sdY': 'σy (population)',
+  'sci.stat.sX': 'sx (sample)', 'sci.stat.min': 'Minimum', 'sci.stat.q1': 'Q₁', 'sci.stat.median': 'Median', 'sci.stat.q3': 'Q₃',
+  'sci.stat.max': 'Maximum', 'sci.stat.r': 'Correlation r', 'sci.stat.a': 'Intercept a', 'sci.stat.b': 'Slope b',
 };
 
 const ar: Record<string, string> = {
@@ -333,6 +351,24 @@ const ar: Record<string, string> = {
   'eqForm.parametric': 'وسيطية: X = A + λu', 'props.digits': 'المنازل العشرية', 'props.digitsGlobal': 'حسب الإعدادات',
   'props.showIf': 'شرط إظهار الكائن', 'props.showIfHint': 'مثلاً a > 2', 'props.layer': 'الطبقة',
   untitled: 'بدون عنوان', empty: 'اكتب دالة أو معادلة أو نقطة أو أمرًا',
+  // الحاسبة العلمية (الخطوة 6)
+  'sci.tab.calc': 'الحاسبة', 'sci.tab.table': 'الجدول', 'sci.tab.stats': 'الإحصاء',
+  'sci.row': 'الصف {0}', 'sci.placeholder': 'احسب…  مثلاً 2^10 أو a = 5 أو ans * 2', 'sci.deleteRow': 'حذف الصف {0}', 'sci.deleteRowShort': 'حذف الصف',
+  'sci.defined': 'عُرِّفت {0}', 'sci.exportText': 'نص', 'sci.clear': 'مسح الكل', 'sci.clearConfirm': 'هل تريد مسح سجل الحسابات كله؟',
+  'sci.err.empty': 'الإدخال فارغ', 'sci.err.noAns': 'لا توجد نتيجة سابقة لـ ans', 'sci.err.nan': 'ليس عددًا حقيقيًا',
+  'sci.err.list': 'هذه قائمة: استخدمها في أمر إحصائي', 'sci.err.reserved': 'هذا الاسم محجوز ولا يمكن إعادة تعريفه',
+  'sci.err.args': 'تحقّق من مُدخلات الأمر', 'sci.err.undef': 'متغير غير معرَّف: {0}', 'sci.err.unknownFn': 'دالة غير معروفة: {0}',
+  'sci.err.step': 'يجب أن تكون الخطوة عددًا غير الصفر', 'sci.err.listX': 'يجب أن تحتوي قائمة x على أعداد فقط',
+  'sci.err.listY': 'يجب أن تحتوي قائمة y على أعداد فقط', 'sci.err.sameLength': 'يجب أن يكون طول القائمتين متساويًا',
+  'sci.table.fn': 'الدالة المراد جدولتها', 'sci.table.placeholder': 'مثلاً x^2 − 1 أو اسم دالة مثل f',
+  'sci.table.count': 'عدد الصفوف', 'sci.table.empty': 'اكتب دالة في x لعرض قيمها.',
+  'sci.stats.x': 'قيم x (قائمة)', 'sci.stats.y': 'قيم y (اختيارية، لإحصاء متغيرين)', 'sci.stats.yHint': 'مثلاً 2, 4, 6, 8',
+  'sci.stats.empty': 'اكتب أعدادًا تفصل بينها فواصل أو مسافات. وتقبل الصفوف أيضًا Mean({…}) وStats1({…}) وStats2({…}, {…}).',
+  'sci.stats.one': 'إحصاء متغير واحد', 'sci.stats.two': 'إحصاء متغيرين', 'sci.stats.line': 'خط الانحدار: y = a + bx',
+  'sci.stat.n': 'n', 'sci.stat.sumX': 'Σx', 'sci.stat.sumY': 'Σy', 'sci.stat.sumX2': 'Σx²', 'sci.stat.sumY2': 'Σy²', 'sci.stat.sumXY': 'Σxy',
+  'sci.stat.meanX': 'المتوسط x̄', 'sci.stat.meanY': 'المتوسط ȳ', 'sci.stat.sdX': 'σx (للمجتمع)', 'sci.stat.sdY': 'σy (للمجتمع)',
+  'sci.stat.sX': 'sx (للعينة)', 'sci.stat.min': 'أصغر قيمة', 'sci.stat.q1': 'Q₁', 'sci.stat.median': 'الوسيط', 'sci.stat.q3': 'Q₃',
+  'sci.stat.max': 'أكبر قيمة', 'sci.stat.r': 'معامل الارتباط r', 'sci.stat.a': 'المقطع a', 'sci.stat.b': 'الميل b',
 };
 
 const dicts = { en, ar };

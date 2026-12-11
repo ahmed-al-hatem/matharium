@@ -2,6 +2,7 @@ import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import { Icon } from '../components/Icons';
 // type-only: the store imports this registry, so nothing here may import the store at run time
 import type { Panel, Settings, SettingsTab } from '../store/project';
+import { migrateSciData } from './scientific/data';
 import { migrateProbData } from './probability/data';
 
 /**
@@ -12,7 +13,7 @@ export const APP_IDS = ['graphing', 'geometry', '3d', 'cas', 'probability', 'sci
 export type AppId = (typeof APP_IDS)[number];
 
 /** Keyboard layout an app's MathKeyboard shows; null means the app has no math keyboard. */
-export type KeyboardLayout = '2d' | '3d' | null;
+export type KeyboardLayout = '2d' | '3d' | 'scientific' | null;
 
 export interface AppDef {
   id: AppId;
@@ -51,6 +52,7 @@ export function retryImport<T>(load: () => Promise<T>, tries = 3, wait = 400): P
 
 const loadStage = () => retryImport(() => import('../components/Stage')).then((m) => ({ default: m.Stage }));
 const Stage = lazy(loadStage);
+const ScientificApp = lazy(() => retryImport(() => import('./scientific/ScientificApp')).then((m) => ({ default: m.ScientificApp })));
 const Probability = lazy(() => retryImport(() => import('./probability/ProbabilityApp')).then((m) => ({ default: m.ProbabilityApp })));
 const ComingSoon = lazy(() => retryImport(() => import('../components/ComingSoon')).then((m) => ({ default: m.ComingSoon })));
 
@@ -80,7 +82,10 @@ export const APPS: Record<AppId, AppDef> = {
     id: 'probability', icon: Icon.probability, rail: [], defaultPanel: null, Main: Probability, keyboard: null, graphics: false,
     settings: ['general'], ready: true, migrateData: migrateProbData,
   },
-  scientific: soon('scientific', Icon.scientific),
+  scientific: {
+    id: 'scientific', icon: Icon.scientific, rail: [], defaultPanel: null, Main: ScientificApp, keyboard: 'scientific', graphics: false,
+    settings: ['general'], ready: true, migrateData: migrateSciData,
+  },
 };
 
 /** The apps in switcher order. */
