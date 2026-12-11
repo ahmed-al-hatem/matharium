@@ -8,7 +8,7 @@ const APPS: { id: string; label: AppLabel; title: string; ready: boolean; input?
   { id: '3d', label: '3D Graphing', title: '3D Calculator', ready: true, input: 'z = x y' },
   { id: 'cas', label: 'CAS', title: 'CAS Calculator', ready: false },
   { id: 'probability', label: 'Probability', title: 'Probability Calculator', ready: false },
-  { id: 'scientific', label: 'Scientific', title: 'Scientific Calculator', ready: false },
+  { id: 'scientific', label: 'Scientific', title: 'Scientific Calculator', ready: true },
 ];
 
 const hash = (page: Page) => page.evaluate(() => location.hash);
@@ -17,7 +17,8 @@ async function expectApp(page: Page, app: (typeof APPS)[number]) {
   await expect(page.locator('.app-title')).toHaveText(app.title);
   await expect.poll(() => hash(page)).toBe(`#/${app.id}`);
   expect((await state(page)).mode).toBe(app.id);
-  if (app.ready) await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
+  if (app.id === 'scientific') await expect(page.locator('.sci-rows')).toBeVisible();
+  else if (app.ready) await expect(page.locator(app.id === '3d' ? '.canvas-3d canvas' : '.canvas-wrap canvas')).toBeVisible();
   else {
     await expect(page.getByRole('heading', { name: app.title })).toBeVisible();
     await expect(page.locator('.coming-soon')).toContainText('Coming soon');
@@ -31,7 +32,8 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
   await expect(items).toHaveCount(6);
   await expect(items.nth(0)).toHaveAttribute('aria-checked', 'true');
   await expect(items.nth(3)).toContainText('Simplify, factor, solve and differentiate symbolically');
-  await expect(items.nth(5)).toContainText('Soon');
+  await expect(items.nth(4)).toContainText('Soon');
+  await expect(items.nth(5)).not.toContainText('Soon');
   await page.keyboard.press('Escape');
 
   for (const app of APPS) {
@@ -46,6 +48,7 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
     expect((await state(page)).objects.map((o) => o.input)).toEqual(app.input ? [app.input] : []);
   }
   // the coming-soon screen links to the apps that work today
+  await setMode(page, 'CAS');
   await page.locator('.soon-app', { hasText: 'Geometry' }).click();
   await expectApp(page, APPS[1]);
 

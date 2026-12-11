@@ -132,13 +132,13 @@ test('phone layout: the app switcher fills the width and switches apps by touch'
   expect(box.x + box.width).toBeLessThanOrEqual(iw);
   expect(box.width).toBeGreaterThan(iw * 0.8);
   await expect(page.getByRole('menuitemradio')).toHaveCount(6);
-  await page.getByRole('menuitemradio', { name: 'Scientific', exact: true }).tap();
-  await expect(page.locator('.coming-soon h1')).toHaveText('Scientific Calculator');
+  await page.getByRole('menuitemradio', { name: 'CAS', exact: true }).tap();
+  await expect(page.locator('.coming-soon h1')).toHaveText('CAS Calculator');
   await expect(page.locator('.coming-soon h1')).toBeInViewport();
   // no empty rail and no keyboard toggle in an app without them
   await expect(page.locator('.rail')).toBeHidden();
   await expect(page.locator('.kb-toggle')).toHaveCount(0);
-  expect(await page.evaluate(() => location.hash)).toBe('#/scientific');
+  expect(await page.evaluate(() => location.hash)).toBe('#/cas');
   await page.getByRole('button', { name: 'Graphing', exact: true }).tap();
   await expect(page.locator('.alg-input-row input')).toBeVisible();
 });
