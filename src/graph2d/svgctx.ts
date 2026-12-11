@@ -3,13 +3,13 @@ import type { Ctx } from './renderer';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const n = (v: number) => +v.toFixed(2);
 
-interface St { fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline; globalAlpha: number; dash: number[] }
+interface St { fillStyle: string; strokeStyle: string; lineWidth: number; font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline; direction: CanvasDirection; globalAlpha: number; dash: number[] }
 
 /** Records the renderer's drawing calls as SVG markup (for vector export). */
 export class SvgCtx implements Ctx {
   private parts: string[] = [];
   private d = '';
-  private st: St = { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', globalAlpha: 1, dash: [] };
+  private st: St = { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', direction: 'ltr', globalAlpha: 1, dash: [] };
   private stack: St[] = [];
   lineCap: CanvasLineCap = 'round';
   lineJoin: CanvasLineJoin = 'round';
@@ -21,6 +21,7 @@ export class SvgCtx implements Ctx {
   get font() { return this.st.font; } set font(v) { this.st.font = v; }
   get textAlign() { return this.st.textAlign; } set textAlign(v) { this.st.textAlign = v; }
   get textBaseline() { return this.st.textBaseline; } set textBaseline(v) { this.st.textBaseline = v; }
+  get direction() { return this.st.direction; } set direction(v) { this.st.direction = v; }
   get globalAlpha() { return this.st.globalAlpha; } set globalAlpha(v) { this.st.globalAlpha = v; }
 
   setLineDash(d: number[]) { this.st.dash = d; }
@@ -67,9 +68,12 @@ export class SvgCtx implements Ctx {
   }
 
   fillText(t: string, x: number, y: number) {
-    const anchor = this.st.textAlign === 'center' ? 'middle' : this.st.textAlign === 'right' || this.st.textAlign === 'end' ? 'end' : 'start';
+    // SVG's start/end follow the text direction, like canvas start/end; canvas left/right are absolute
+    const rtl = this.st.direction === 'rtl', a = this.st.textAlign;
+    const side = a === 'center' ? 'center' : a === 'left' || (a === 'start' && !rtl) || (a === 'end' && rtl) ? 'left' : 'right';
+    const anchor = side === 'center' ? 'middle' : (side === 'left') !== rtl ? 'start' : 'end';
     const base = this.st.textBaseline === 'middle' ? 'central' : this.st.textBaseline === 'top' ? 'hanging' : this.st.textBaseline === 'bottom' ? 'text-after-edge' : 'auto';
-    this.parts.push(`<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" dominant-baseline="${base}" style="font: ${esc(this.st.font)}" fill="${esc(this.st.fillStyle)}"${this.alpha()}>${esc(t)}</text>`);
+    this.parts.push(`<text x="${n(x)}" y="${n(y)}"${rtl ? ' direction="rtl"' : ''} text-anchor="${anchor}" dominant-baseline="${base}" style="font: ${esc(this.st.font)}" fill="${esc(this.st.fillStyle)}"${this.alpha()}>${esc(t)}</text>`);
   }
 
   measureText(t: string) {
@@ -78,6 +82,6 @@ export class SvgCtx implements Ctx {
   }
 
   toString() {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${this.W}" height="${this.H}" viewBox="0 0 ${this.W} ${this.H}">${this.parts.join('')}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${this.W}" height="${this.H}" viewBox="0 0 ${this.W} ${this.H}" direction="ltr">${this.parts.join('')}</svg>`;
   }
 }
