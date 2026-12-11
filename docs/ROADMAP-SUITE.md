@@ -337,7 +337,7 @@ Plan and implement step 9 of docs/ROADMAP-SUITE.md (exam mode). Start in plan mo
 | 3 | ✅ مدموجة | [#8](https://github.com/ahmed-al-hatem/matharium/pull/8) |
 | 4 | ✅ مدموجة | [#10](https://github.com/ahmed-al-hatem/matharium/pull/10) |
 | 5 | ✅ مدموجة | [#12](https://github.com/ahmed-al-hatem/matharium/pull/12) |
-| 6 | 🔄 PR مفتوح | [#13](https://github.com/ahmed-al-hatem/matharium/pull/13) |
+| 6 | ✅ مدموجة | [#13](https://github.com/ahmed-al-hatem/matharium/pull/13) |
 | 7 | ⏳ لم تبدأ | — |
-| 8 | 🔍 PR مفتوح | [#14](https://github.com/ahmed-al-hatem/matharium/pull/14) |
+| 8 | ✅ مدموجة | [#14](https://github.com/ahmed-al-hatem/matharium/pull/14) |
 | 9 | ⏳ لم تبدأ | — |
