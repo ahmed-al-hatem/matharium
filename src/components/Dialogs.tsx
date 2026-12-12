@@ -8,6 +8,7 @@ import { helpRows, type HelpGroup } from '../math/commands';
 import { APPS } from '../apps/registry';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: React.ReactNode; wide?: boolean }) {
+  const t = useT();
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', h);
@@ -16,7 +17,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <h2>{title}<button className="icon-btn" onClick={onClose} aria-label="Close"><Icon.close /></button></h2>
+        <h2>{title}<button className="icon-btn" onClick={onClose} aria-label={t('close')}><Icon.close /></button></h2>
         {children}
       </div>
     </div>
@@ -156,12 +157,12 @@ function GraphicsTab() {
         </select>
       </Field>
       <div className="form-row"><span>{t('xRange')}</span>
-        <input className="field" type="number" step="any" value={rng.xmin} onChange={(e) => setRng({ ...rng, xmin: +e.target.value })} aria-label="x min" />
-        <input className="field" type="number" step="any" value={rng.xmax} onChange={(e) => setRng({ ...rng, xmax: +e.target.value })} aria-label="x max" />
+        <input className="field" type="number" step="any" value={rng.xmin} onChange={(e) => setRng({ ...rng, xmin: +e.target.value })} aria-label={t('axisMin').replace('{0}', 'x')} />
+        <input className="field" type="number" step="any" value={rng.xmax} onChange={(e) => setRng({ ...rng, xmax: +e.target.value })} aria-label={t('axisMax').replace('{0}', 'x')} />
       </div>
       <div className="form-row"><span>{t('yRange')}</span>
-        <input className="field" type="number" step="any" value={rng.ymin} onChange={(e) => setRng({ ...rng, ymin: +e.target.value })} aria-label="y min" />
-        <input className="field" type="number" step="any" value={rng.ymax} onChange={(e) => setRng({ ...rng, ymax: +e.target.value })} aria-label="y max" />
+        <input className="field" type="number" step="any" value={rng.ymin} onChange={(e) => setRng({ ...rng, ymin: +e.target.value })} aria-label={t('axisMin').replace('{0}', 'y')} />
+        <input className="field" type="number" step="any" value={rng.ymax} onChange={(e) => setRng({ ...rng, ymax: +e.target.value })} aria-label={t('axisMax').replace('{0}', 'y')} />
       </div>
       <button className="ghost-btn" onClick={applyRange}>{t('apply')}</button>
       <div className="form-row"><span>{t('axisLabels')}</span>

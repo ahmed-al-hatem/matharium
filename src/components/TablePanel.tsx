@@ -53,7 +53,10 @@ export function TablePanel() {
             {xs.map((x) => (
               <tr key={x}>
                 <td>{fmt(x, digits, sigFigs)}</td>
-                {active.map((r) => <td key={r.obj.id}>{fmt((r.value as { f: (x: number) => number }).f(x), digits, sigFigs)}</td>)}
+                {active.map((r) => {
+                  const value = r.value?.type === 'function' ? r.value.f(x) : NaN;
+                  return <td key={r.obj.id}>{Number.isFinite(value) ? fmt(value, digits, sigFigs) : t('sci.err.nan')}</td>;
+                })}
               </tr>
             ))}
           </tbody>

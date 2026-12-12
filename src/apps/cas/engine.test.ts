@@ -200,6 +200,49 @@ describe('Limit and Sum', () => {
     close(ev(run1('Limit((x^2 - 4)/(x - 2), 2)').ref!, {}), 4);
     expect(run1('Limit(1/x, x, 0)').errCode).toBe('noLimit');
   });
+  it.each(['abs(x)/x', 'sign(x)', 'floor(x)', '1/x'])('does not return a value for a jump or pole in %s', (expr) => {
+    const result = run1(`Limit(${expr}, x, 0)`);
+    expect(result).toMatchObject({ kind: 'error', errCode: 'noLimit' });
+    expect(result.ref).toBeUndefined();
+  });
+  it.each([
+    ['floor(x)', '0.5', '0'], ['ceil(x)', '0.5', '1'], ['round(x)', '1', '1'],
+    ['trunc(x)', '0', '0'], ['floor(x^2)', '0', '0'],
+  ])('keeps the existing limit of %s at %s', (expr, at, ref) => {
+    expect(run1(`Limit(${expr}, x, ${at})`)).toMatchObject({ kind: 'value', ref });
+  });
+  it.each([['ceil(x)', '0'], ['round(x)', '-0.5'], ['trunc(x)', '-1']])('detects the jump of %s at %s', (expr, at) => {
+    expect(run1(`Limit(${expr}, x, ${at})`).errCode).toBe('noLimit');
+  });
+  it('accepts matching infinite one-sided limits', () => {
+    expect(run1('Limit(1/x^2, x, 0)')).toMatchObject({ kind: 'value', ref: 'Infinity', text: '∞' });
+  });
+  it.each(['(floor(x))', '1+(floor(x))', 'floor((x-2)^3+1)'])('detects jumps inside %s', expr => {
+    const at = expr.includes('x-2') ? 2 : 0;
+    expect(run1(`Limit(${expr},x,${at})`).errCode).toBe('noLimit');
+  });
+  it.each([
+    ['floor(-x^2)', '-1'], ['floor(1+x^2)', '1'], ['floor(x)-floor(x)', '0'],
+    ['floor(ceil(-x^2))', '0'], ['ceil(x^2)', '1'], ['round(1/2-x^2)', '0'],
+  ])('evaluates each side of %s', (expr, ref) => {
+    expect(run1(`Limit(${expr},x,0)`).ref).toBe(ref);
+  });
+  it.each([
+    ['floor(pi)+x,x,0', '3'], ['floor(x),x,infinity', 'Infinity'],
+    ['floor(sin(x)),x,0.5', '0'], ['floor(x),x,pi', '3'],
+  ])('preserves the limit of %s', (input, ref) => {
+    expect(run1(`Limit(${input})`).ref).toBe(ref);
+  });
+  it('distinguishes unresolved limits from proven jumps', () => {
+    for (const expr of ['floor(sin(1/x))', 'floor(a*x)', 'a/x']) {
+      expect(run1(`Limit(${expr},x,0)`)).toMatchObject({ kind: 'error', errCode: 'limitUnknown' });
+    }
+    for (const a of [0, 2, -2]) {
+      const result = evaluateRows([`a := ${a}`, 'Limit(a/x,x,0)'])[1];
+      expect(result).toMatchObject(a === 0 ? { ref: '0' } : { errCode: 'noLimit' });
+    }
+    expect(run1('Limit((x^2-a^2)/(x-a),x,a)').ref).toBe('2*a');
+  });
   it('sums', () => {
     const r = run1('Sum(k^2, k, 1, n)');
     expect(r.text).toBe('n(n + 1)(2n + 1)/6');

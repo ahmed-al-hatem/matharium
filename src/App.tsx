@@ -38,6 +38,7 @@ export default function App() {
   const fontSize = useStore((s) => s.settings.fontSize);
   const toast = useStore((s) => s.toast);
   const fileName = useStore((s) => s.fileName);
+  const displayName = fileName === 'Untitled' ? t('untitled') : fileName;
   const dirty = useStore((s) => s.dirty);
   const updateReady = useStore((s) => s.pwa.updateReady);
   const [help, setHelp] = useState(false);
@@ -53,7 +54,7 @@ export default function App() {
 
   useEffect(() => { document.documentElement.style.setProperty('--font-k', String(fontSize / 14)); }, [fontSize]);
 
-  useEffect(() => { document.title = `${dirty ? '• ' : ''}${fileName} — Matharium`; }, [fileName, dirty]);
+  useEffect(() => { document.title = `${dirty ? '• ' : ''}${displayName} — Matharium`; }, [displayName, dirty]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -94,9 +95,9 @@ export default function App() {
 
   return (
     <div className="app">
-      <TopBar onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} />
+      <TopBar displayName={displayName} onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} />
       <div className="main">
-        <nav className={`rail${app.rail.length ? '' : ' empty'}`} aria-label="Views">
+        <nav className={`rail${app.rail.length ? '' : ' empty'}`} aria-label={t('views')}>
           {app.rail.map((id) => ({ id, icon: PANEL_ICONS[id] })).map(({ id, icon: Ic }) => (
             <button key={id} className={panel === id ? 'active' : ''} onClick={() => st.setPanel(panel === id ? null : id)} aria-pressed={panel === id}>
               <Ic />{t(`panel.${id}`)}

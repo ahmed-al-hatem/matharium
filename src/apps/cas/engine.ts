@@ -1,3 +1,4 @@
+import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
 import { math, parseExpr } from '../../math/compile';
@@ -13,7 +14,7 @@ import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toMod
  */
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
-export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'noLimit' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
+export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
 export type StepsRef =
@@ -559,10 +560,52 @@ const COMMANDS: Record<string, Handler> = {
     argCount('Limit', args, 2, 3);
     const node = exprOf(args[0]);
     const v = args.length === 3 ? varArg(args[1], new Set()) : pickVar(symbolsOf(node));
-    const at = toEngine(exprOf(args[args.length - 1]));
-    const out = nstr(`limit(${toEngine(node)},${v},${at})`);
-    if (/limit\(/.test(out) || /\b(NaN|undefined)\b/.test(out)) throw new CasError('noLimit');
-    return value(out, digits);
+    const point = exprOf(args[args.length - 1]);
+    const at = toEngine(point);
+    const symbolic = [...symbolsOf(node)].some(name => name !== v) || symbolsOf(point).size > 0;
+    const side = (direction: 'both' | 'left' | 'right') => {
+      // A rounding call is constant sufficiently close to the point on each side
+      // if we can prove which interval its argument occupies. Process nested calls first.
+      const resolve = (n: MathNode): MathNode => {
+        const mapped = n.map(child => resolve(child));
+        if (!math.isFunctionNode(mapped) || !roundingNames.has(mapped.fn.name)) return mapped;
+        // At infinity retain the engine's original limit path. A rounding call
+        // independent of the limit variable is constant on both sides.
+        if (direction === 'both' || !symbolsOf(mapped).has(v)) return mapped;
+        if (mapped.args.length !== 1) throw new CasError('limitUnknown');
+        const arg = mapped.args[0];
+        let result = roundedSide(mapped.fn.name, arg, v, point, direction === 'left');
+        if (result === undefined) {
+          // If the inner limit is strictly inside a rounding interval, continuity
+          // of the rounding function there suffices. At its boundary we need the
+          // direction of approach, which the inner limit alone cannot establish.
+          const inner = nstr(`limit(${toEngine(arg)},${v},${at},${direction})`);
+          // pi and e lie inside (3, 3.5) and (2.5, 3), respectively.
+          const center = inner === 'pi' ? '13/4' : inner === 'e' ? '11/4' : inner;
+          if (!/^-?\d+(?:\.\d+|\/\d+)?$/.test(center)) throw new CasError('limitUnknown');
+          const endpoint = math.parse(center);
+          const identity = new math.SymbolNode(v);
+          const below = roundedSide(mapped.fn.name, identity, v, endpoint, true);
+          const above = roundedSide(mapped.fn.name, identity, v, endpoint, false);
+          if (below === undefined || below !== above) throw new CasError('limitUnknown');
+          result = below;
+        }
+        return new math.ParenthesisNode(math.parse(String(result)));
+      };
+      const expr = toEngine(resolve(node));
+      let result: string;
+      try { result = nstr(`limit(${expr},${v},${at},${direction})`); }
+      catch { throw new CasError('limitUnknown'); }
+      if (/limit\(|\b(NaN|undefined)\b/.test(result)) throw new CasError('limitUnknown');
+      return result === 'Inf' || result === '-Inf' ? result.replace('Inf', 'Infinity') : result;
+    };
+    if (/^[+-]?Infinity$/.test(at)) return value(side('both'), digits);
+    const left = side('left');
+    const right = side('right');
+    // An unspecified parameter can change the sign or cancel a pole entirely.
+    if (symbolic && (left !== right || /Infinity/.test(left))) throw new CasError('limitUnknown');
+    if (left !== right) throw new CasError('noLimit');
+    return value(left, digits);
   },
   sum(args, { digits }) {
     argCount('Sum', args, 4);
