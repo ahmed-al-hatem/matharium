@@ -147,3 +147,13 @@ test.describe('phone width', () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+test('a two-sided jump has no numeric result while a nearby limit exists', async ({ page }) => {
+  await openCas(page);
+  await enterRow(page, 0, 'Limit(abs(x)/x,x,0)');
+  const jump = page.locator('.cas-row').first();
+  await expect(jump.locator('.cas-error')).toHaveText('The two-sided limit does not exist');
+  await expect(jump.locator('.cas-result[data-text="0"]')).toHaveCount(0);
+  await enterRow(page, 1, 'Limit(abs(x)/x,x,1)');
+  await expectResult(page, 1, '1');
+});

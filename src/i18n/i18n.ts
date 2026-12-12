@@ -18,7 +18,7 @@ const en: Record<string, string> = {
   'cas.help.commands': 'Commands:', 'cas.help.refs': '{0} is the result of row 1, {1} the row above; {2} defines a function.',
   'cas.err.syntax': 'Check the input: it cannot be read', 'cas.err.ref': '{0} does not refer to an earlier row with a result',
   'cas.err.noRef': '{0} has no single result to use', 'cas.err.args': 'Check the arguments of {0}', 'cas.err.unknownCmd': 'Unknown command: {0}',
-  'cas.err.cantIntegrate': 'No antiderivative in elementary functions was found', 'cas.err.noLimit': 'The limit does not exist (or was not found)',
+  'cas.err.cantIntegrate': 'No antiderivative in elementary functions was found', 'cas.err.noLimit': 'The two-sided limit does not exist', 'cas.err.limitUnknown': 'The engine could not determine the limit',
   'cas.err.cantSum': 'No closed form was found for this sum', 'cas.err.notInt': 'This needs a whole number', 'cas.err.tooBig': 'This number is too big',
   'cas.err.timeout': 'This took too long and was stopped', 'cas.err.engine': 'This could not be computed',
   // probability calculator (step 8)
@@ -62,6 +62,7 @@ const en: Record<string, string> = {
   'prob.criticalRegion': 'Critical region', 'prob.criticalNote': 'Shaded: the critical region at significance α. The red line is the statistic.',
   'app.scientific.title': 'Scientific Calculator', 'app.scientific.short': 'Scientific', 'app.scientific.desc': 'Everyday and scientific calculations',
   apps: 'Apps', switchApp: 'Switch app', soon: 'Soon',
+  webglUnavailable: 'The 3D view needs WebGL 2. Enable graphics acceleration in your browser or open Matharium in a browser that supports WebGL 2.',
   loadFailed: 'This part of Matharium could not be loaded. Check the connection and reload.',
   'panel.algebra': 'Algebra', 'panel.tools': 'Tools', 'panel.table': 'Table', 'panel.spreadsheet': 'Spreadsheet',
   input: 'Input…', file: 'File', new: 'New', open: 'Open…', save: 'Save', saveAs: 'Save as…',
@@ -178,6 +179,7 @@ const en: Record<string, string> = {
   'props.eqForm': 'Line equation', 'eqForm.implicit': 'General: ax + by = c', 'eqForm.explicit': 'Slope-intercept: y = mx + b',
   'eqForm.parametric': 'Parametric: X = A + λu', 'props.digits': 'Decimal places', 'props.digitsGlobal': 'As in Settings',
   'props.showIf': 'Condition to show object', 'props.showIfHint': 'e.g. a > 2', 'props.layer': 'Layer',
+  graph: 'Graph', views: 'Views', axisMin: '{0} min', axisMax: '{0} max',
   untitled: 'Untitled', empty: 'Type a function, equation, point or command',
   // scientific calculator (step 6)
   'sci.tab.calc': 'Calculator', 'sci.tab.table': 'Table', 'sci.tab.stats': 'Statistics',
@@ -216,7 +218,7 @@ const ar: Record<string, string> = {
   'cas.help.commands': 'الأوامر:', 'cas.help.refs': '{0} نتيجة الصف 1، و{1} نتيجة الصف السابق، و{2} تعرّف دالة.',
   'cas.err.syntax': 'تحقّق من الإدخال: تعذّرت قراءته', 'cas.err.ref': '{0} لا يشير إلى صف سابق له نتيجة',
   'cas.err.noRef': 'ليس لـ {0} نتيجة واحدة يمكن استخدامها', 'cas.err.args': 'تحقّق من معاملات {0}', 'cas.err.unknownCmd': 'أمر غير معروف: {0}',
-  'cas.err.cantIntegrate': 'لم يُعثر على دالة أصلية بدوال أولية', 'cas.err.noLimit': 'النهاية غير موجودة (أو لم يُعثر عليها)',
+  'cas.err.cantIntegrate': 'لم يُعثر على دالة أصلية بدوال أولية', 'cas.err.noLimit': 'النهاية الثنائية غير موجودة', 'cas.err.limitUnknown': 'لم يتمكن المحرك من تحديد النهاية',
   'cas.err.cantSum': 'لم يُعثر على صيغة مغلقة لهذا المجموع', 'cas.err.notInt': 'هذا يحتاج إلى عدد صحيح', 'cas.err.tooBig': 'هذا العدد كبير جدًا',
   'cas.err.timeout': 'استغرق هذا وقتًا طويلًا فأُوقف', 'cas.err.engine': 'تعذّر حساب هذا',
   // حاسبة الاحتمالات (الخطوة 8)
@@ -260,6 +262,7 @@ const ar: Record<string, string> = {
   'prob.criticalRegion': 'المنطقة الحرجة', 'prob.criticalNote': 'المظلَّل: المنطقة الحرجة عند مستوى الدلالة α. الخط الأحمر هو الإحصائية.',
   'app.scientific.title': 'الحاسبة العلمية', 'app.scientific.short': 'العلمية', 'app.scientific.desc': 'العمليات الحسابية اليومية والعلمية',
   apps: 'التطبيقات', switchApp: 'تبديل التطبيق', soon: 'قريبًا',
+  webglUnavailable: 'يتطلّب الرسم ثلاثي الأبعاد WebGL 2. فعّل تسريع الرسومات في متصفحك أو افتح Matharium في متصفح يدعم WebGL 2.',
   loadFailed: 'تعذّر تحميل هذا الجزء من Matharium. تحقّق من الاتصال ثم أعد التحميل.',
   'panel.algebra': 'الجبر', 'panel.tools': 'الأدوات', 'panel.table': 'الجدول', 'panel.spreadsheet': 'الجدول الحسابي',
   input: 'إدخال…', file: 'ملف', new: 'جديد', open: 'فتح…', save: 'حفظ', saveAs: 'حفظ باسم…',
@@ -376,6 +379,7 @@ const ar: Record<string, string> = {
   'props.eqForm': 'معادلة المستقيم', 'eqForm.implicit': 'عامة: ax + by = c', 'eqForm.explicit': 'الميل والمقطع: y = mx + b',
   'eqForm.parametric': 'وسيطية: X = A + λu', 'props.digits': 'المنازل العشرية', 'props.digitsGlobal': 'حسب الإعدادات',
   'props.showIf': 'شرط إظهار الكائن', 'props.showIfHint': 'مثلاً a > 2', 'props.layer': 'الطبقة',
+  graph: 'الرسم البياني', views: 'طرق العرض', axisMin: 'الحد الأدنى للمحور {0}', axisMax: 'الحد الأقصى للمحور {0}',
   untitled: 'بدون عنوان', empty: 'اكتب دالة أو معادلة أو نقطة أو أمرًا',
   // الحاسبة العلمية (الخطوة 6)
   'sci.tab.calc': 'الحاسبة', 'sci.tab.table': 'الجدول', 'sci.tab.stats': 'الإحصاء',

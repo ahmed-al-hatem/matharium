@@ -418,7 +418,7 @@ export function Canvas2D() {
         onContextMenu={menuTrigger.onContextMenu}
         onKeyDown={menuTrigger.onKeyDown}
         tabIndex={0}
-        aria-label="Graph"
+        aria-label={t('graph')}
       />
       <TextLayer items={items} view={view} W={size.W} H={size.H} selectedId={selectedId} />
       {textDraft && (

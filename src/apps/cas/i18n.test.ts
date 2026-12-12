@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { translate } from '../../i18n/i18n';
 import type { CasErr } from './engine';
 
-const ERRS: CasErr[] = ['syntax', 'ref', 'noRef', 'args', 'unknownCmd', 'cantIntegrate', 'noLimit', 'cantSum', 'notInt', 'tooBig', 'timeout', 'engine'];
+const ERRS: CasErr[] = ['syntax', 'ref', 'noRef', 'args', 'unknownCmd', 'cantIntegrate', 'noLimit', 'limitUnknown', 'cantSum', 'notInt', 'tooBig', 'timeout', 'engine'];
 const keys = [
   ...ERRS.map((e) => `cas.err.${e}`),
   ...['exact', 'approx', 'solve', 'factor', 'expand'].map((q) => `cas.quick.${q}`),

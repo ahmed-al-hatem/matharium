@@ -100,3 +100,19 @@ test('settings change digits and the x/y range', async ({ page }) => {
   const w = (await page.locator('.canvas-wrap canvas').boundingBox())!.width;
   expect(sx).toBeCloseTo(w / 2, 0);
 });
+
+test('keyboard focus stays in the open drawer and returns to Menu on Escape', async ({ page }) => {
+  const menu = page.getByRole('button', { name: 'Menu', exact: true });
+  await menu.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByRole('navigation', { name: 'Menu' });
+  const close = drawer.getByRole('button', { name: 'Close', exact: true });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(drawer.getByRole('button').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(menu).toBeFocused();
+});

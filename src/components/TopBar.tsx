@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useStore } from '../store/project';
 import { useT } from '../i18n/i18n';
 import { exportCSV, exportPNG, exportSVG, newProject, openProject, saveProject, shareLink } from '../io/fileio';
@@ -9,7 +9,7 @@ import { startRecording, stopRecording } from '../io/record';
 import { APPS, appList } from '../apps/registry';
 import { AppSwitcher } from './AppSwitcher';
 
-export function TopBar({ onHelp, onTemplates, onWorksheet }: { onHelp(): void; onTemplates(): void; onWorksheet(): void }) {
+export function TopBar({ displayName, onHelp, onTemplates, onWorksheet }: { displayName: string; onHelp(): void; onTemplates(): void; onWorksheet(): void }) {
   const t = useT();
   const mode = useStore((s) => s.mode);
   const fileName = useStore((s) => s.fileName);
@@ -20,30 +20,51 @@ export function TopBar({ onHelp, onTemplates, onWorksheet }: { onHelp(): void; o
   const st = useStore.getState();
   const [drawer, setDrawer] = useState(false);
 
-  const run = (fn: () => void) => () => { setDrawer(false); fn(); };
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeDrawer = () => {
+    setDrawer(false);
+    menuButton.current?.focus();
+  };
+  const onDrawerKey = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDrawer();
+    }
+    if (event.key !== 'Tab') return;
+    const buttons = event.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled');
+    const first = buttons[0];
+    const last = buttons[buttons.length - 1];
+    if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
+
+  const run = (fn: () => void) => () => { closeDrawer(); fn(); };
   const mod = navigator.platform.includes('Mac') ? '⌘' : 'Ctrl+';
 
   return (
     <header className="topbar">
-      <button className="icon-btn" onClick={() => setDrawer(true)} aria-label={t('menu')} title={t('menu')}><Icon.menu /></button>
+      <button ref={menuButton} className="icon-btn" aria-expanded={drawer} onClick={() => setDrawer(true)} aria-label={t('menu')} title={t('menu')}><Icon.menu /></button>
       <div className="brand">
         <span className="logo" aria-label="Matharium">math<b>a</b>rium</span>
         <span className="app-title">{t(`app.${mode}.title`)}</span>
       </div>
       <AppSwitcher />
       <div className="spacer" />
-      <span className="file-name" title={fileName}>{fileName === 'Untitled' ? t('untitled') : fileName}{dirty ? ' •' : ''}</span>
+      <span className="file-name" title={displayName}>{displayName}{dirty ? ' •' : ''}</span>
       <button className="icon-btn hide-sm" onClick={() => saveProject()} aria-label={t('save')} title={`${t('save')} (${mod}S)`}><Icon.save /></button>
       {showInstall && <button className="icon-btn" onClick={install} aria-label={t('install')} title={t('install')}><Icon.download /></button>}
       <button className="icon-btn" onClick={shareLink} aria-label={t('share')} title={t('share')}><Icon.share /></button>
 
       {drawer && (
         <>
-          <div className="drawer-backdrop" onClick={() => setDrawer(false)} />
-          <nav className="drawer" aria-label={t('menu')}>
+          <div className="drawer-backdrop" onClick={closeDrawer} />
+          <nav className="drawer" onKeyDown={onDrawerKey} aria-label={t('menu')}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 6px 0 12px' }}>
               <span className="logo">math<b>a</b>rium</span>
-              <button className="icon-btn" style={{ width: 40 }} onClick={() => setDrawer(false)} aria-label={t('close')}><Icon.close /></button>
+              <button autoFocus className="icon-btn" style={{ width: 40 }} onClick={closeDrawer} aria-label={t('close')}><Icon.close /></button>
             </div>
             <h3>{t('file')}</h3>
             <button onClick={run(newProject)}><Icon.file />{t('new')}</button>
