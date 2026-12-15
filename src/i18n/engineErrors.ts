@@ -31,3 +31,10 @@ export function engineErrorText(err: EngineErr, lang: 'en' | 'ar'): { message: s
   }
   return { message, hint: fill(translate(lang, `graph.hint.${h.code}`), h.args, lang) };
 }
+
+/** The error as one line of text in the UI language (message, then how to fix it), e.g. for a screen reader; `raw` when there is no code. */
+export function engineErrorString(err: EngineErr | undefined, raw: string, lang: 'en' | 'ar'): string {
+  if (!err) return raw;
+  const { message, hint } = engineErrorText(err, lang);
+  return hint ? `${message} ${hint}` : message;
+}

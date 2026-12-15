@@ -13,18 +13,20 @@ import { openMenu, useContextTrigger } from './ContextMenu';
 import { objectMenu } from './contextMenus';
 import { announce, resultMessage } from './announce';
 import { EngineErrorText } from './EngineError';
+import { engineErrorString } from '../i18n/engineErrors';
 import type { EngineErr } from '../math/errors';
 
 const EXAMPLES = ['f(x) = sin(x)', 'y = x^2 - 3', 'x^2 + y^2 = 9', 'a x^2 + b', 'Solve(x^2 - 2x = 3)', 'A = (1, 2)'];
 /**
  * What a screen reader hears after a row is entered: the row and the value it shows, the row and its error,
- * or "Added …" for a row without a value line. The error elements have no live role of their own, so this is
- * the one place an error after Enter is read out.
+ * or "Added …" for a row without a value line, in the UI language (the value line as displayIn shows it, the
+ * error as EngineErrorText shows it). The error elements have no live role of their own, so this is the one
+ * place an error after Enter is read out.
  */
-export function rowAnnouncement(r: Resolved, exactDefault: boolean, t: (key: string) => string): string {
-  if (r.error) return resultMessage(r.obj.input, r.error);
+export function rowAnnouncement(r: Resolved, exactDefault: boolean, t: (key: string) => string, lang: 'en' | 'ar' = 'en'): string {
+  if (r.error) return resultMessage(r.obj.input, engineErrorString(r.err, r.error, lang));
   const approx = r.obj.approx ?? !exactDefault;
-  const value = r.display ? (r.exact && !approx ? r.exact : r.display) : '';
+  const value = r.display ? displayIn(r, t, r.exact && !approx ? r.exact : r.display) ?? '' : '';
   return value ? resultMessage(r.obj.input, value) : t('a11y.added').replace('{0}', r.obj.input);
 }
 
@@ -81,7 +83,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
   useEffect(() => {
     if (!announceNext.current) return;
     announceNext.current = false;
-    announce(rowAnnouncement(r, exactDefault, t));
+    announce(rowAnnouncement(r, exactDefault, t, lang));
   }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
   const errId = `alg-err-${useId()}`;
 
@@ -170,6 +172,7 @@ export function AlgebraPanel() {
   const showAux = useStore((s) => s.settings.showAux);
   const hasSliders = items.some((r) => r.obj.slider);
   const exactDefault = useStore((s) => s.settings.exact);
+  const lang = useStore((s) => s.settings.lang);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState<{ err?: EngineErr; raw: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -179,7 +182,7 @@ export function AlgebraPanel() {
     const r = added ? items.find((x) => x.obj.name === added) : undefined;
     if (!r) return;
     setAdded(null);
-    announce(rowAnnouncement(r, exactDefault, t));
+    announce(rowAnnouncement(r, exactDefault, t, lang));
   }, [items, added]); // eslint-disable-line react-hooks/exhaustive-deps
   const errId = `alg-input-err-${useId()}`;
 
@@ -194,7 +197,7 @@ export function AlgebraPanel() {
       // the input is kept and the error shown under it; read out here, once (the error element has no live role)
       if (probe?.error && probe.err?.code !== 'circular') {
         setErr({ err: probe.err, raw: probe.error });
-        announce(resultMessage(input, probe.error));
+        announce(resultMessage(input, engineErrorString(probe.err, probe.error, lang)));
         return;
       }
     }

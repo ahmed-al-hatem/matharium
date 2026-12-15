@@ -5,6 +5,7 @@ import { casAnnouncement } from '../apps/cas/CasApp';
 import { sciAnnouncement } from '../apps/scientific/ScientificApp';
 import { evaluateAll } from '../math/engine';
 import { translate } from '../i18n/i18n';
+import { engineErrorString } from '../i18n/engineErrors';
 import type { MObj } from '../math/types';
 import { evaluateRows, type RowResult } from '../apps/scientific/calc';
 
@@ -86,6 +87,7 @@ describe('result messages', () => {
   });
 
   const t = (k: string) => translate('en', k);
+  const ar = (k: string) => translate('ar', k);
   const row = (input: string, extra: Partial<MObj> = {}) => {
     const objs: MObj[] = [{ id: 'r', name: 'r', input, color: '#fff', visible: true, ...extra }];
     return evaluateAll(objs, 4).find((x) => x.obj.id === 'r')!;
@@ -104,7 +106,22 @@ describe('result messages', () => {
   it('algebra: a row entered or edited into an error reads out the input and its error (the error element has no live role)', () => {
     const r = row('1/');
     expect(r.error).toBeTruthy();
-    expect(rowAnnouncement(r, true, t)).toBe(`1/: ${r.error}`);
+    // the translated text the row shows (#24), not the engine's raw message
+    expect(rowAnnouncement(r, true, t)).toBe('1/: The input is incomplete: something is missing at the end');
+    expect(rowAnnouncement(r, true, ar, 'ar')).toBe(`1/: ${engineErrorString(r.err, r.error!, 'ar')}`);
+    expect(rowAnnouncement(r, true, ar, 'ar')).toMatch(/[؀-ۿ]/);
+  });
+
+  it('algebra: an error is read out with how to fix it, as shown under the input', () => {
+    const r = row('Segment(A)');
+    expect(rowAnnouncement(r, true, t)).toBe('Segment(A): Segment needs 2 arguments Write it like this: Segment( <Point>, <Point 2> )');
+  });
+
+  it('algebra: a translated value line (#20 Solve, #18 Integral) is read out in the UI language', () => {
+    expect(rowAnnouncement(row('Solve(x + 1 = x + 1)'), true, t)).toBe('Solve(x + 1 = x + 1): all real numbers (x ∈ ℝ)');
+    expect(rowAnnouncement(row('Solve(x + 1 = x + 1)'), true, ar, 'ar')).toBe('Solve(x + 1 = x + 1): كل الأعداد الحقيقية (\u2066x ∈ ℝ\u2069)');
+    expect(rowAnnouncement(row('Integral(1/x^2, -1, 1)'), true, t)).toBe('Integral(1/x^2, -1, 1): The integral diverges (to +∞)');
+    expect(rowAnnouncement(row('Integral(1/x^2, -1, 1)'), true, ar, 'ar')).toBe('Integral(1/x^2, -1, 1): التكامل متباعد (نحو \u2066+∞\u2069)');
   });
 
   it('CAS: "Row n: result", exact or numeric as shown', () => {
