@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useStore } from '../store/project';
 import { useT } from '../i18n/i18n';
 import { hasPlaceholder, nextPlaceholder, suggest, type Suggestion } from '../math/commands';
+import { LivePreview } from './LivePreview';
 
 /** The input the on-screen keyboard currently types into. */
 export interface InputTarget {
@@ -33,6 +34,11 @@ interface Props {
   /** The input does not evaluate; `describedBy` is the id of the element that says why. */
   invalid?: boolean;
   describedBy?: string;
+  /**
+   * While focused, show under the input how Matharium reads what is typed (LivePreview). The input is described
+   * by the preview, unless `describedBy` (an error) is given.
+   */
+  preview?: boolean;
 }
 
 /** The identifier (or Arabic command name, e.g. حل) that ends at the caret (and does not continue after it). */
@@ -43,7 +49,7 @@ function wordAt(value: string, caret: number) {
 
 let listSeq = 0;
 
-export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeholder, autoFocus, className = 'math-input', ariaLabel, complete, invalid, describedBy }: Props) {
+export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeholder, autoFocus, className = 'math-input', ariaLabel, complete, invalid, describedBy, preview }: Props) {
   const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const latest = useRef({ value, onChange, onSubmit });
@@ -54,12 +60,14 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
   const [active, setActive] = useState(0);
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null);
   const listId = useMemo(() => `ac-list-${++listSeq}`, []);
+  const previewId = `${listId}-preview`;
   const lang = useStore((s) => s.settings.lang);
   const objects = useStore((s) => (complete ? s.objects : null));
 
   const word = complete ? wordAt(value, caret) : '';
   const items = useMemo(() => (word && objects ? suggest(word, objects, lang) : []), [word, objects, lang]);
   const open = focused && !dismissed && items.length > 0;
+  const showPreview = !!preview && focused && value.trim() !== '';
 
   useEffect(() => { setActive(0); setDismissed(false); }, [word]);
 
@@ -169,7 +177,7 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
+        aria-describedby={describedBy ?? (showPreview ? previewId : undefined)}
         spellCheck={false}
         autoComplete="off"
         autoCapitalize="off"
@@ -190,6 +198,7 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
         onSelect={(e) => setCaret(e.currentTarget.selectionEnd ?? 0)}
         onKeyDown={onKeyDown}
       />
+      {showPreview && <LivePreview input={value} id={previewId} />}
       {open && pos && createPortal(
         <div className="ac-list" style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: pos.width }}>
           <ul id={listId} role="listbox" aria-label={t('ac.commands')}>

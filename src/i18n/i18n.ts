@@ -161,6 +161,8 @@ const en: Record<string, string> = {
   'help.title': 'Quick reference', 'help.functions': 'Functions & equations', 'help.commands': 'Commands', 'help.geometry': 'Geometry',
   'help.3d': '3D', 'help.keys': 'Shortcuts', 'help.calculus': 'Calculus', 'help.stats': 'Statistics & probability',
   'ac.commands': 'Commands', 'ac.objects': 'Objects', 'ac.hint': 'Tab or Enter to insert · Esc to close',
+  // live preview under the input (components/LivePreview.tsx); {0} is the input as Matharium reads it
+  'preview.readAs': 'Read as: {0}',
   'tool.text': 'Text', 'tool.pen': 'Pen', 'tool.arrow': 'Arrow',
   'toolHelp.text': 'Click on the graph, then type (LaTeX between $…$)', 'toolHelp.pen': 'Drag to draw freehand', 'toolHelp.arrow': 'Drag from the tail to the tip',
   'group.annotate': 'Annotate', textPlaceholder: 'Text or $x^2$…', pinScreen: 'Pin to screen', pinGraph: 'Pin to graph',
@@ -439,6 +441,7 @@ const ar: Record<string, string> = {
   'help.title': 'مرجع سريع', 'help.functions': 'الدوال والمعادلات', 'help.commands': 'الأوامر', 'help.geometry': 'الهندسة',
   'help.3d': 'ثلاثي الأبعاد', 'help.keys': 'الاختصارات', 'help.calculus': 'التفاضل والتكامل', 'help.stats': 'الإحصاء والاحتمالات',
   'ac.commands': 'الأوامر', 'ac.objects': 'الكائنات', 'ac.hint': 'Tab أو Enter للإدراج · Esc للإغلاق',
+  'preview.readAs': 'تُقرأ هكذا: {0}',
   'tool.text': 'نص', 'tool.pen': 'قلم', 'tool.arrow': 'سهم',
   'toolHelp.text': 'انقر على الرسم ثم اكتب (LaTeX بين $…$)', 'toolHelp.pen': 'اسحب للرسم الحر', 'toolHelp.arrow': 'اسحب من بداية السهم إلى رأسه',
   'group.annotate': 'تعليقات', textPlaceholder: 'نص أو $x^2$…', pinScreen: 'تثبيت على الشاشة', pinGraph: 'تثبيت على الرسم',

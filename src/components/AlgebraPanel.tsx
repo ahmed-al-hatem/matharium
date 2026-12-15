@@ -119,7 +119,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
       </div>
       <div className="alg-body">
         {editing ? (
-          <MathField value={draft} onChange={setDraft} autoFocus complete
+          <MathField value={draft} onChange={setDraft} autoFocus complete preview
             onSubmit={(v) => { if (v.trim() && v.trim() !== obj.input) announceNext.current = true; submit(v); }}
             onCancel={() => st().setEditing(null)} onBlur={() => submit(draft)} ariaLabel={obj.name}
             invalid={!!r.error} describedBy={r.error ? errId : undefined} />
@@ -221,7 +221,7 @@ export function AlgebraPanel() {
       <div className="alg-input-row" ref={endRef}>
         <div className="alg-gutter"><Icon.plus /></div>
         <div style={{ flex: 1 }}>
-          <MathField value={draft} onChange={(v) => { setDraft(v); setErr(null); }} onSubmit={submit} placeholder={t('input')} autoFocus={items.length === 0} complete
+          <MathField value={draft} onChange={(v) => { setDraft(v); setErr(null); }} onSubmit={submit} placeholder={t('input')} autoFocus={items.length === 0} complete preview
             invalid={!!err} describedBy={err ? errId : undefined} />
           {/* no live role: the error is read out once, by announce() in submit */}
           <div id={errId}>

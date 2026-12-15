@@ -202,6 +202,14 @@ html[dir='rtl'] .math-input::placeholder { font-family: var(--font-ui-ar); text-
    typed math switches back to left to right */
 html[dir='rtl'] .math-input:placeholder-shown { direction: rtl; text-align: right; }
 .alg-body .math-input { padding: 4px 0; }
+/* live preview under an input (components/LivePreview.tsx): the formula left to right, a hint in the UI language */
+.live-preview { direction: ltr; text-align: left; padding: 0 0 6px; min-height: 1.6em; cursor: default; }
+.alg-input-row .live-preview { padding: 0 14px 10px; }
+.live-preview-tex { font-size: calc(15px * var(--font-k, 1)); color: var(--text-equation); overflow-x: auto; overflow-y: hidden; padding: 2px 0; transition: opacity .15s; }
+.live-preview.stale .live-preview-tex { opacity: .7; }
+.live-preview-hint { color: var(--text-muted-axes); font-size: 12.5px; text-align: start; margin-top: 2px; }
+.live-preview-fix { color: var(--text-equation); }
+@media (prefers-reduced-motion: reduce) { .live-preview-tex { transition: none; } }
 .slider-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .slider-row input[type='range'] { flex: 1; accent-color: var(--c, var(--accent-blue)); }
 .slider-row .lim { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted-axes); min-width: 22px; text-align: center; }
