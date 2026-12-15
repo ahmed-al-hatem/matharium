@@ -84,31 +84,16 @@ export function polyAt(c: number[], a: number): Fn1 {
   };
 }
 
-/** "1 + x - x^3/6"-style text for Σ c_k (x − a)^k (coefficients rounded for display). */
-export function polyText(c: number[], a: number, digits = 6): string {
-  const base = a === 0 ? 'x' : `(x ${a < 0 ? '+' : '-'} ${Math.abs(a)})`;
-  const terms: string[] = [];
-  c.forEach((v, k) => {
-    const r = +v.toFixed(digits);
-    if (r === 0) return;
-    const mag = Math.abs(r);
-    const pow = k === 0 ? '' : k === 1 ? base : `${base}^${k}`;
-    const coef = k === 0 ? `${mag}` : mag === 1 ? '' : `${mag} `;
-    terms.push(`${r < 0 ? '-' : '+'} ${coef}${pow}`);
-  });
-  if (!terms.length) return '0';
-  const s = terms.join(' ');
-  return s.startsWith('+ ') ? s.slice(2) : `-${s.slice(2)}`;
-}
-
 /**
  * Text for Σ c_k (x − a)^k from the derivatives f⁽ᵏ⁾(a). c_k = f⁽ᵏ⁾(a)/k! is written exactly when f⁽ᵏ⁾(a) is a
  * simple fraction p/q, or when f⁽ᵏ⁾(a)/scale^k is one (in degree mode scale = π/180, so the coefficients of
  * sin are ±(π/180)^k/k!). A large denominator is left as q·k!. Other coefficients are rounded to `digits`
- * places as in polyText.
+ * significant figures, so that a small coefficient such as (π/180)³·cos 30°/3! ≈ 7.674·10⁻⁷ keeps its value.
+ * A derivative that is 0 up to rounding error (sin π ≈ 1.2·10⁻¹⁶ next to cos π = −1) is left out.
  */
-export function taylorText(derivs: number[], a: number, scale = 1, digits = 6): string {
-  const base = a === 0 ? 'x' : `(x ${a < 0 ? '+' : '-'} ${Math.abs(a)})`;
+export function taylorText(derivs: number[], a: number, scale = 1, digits = 7): string {
+  // the base at full precision, less float noise (0.30000000000000004 → 0.3)
+  const base = a === 0 ? 'x' : `(x ${a < 0 ? '+' : '-'} ${+Math.abs(a).toPrecision(15)})`;
   const scaleText = scale === Math.PI / 180 ? '(pi / 180)' : String(scale);
   const terms: string[] = [];
   derivs.forEach((d, k) => {
@@ -130,7 +115,10 @@ export function taylorText(derivs: number[], a: number, scale = 1, digits = 6): 
     };
     const t = exact(d, false) ?? (scale !== 1 ? exact(d / scale ** k, true) : null);
     if (t !== null) { if (t) terms.push(t); return; }
-    const r = +(d / FACT[k]).toFixed(digits);
+    // rounding error around a 0 derivative (sin π), judged against the neighbouring orders
+    const size = (j: number) => (j >= 0 && j < derivs.length ? Math.abs(derivs[j] / scale ** j) : 0);
+    if (size(k) <= 1e-10 * Math.max(size(k - 1), size(k + 1))) return;
+    const r = +(d / FACT[k]).toPrecision(digits);
     if (r === 0) return;
     const mag = Math.abs(r);
     const coef = k === 0 ? `${mag}` : mag === 1 ? '' : `${mag} `;

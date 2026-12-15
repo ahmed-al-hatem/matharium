@@ -1,5 +1,5 @@
 import type { MathNode } from 'mathjs';
-import { compileFn, math, setAngleUnit, type Scope } from './compile';
+import { compileFn, getAngleUnit, math, setAngleUnit, type Scope } from './compile';
 
 /**
  * Symbolic derivative that matches how functions are evaluated, including in degree mode.
@@ -110,6 +110,7 @@ export function derivativesAt(node: MathNode, v: string, n: number, a: number, d
   const local: Scope = deg ? { ...scope, [DEG]: Math.PI / 180, [RAD]: 180 / Math.PI } : scope;
   const out: number[] = [];
   const at = (m: MathNode) => (compileFn(m, [v], local) as (x: number) => number)(a);
+  const unit = getAngleUnit();
   try {
     setAngleUnit('rad');
     out.push(at(d));
@@ -118,7 +119,7 @@ export function derivativesAt(node: MathNode, v: string, n: number, a: number, d
       out.push(at(d));
     }
   } finally {
-    setAngleUnit(deg ? 'deg' : 'rad');
+    setAngleUnit(unit);
   }
   return out;
 }

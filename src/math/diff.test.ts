@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateAll, type EvalOptions } from './engine';
-import { taylorText } from './calculus';
+import { polyAt, taylorCoeffs, taylorText } from './calculus';
 import { derivativesAt, differentiate } from './diff';
-import { math } from './compile';
+import { getAngleUnit, math, setAngleUnit } from './compile';
 import type { MathNode } from 'mathjs';
 import type { MObj, Resolved } from './types';
 
@@ -115,5 +115,38 @@ describe('TaylorPolynomial', () => {
     expect(taylorText([0, 1, -1, 2, -6], 1)).toBe('(x - 1) - (x - 1)^2 / 2 + (x - 1)^3 / 3 - (x - 1)^4 / 4');
     expect(taylorText([Math.E, Math.E], 1)).toBe('2.718282 + 2.718282 (x - 1)');
     expect(taylorText([0, 0], 0)).toBe('0');
+  });
+  it('degree-mode Taylor text keeps small coefficients (review of #19)', () => {
+    // −(π/180)³·cos 30°/3! ≈ −7.674·10⁻⁷ was shown as −1·10⁻⁶
+    const s = run([['TaylorPolynomial(sin(x), 30, 4)', 'p']], deg)('p');
+    expect(s.tex).toContain('-7.673818\\cdot10^{-7}~{\\left(x-30\\right)}^{3}');
+    expect(s.tex).toContain('0.01511499~\\left(x-30\\right)');
+    const c = run([['TaylorPolynomial(cos(x), 60, 4)', 'p']], deg)('p');
+    expect(c.tex).toContain('+7.673818\\cdot10^{-7}~{\\left(x-60\\right)}^{3}');
+  });
+  it('the Taylor formula agrees with the plotted curve', () => {
+    for (const [f, a] of [['sin(x)', 30], ['cos(x)', 60], ['tan(x)', 20], ['sin(x)', 47]] as const) {
+      const ds = derivativesAt(p(f), 'x', 6, a, true, {});
+      const text = taylorText(ds, a, D);
+      const curve = polyAt(taylorCoeffs(ds), a);
+      for (const x of [a - 15, a + 10, a + 25]) {
+        expect(math.evaluate(text, { x })).toBeCloseTo(curve(x), 6);
+      }
+    }
+    // radian mode: e/12! ≈ 5.7·10⁻⁹ is no longer rounded away
+    expect(run([['TaylorPolynomial(exp(x), 1, 12)', 'p']], rad)('p').tex).toContain('5.674891\\cdot10^{-9}~{\\left(x-1\\right)}^{12}');
+  });
+  it('derivativesAt restores the caller\'s angle unit', () => {
+    for (const unit of ['deg', 'rad'] as const) {
+      setAngleUnit(unit);
+      derivativesAt(p('sin(x)'), 'x', 2, 0, unit !== 'deg', {});
+      expect(getAngleUnit()).toBe(unit);
+    }
+    setAngleUnit('rad');
+  });
+  it('leaves out derivatives that are 0 up to rounding error', () => {
+    expect(taylorText([Math.sin(Math.PI), -1, -Math.sin(Math.PI), 1], Math.PI)).toBe('-(x - 3.14159265358979) + (x - 3.14159265358979)^3 / 6');
+    expect(taylorText([Math.exp(-30), Math.exp(-30)], -30)).toBe('9.357623e-14 + 9.357623e-14 (x + 30)');
+    expect(taylorText([0.3, 1], 0.1 + 0.2)).toBe('3 / 10 + (x - 0.3)');
   });
 });

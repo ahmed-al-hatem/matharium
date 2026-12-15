@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { polyAt, polyText, riemannSum, rk4, solveODE, taylorCoeffs } from './calculus';
+import { polyAt, riemannSum, rk4, solveODE, taylorCoeffs, taylorText } from './calculus';
 import { evaluateAll } from './engine';
 import type { MObj } from './types';
 
@@ -63,8 +63,8 @@ describe('ODE solutions', () => {
 describe('Taylor polynomials', () => {
   it('coefficients and text', () => {
     expect(taylorCoeffs([1, 1, 1, 1])).toEqual([1, 1, 0.5, 1 / 6]);
-    expect(polyText([0, 1, 0, -1 / 6], 0, 4)).toBe('x - 0.1667 x^3');
-    expect(polyText([1, -2], 1)).toBe('1 - 2 (x - 1)');
+    expect(taylorText([0, 1, 0, -1], 0)).toBe('x - x^3 / 6');
+    expect(taylorText([1, -2], 1)).toBe('1 - 2 (x - 1)');
     expect(polyAt([1, 2, 3], 1)(2)).toBe(6);
   });
   it('sin(x) to degree 5 at 0', () => {
