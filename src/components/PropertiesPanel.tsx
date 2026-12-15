@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { beginLive, EXTRA_COLORS, labelDefault, PALETTE, useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
 import { displayIn, EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Resolved } from '../math/types';
-import { useT } from '../i18n/i18n';
+import { textDir, useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
 
@@ -288,7 +288,7 @@ function StyleTab({ sel, ids, patch }: TabProps) {
 
 function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
   const t = useT();
-  const rtl = useStore((s) => s.settings.lang === 'ar');
+  const lang = useStore((s) => s.settings.lang);
   const lines = sel.every((r) => r.value?.type === 'line');
   const digits = common(sel, (r) => r.obj.digits);
   const mixedDigits = sel.length > 1 && !sel.every((r) => r.obj.digits === sel[0].obj.digits);
@@ -310,7 +310,7 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
         </select>
       </Row>
       {sel.length === 1 && sel[0].display && (
-        <div className="alg-value props-preview" dir={sel[0].displayKey ? (rtl ? 'rtl' : 'ltr') : undefined}>{displayIn(sel[0], t)}</div>
+        <div className={`alg-value props-preview${sel[0].displayKey ? ' alg-msg' : ''}`} dir={sel[0].displayKey ? textDir(lang) : undefined}>{displayIn(sel[0], t)}</div>
       )}
     </>
   );

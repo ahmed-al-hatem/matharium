@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { definiteIntegral, MAX_EVALS } from './quad';
 import { evaluateAll } from './engine';
 import { translate } from '../i18n/i18n';
-import type { MObj } from './types';
+import { displayIn, type MObj } from './types';
 
 let id = 0;
 const o = (input: string, name = `q${id}`): MObj => ({ id: String(id++), name, input, color: '#fff', visible: true });
@@ -180,6 +180,12 @@ describe('Integral(f, a, b) in the graphing engine', () => {
   it('isolates ±∞ in the Arabic messages so it does not show as ∞+', () => {
     expect(translate('ar', 'integral.divergesPos')).toContain('\u2066+∞\u2069');
     expect(translate('ar', 'integral.divergesNeg')).toContain('\u2066−∞\u2069');
+  });
+  it('the row shows the message in the UI language (displayIn, same DisplayKey shape as Solve)', () => {
+    const r = one('Integral(1/x^2, -1, 1)');
+    expect(r.displayKey).toEqual({ key: 'integral.divergesPos' });
+    expect(displayIn(r, (k) => translate('ar', k))).toBe('التكامل متباعد (نحو \u2066+∞\u2069)');
+    expect(displayIn(r, (k) => translate('en', k))).toBe(r.display);
   });
   it('the messages exist in English and Arabic', () => {
     for (const k of ['integral.diverges', 'integral.divergesPos', 'integral.divergesNeg', 'integral.unknown', 'integral.undefined', 'integral.tooHard']) {

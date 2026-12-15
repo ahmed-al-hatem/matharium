@@ -221,8 +221,15 @@ const en: Record<string, string> = {
   'sci.stat.max': 'Maximum', 'sci.stat.r': 'Correlation r', 'sci.stat.a': 'Intercept a', 'sci.stat.b': 'Slope b',
 };
 
-/** Unicode isolates: a formula between them stays left-to-right inside an Arabic sentence. */
+/** Unicode isolates (LRI … PDI): a formula between them stays left-to-right inside an Arabic sentence. */
 const LRI = '\u2066', PDI = '\u2069';
+/** `s` isolated left-to-right, for a formula or a sign (±∞, |x| ≤ r) inside a translated sentence. */
+export const isolate = (s: string) => `${LRI}${s}${PDI}`;
+/**
+ * Writing direction of a translated sentence (a message, not a value) in the UI language. Rows of maths are
+ * left-to-right (.alg-body), so such a sentence gets this `dir` and the class `alg-msg`; formulas inside it are isolated.
+ */
+export const textDir = (lang: 'en' | 'ar'): 'rtl' | 'ltr' => (lang === 'ar' ? 'rtl' : 'ltr');
 
 const ar: Record<string, string> = {
   'app.graphing.title': 'الآلة الحاسبة البيانية', 'app.graphing.short': 'الرسم البياني', 'app.graphing.desc': 'ارسم الدوال وحُلّ المعادلات ومثّل البيانات',
@@ -351,20 +358,20 @@ const ar: Record<string, string> = {
   'fit.FitLine': 'خطي', 'fit.FitPoly2': 'تربيعي', 'fit.FitPoly3': 'تكعيبي', 'fit.FitExp': 'أسي', 'fit.FitLog': 'لوغاريتمي',
   'fit.FitPow': 'قوة', 'fit.FitSin': 'جيبي', 'sheet.fitNeed': 'ضع نقطتين على الأقل في العمودين A وB',
   // نتائج Solve التي ليست قائمة جذور
-  // LRI…PDI (above) keep each formula left-to-right inside the Arabic sentence
-  'solve.none': 'لا يوجد حل حقيقي', 'solve.noneFound': `لم يُعثر على حل حقيقي ضمن ${LRI}|{v}| ≤ {r}${PDI}`,
-  'solve.undetermined': `تعذّر تحديد الحلول: لم يُعثر على حل ضمن ${LRI}|{v}| ≤ {r}${PDI}، لكن تعذّر إكمال البحث`,
-  'solve.partial': `${LRI}{list}${PDI} (قائمة غير كاملة: قد توجد حلول أخرى)`,
-  'solve.all': `كل الأعداد الحقيقية (${LRI}{v} ∈ ℝ${PDI})`, 'solve.allExcept': `كل الأعداد الحقيقية التي تحقق ${LRI}{cond}${PDI}`,
-  'solve.allDefined': `كل قيمة لـ ${LRI}{v}${PDI} يكون عندها الطرفان معرَّفين`,
-  'solve.allExceptDefined': `كل قيمة لـ ${LRI}{v}${PDI} تحقق ${LRI}{cond}${PDI} ويكون عندها الطرفان معرَّفين`,
-  'solve.intervals': `عدد لا نهائي من الحلول، مثلًا كل قيمة لـ ${LRI}{v}${PDI} من ${LRI}{set}${PDI}`, 'solve.unknown': 'تعذّر تحديد الحلول',
+  // isolate() (above) keeps each formula left-to-right inside the Arabic sentence
+  'solve.none': 'لا يوجد حل حقيقي', 'solve.noneFound': `لم يُعثر على حل حقيقي ضمن ${isolate('|{v}| ≤ {r}')}`,
+  'solve.undetermined': `تعذّر تحديد الحلول: لم يُعثر على حل ضمن ${isolate('|{v}| ≤ {r}')}، لكن تعذّر إكمال البحث`,
+  'solve.partial': `${isolate('{list}')} (قائمة غير كاملة: قد توجد حلول أخرى)`,
+  'solve.all': `كل الأعداد الحقيقية (${isolate('{v} ∈ ℝ')})`, 'solve.allExcept': `كل الأعداد الحقيقية التي تحقق ${isolate('{cond}')}`,
+  'solve.allDefined': `كل قيمة لـ ${isolate('{v}')} يكون عندها الطرفان معرَّفين`,
+  'solve.allExceptDefined': `كل قيمة لـ ${isolate('{v}')} تحقق ${isolate('{cond}')} ويكون عندها الطرفان معرَّفين`,
+  'solve.intervals': `عدد لا نهائي من الحلول، مثلًا كل قيمة لـ ${isolate('{v}')} من ${isolate('{set}')}`, 'solve.unknown': 'تعذّر تحديد الحلول',
   'steps.domain': 'مجموعة التعريف (شروط الحل): المعادلة معرَّفة فقط عندما', 'steps.cancel': 'تبسيط الكسور (يصح ضمن مجموعة التعريف)',
-  'steps.reject': `نرفض ${LRI}{v} = {r}${PDI} لأنه خارج مجموعة التعريف`,
-  'steps.identityExcept': `صحيحة دائمًا ضمن مجموعة التعريف: فكل قيمة لـ ${LRI}{v}${PDI} تحقق ${LRI}{cond}${PDI} هي حلٌّ للمعادلة`,
+  'steps.reject': `نرفض ${isolate('{v} = {r}')} لأنه خارج مجموعة التعريف`,
+  'steps.identityExcept': `صحيحة دائمًا ضمن مجموعة التعريف: فكل قيمة لـ ${isolate('{v}')} تحقق ${isolate('{cond}')} هي حلٌّ للمعادلة`,
   'steps.show': 'الخطوات', 'steps.hide': 'إخفاء الخطوات', 'steps.none': 'لا يتوفر حل خطوة بخطوة لهذا الإدخال',
-  // ±∞ is isolated left-to-right (LRI … PDI), otherwise it shows as ∞+ in a right-to-left line
-  'integral.diverges': 'التكامل متباعد', 'integral.divergesPos': 'التكامل متباعد (نحو \u2066+∞\u2069)', 'integral.divergesNeg': 'التكامل متباعد (نحو \u2066−∞\u2069)',
+  // ±∞ is isolated left-to-right, otherwise it shows as ∞+ in a right-to-left line
+  'integral.diverges': 'التكامل متباعد', 'integral.divergesPos': `التكامل متباعد (نحو ${isolate('+∞')})`, 'integral.divergesNeg': `التكامل متباعد (نحو ${isolate('−∞')})`,
   'integral.unknown': 'تعذّر تحديد ما إذا كان التكامل متقاربًا',
   'integral.undefined': 'الدالة غير معرّفة على كامل المجال',
   'integral.tooHard': 'يتطلب هذا التكامل حسابات أكثر مما يمكن إجراؤه هنا',
