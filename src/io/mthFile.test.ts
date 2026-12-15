@@ -143,7 +143,7 @@ describe('leniency: what real files vary in is accepted', () => {
   });
 
   it('a byte order mark before the JSON is fine', () => {
-    expect(readProjectText(`﻿${JSON.stringify(v7())}`).ok).toBe(true);
+    expect(readProjectText(`\uFEFF${JSON.stringify(v7())}`).ok).toBe(true);
   });
 });
 

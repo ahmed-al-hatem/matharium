@@ -73,7 +73,7 @@ export function readProject(raw: unknown): ReadResult {
 export function readProjectText(text: string): ReadResult {
   let raw: unknown;
   try {
-    raw = JSON.parse(text.replace(/^﻿/, '')); // a byte order mark from some editors is not an error
+    raw = JSON.parse(text.replace(/^\uFEFF/, '')); // a byte order mark from some editors is not an error
   } catch (e) {
     return { ok: false, issues: [{ code: 'json', detail: (e as Error).message }] };
   }
