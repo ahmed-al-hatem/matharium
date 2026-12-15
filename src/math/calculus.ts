@@ -1,3 +1,4 @@
+import { gcd, rationalApprox } from './exact';
 import type { Fn1, Fn2 } from './types';
 
 export type RiemannRule = 'left' | 'right' | 'mid' | 'trap';
@@ -92,6 +93,46 @@ export function polyText(c: number[], a: number, digits = 6): string {
     if (r === 0) return;
     const mag = Math.abs(r);
     const pow = k === 0 ? '' : k === 1 ? base : `${base}^${k}`;
+    const coef = k === 0 ? `${mag}` : mag === 1 ? '' : `${mag} `;
+    terms.push(`${r < 0 ? '-' : '+'} ${coef}${pow}`);
+  });
+  if (!terms.length) return '0';
+  const s = terms.join(' ');
+  return s.startsWith('+ ') ? s.slice(2) : `-${s.slice(2)}`;
+}
+
+/**
+ * Text for Σ c_k (x − a)^k from the derivatives f⁽ᵏ⁾(a). c_k = f⁽ᵏ⁾(a)/k! is written exactly when f⁽ᵏ⁾(a) is a
+ * simple fraction p/q, or when f⁽ᵏ⁾(a)/scale^k is one (in degree mode scale = π/180, so the coefficients of
+ * sin are ±(π/180)^k/k!). A large denominator is left as q·k!. Other coefficients are rounded to `digits`
+ * places as in polyText.
+ */
+export function taylorText(derivs: number[], a: number, scale = 1, digits = 6): string {
+  const base = a === 0 ? 'x' : `(x ${a < 0 ? '+' : '-'} ${Math.abs(a)})`;
+  const scaleText = scale === Math.PI / 180 ? '(pi / 180)' : String(scale);
+  const terms: string[] = [];
+  derivs.forEach((d, k) => {
+    const pow = k === 0 ? '' : k === 1 ? base : `${base}^${k}`;
+    const exact = (r: number, scaled: boolean): string | null => {
+      if (r === 0) return '';
+      const pq = rationalApprox(r);
+      // a big numerator means r is just a big number, not a fraction; a tiny r is not 0 either
+      if (!pq || Math.abs(pq[0]) > 10000 || pq[0] === 0) return null;
+      const [p, q] = pq;
+      const sc = scaled && k > 0 ? (k === 1 ? scaleText : `${scaleText}^${k}`) : '';
+      const top = (m: number) => [m === 1 && (sc || pow) ? '' : String(m), sc, pow].filter(Boolean).join(' ');
+      const sign = p < 0 ? '-' : '+';
+      const g = gcd(p, FACT[k] * q);
+      const num = Math.abs(p) / g, den = (FACT[k] * q) / g;
+      if (den <= 99999) return `${sign} ${den === 1 ? top(num) : `${top(num)} / ${den}`}`;
+      // keep k! as it is rather than write a long number
+      return `${sign} ${top(Math.abs(p))} / ${q === 1 ? `${k}!` : `(${q} * ${k}!)`}`;
+    };
+    const t = exact(d, false) ?? (scale !== 1 ? exact(d / scale ** k, true) : null);
+    if (t !== null) { if (t) terms.push(t); return; }
+    const r = +(d / FACT[k]).toFixed(digits);
+    if (r === 0) return;
+    const mag = Math.abs(r);
     const coef = k === 0 ? `${mag}` : mag === 1 ? '' : `${mag} `;
     terms.push(`${r < 0 ? '-' : '+'} ${coef}${pow}`);
   });
