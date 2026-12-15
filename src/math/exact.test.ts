@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exactRoots, factoredTex, factoredText, factorPoly, higherFactor, polyCoefficients, rationalRoots, syntheticDivision, toExact, type Poly } from './exact';
+import { exactRoots, factoredTex, factoredText, factorPoly, higherFactor, polyCoefficients, rat, rationalRoots, syntheticDivision, toExact, type Poly } from './exact';
 import { evaluateAll } from './engine';
 import { math, parseExpr } from './compile';
 import type { MObj } from './types';
@@ -42,6 +42,27 @@ describe('polynomials', () => {
   });
   it('rejects non-polynomials', () => {
     for (const s of ['sin(x)', 'x + 1/x', 'x^2 - pi', 'sqrt(x)', 'x^2 + y']) expect(polyCoefficients(parseExpr(s), 'x')).toBeNull();
+  });
+  it('expands powers of sums quickly instead of hanging (math.rationalize took minutes from (x + 1)^5)', () => {
+    const t = performance.now();
+    expect(nums(coeffs('(x + 1)^5 - 3'))).toEqual([-2, 5, 10, 10, 5, 1]);
+    expect(nums(coeffs('(x + 1)^12 - 3'))).toEqual([-2, 12, 66, 220, 495, 792, 924, 792, 495, 220, 66, 12, 1]);
+    // too large to expand exactly: not a polynomial here, so callers fall back to their numeric paths
+    expect(polyCoefficients(parseExpr('(x + 1)^200'), 'x')).toBeNull();
+    expect(polyCoefficients(parseExpr('(3x + 7)^40'), 'x')).toBeNull();
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+  it('is exact where floats are not, and cancels a common power of x like math.rationalize did', () => {
+    expect(nums(coeffs('0.1x + 0.2x - 0.3x + 1'))).toEqual([1]);
+    expect(nums(coeffs('x^2/x'))).toEqual([0, 1]);
+    expect(nums(coeffs('sqrt(4) x'))).toEqual([0, 2]);
+    expect(polyCoefficients(parseExpr('(x^2 - 1)/(x - 1)'), 'x')).toBeNull();
+  });
+  it('a tiny coefficient is not read as 0 (x² − 10⁻¹² is not x²)', () => {
+    expect(polyCoefficients(parseExpr('x^2 - 1e-12'), 'x')).toBeNull();
+    expect(rat(1e-12)).toBeNull();
+    expect(rat(0)?.valueOf()).toBe(0);
+    expect(rat(0.1 + 0.2)?.valueOf()).toBe(0.3);
   });
   it('divides synthetically and finds rational roots', () => {
     const { quotient, remainder } = syntheticDivision(coeffs('x^3 - 6x^2 + 11x - 6'), math.fraction(1) as never);

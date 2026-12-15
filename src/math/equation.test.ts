@@ -76,15 +76,79 @@ describe('Solve: solutions beyond ±100', () => {
     expect(r.display).toBe('no real solution found with |x| ≤ 1000000');
     expect(r.displayKey?.key).toBe('solve.noneFound');
   });
-  it('fast oscillation outside ±100 is not sampled into fake roots', () => {
+  it('fast oscillation outside ±100 is not sampled into fake roots, and the list says it is not complete', () => {
     const r = one('Solve(sin(x) = 0.5)');
-    const inRange = roots((x) => Math.sin(x) - 0.5, -100, 100);
-    expect(r.display!.split(',').length).toBe(inRange.length);
-    expect(r.display).toContain('x = 0.5236');
+    expect(r.displayKey?.key).toBe('solve.partial');
+    expect(r.display).toBe('x = −12.0428, x = −9.9484, x = −5.7596, x = −3.6652, x = 0.5236, x = 2.618, x = 6.8068, x = 8.9012, '
+      + 'x = 13.09, x = 15.1844 (not a complete list: there may be more solutions)');
+    // every root found is a real root (the graph marks them all), at least those of the dense range
+    const pts = (r.value as { pts: { x: number }[] }).pts;
+    expect(pts.length).toBeGreaterThanOrEqual(roots((x) => Math.sin(x) - 0.5, -100, 100).length);
+    for (const p of pts) expect(Math.abs(Math.sin(p.x) - 0.5)).toBeLessThan(1e-9);
   });
   it('an equation true on whole intervals is not listed point by point', () => {
     const r = one('Solve(abs(x) = x)');
     expect(r.display).toBe('infinitely many solutions, e.g. every x in [0, 100]');
+  });
+});
+
+describe('Solve: review fixes (round 2)', () => {
+  it('Solve(sin(x/1000) = 0.5) finds x ≈ 523.6 instead of claiming there is no solution', () => {
+    const r = one('Solve(sin(x/1000) = 0.5)');
+    expect(r.displayKey?.key).toBe('solve.partial');
+    expect(r.display).toContain('x = 523.5988');
+    expect(r.display).toContain('x = 2617.9939');
+    expect(r.display).toMatch(/not a complete list/);
+    const pts = (r.value as { pts: { x: number }[] }).pts;
+    expect(pts.some((p) => Math.abs(p.x - 1000 * Math.PI / 6) < 1e-6)).toBe(true);
+    for (const p of pts) expect(Math.abs(Math.sin(p.x / 1000) - 0.5)).toBeLessThan(1e-9);
+  });
+  it('a search stopped by an oscillation without any root says "could not be determined", not "no solution"', () => {
+    const r = one('Solve(1/sin(x) = 0.5)');
+    expect(r.displayKey).toEqual({ key: 'solve.undetermined', args: { v: 'x', r: '100' } });
+    expect(r.display).toBe('the solutions could not be determined: none found with |x| ≤ 100, but the search could not be completed');
+  });
+  it('a complete search that finds nothing still says how far it looked', () => {
+    expect(one('Solve(sin(x)/x = 1)').displayKey).toEqual({ key: 'solve.noneFound', args: { v: 'x', r: '1000000' } });
+  });
+  it.each([
+    ['Solve((x + 1)^5 = 3)', [Math.pow(3, 1 / 5) - 1]],
+    ['Solve((x + 1)^12 = 3)', [-Math.pow(3, 1 / 12) - 1, Math.pow(3, 1 / 12) - 1]],
+  ])('%s finishes fast with the right roots', (src, want) => {
+    const t = performance.now();
+    const r = one(src);
+    r.steps?.();
+    expect(performance.now() - t).toBeLessThan(1000);
+    const got = (r.value as { pts: { x: number }[] }).pts.map((p) => p.x);
+    expect(got).toHaveLength(want.length);
+    got.forEach((x, i) => expect(x).toBeCloseTo(want[i], 9));
+  });
+  it('Solve((x + 1)^5 = 3) and (x + 1)^12 = 3 display their roots', () => {
+    expect(one('Solve((x + 1)^5 = 3)').display).toBe('x = 0.2457');
+    expect(one('Solve((x + 1)^12 = 3)').display).toBe('x = −2.0959, x = 0.0959');
+  });
+  it('Solve(floor(x) = 2) is the half-open interval [2, 3)', () => {
+    const r = one('Solve(floor(x) = 2)');
+    expect(r.display).toBe('infinitely many solutions, e.g. every x in [2, 3)');
+    expect(r.displayKey).toEqual({ key: 'solve.intervals', args: { v: 'x', set: '[2, 3)' } });
+  });
+  it('interval ends: closed where the end solves the equation, ≈ where it is only known to rounding', () => {
+    expect(one('Solve(floor(2x) = 1)').display).toBe('infinitely many solutions, e.g. every x in [0.5, 1)');
+    expect(one('Solve(abs(x - 3) + abs(x + 3) = 6)').display).toBe('infinitely many solutions, e.g. every x in [−3, 3]');
+    expect(one('Solve(floor(x^2) = 2)').display).toBe('infinitely many solutions, e.g. every x in [≈−1.7321, ≈−1.4142] ∪ [≈1.4142, ≈1.7321]');
+  });
+  it('Solve(x^2 = 1e-12) is x = ±0.000001, never x = 0', () => {
+    for (const src of ['Solve(x^2 = 1e-12)', 'Solve(x^2 = 10^(-12))']) {
+      const r = one(src);
+      expect(r.display, src).toBe('x = −0.000001, x = 0.000001');
+      expect(r.exact ?? r.display, src).not.toMatch(/= 0(,|$)/);
+      const pts = (r.value as { pts: { x: number }[] }).pts.map((p) => p.x);
+      expect(pts[0]).toBeCloseTo(-1e-6, 15);
+      expect(pts[1]).toBeCloseTo(1e-6, 15);
+    }
+    expect(one('Solve(x^2 = 1e-20)').display).toBe('x = −1e−10, x = 1e−10');
+    expect(one('Solve(x^2 + 1e-12 = 0)').display).toBe('no real solution');
+    expect(one('Solve(x^2 - 1e-6 x = 0)').display).toBe('x = 0, x = 0.000001');
   });
 });
 
@@ -102,7 +166,7 @@ describe('Solve: candidates outside the domain are rejected', () => {
     expect(s[3].check).toEqual({ kind: 'solutions', sols: [] });
     const en = (k: string) => translate('en', k);
     expect(formatNote(s[2], en)).toBe('x = 0 is rejected: it is outside the domain');
-    expect(formatNote(s[2], ar)).toBe('نرفض x = 0 لأنه خارج مجموعة التعريف');
+    expect(formatNote(s[2], ar)).toBe('نرفض \u2066x = 0\u2069 لأنه خارج مجموعة التعريف');
   });
   it('one of two roots rejected: x³/x − x = 0 gives x = 1 only', () => {
     expect(one('Solve(x^3/x - x = 0)').display).toBe('x = 1');
@@ -150,22 +214,34 @@ describe('CAS Solve agrees', () => {
 });
 
 describe('Solve messages are bilingual', () => {
-  const keys = ['solve.none', 'solve.noneFound', 'solve.all', 'solve.allExcept', 'solve.allDefined', 'solve.allExceptDefined',
+  const keys = ['solve.none', 'solve.noneFound', 'solve.undetermined', 'solve.partial', 'solve.all', 'solve.allExcept', 'solve.allDefined', 'solve.allExceptDefined',
     'solve.intervals', 'solve.unknown', 'steps.domain', 'steps.cancel', 'steps.reject', 'steps.identityExcept'];
   it.each(keys)('%s has English and Arabic text', (k) => {
     expect(translate('en', k)).not.toBe(k);
     expect(ar(k)).not.toBe(translate('en', k));
   });
   it('the English display matches the English translation', () => {
-    for (const src of ['Solve(x = x)', 'Solve(x/x = 1)', 'Solve(x^2/x = 0)', 'Solve(sin(x)/x = 1)', 'Solve(abs(x) = x)', 'Solve(tan(x)/tan(x) = 1)']) {
+    for (const src of ['Solve(x = x)', 'Solve(x/x = 1)', 'Solve(x^2/x = 0)', 'Solve(sin(x)/x = 1)', 'Solve(abs(x) = x)', 'Solve(tan(x)/tan(x) = 1)',
+      'Solve(sin(x) = 0.5)', 'Solve(1/sin(x) = 0.5)', 'Solve(floor(x) = 2)']) {
       const r = one(src);
       expect(displayIn(r, (k) => translate('en', k)), src).toBe(r.display);
     }
   });
-  it('Arabic', () => {
-    expect(displayIn(one('Solve(x = x)'), ar)).toBe('كل الأعداد الحقيقية (x ∈ ℝ)');
-    expect(displayIn(one('Solve(x/x = 1)'), ar)).toBe('كل الأعداد الحقيقية التي تحقق x ≠ 0');
+  it('Arabic, with each formula isolated left-to-right (LRI … PDI) inside the sentence', () => {
+    const L = '\u2066', P = '\u2069';
+    expect(displayIn(one('Solve(x = x)'), ar)).toBe(`كل الأعداد الحقيقية (${L}x ∈ ℝ${P})`);
+    expect(displayIn(one('Solve(x/x = 1)'), ar)).toBe(`كل الأعداد الحقيقية التي تحقق ${L}x ≠ 0${P}`);
     expect(displayIn(one('Solve(x^2/x = 0)'), ar)).toBe('لا يوجد حل حقيقي');
+    expect(displayIn(one('Solve(sin(x)/x = 1)'), ar)).toBe(`لم يُعثر على حل حقيقي ضمن ${L}|x| ≤ 1000000${P}`);
+    expect(displayIn(one('Solve(floor(x) = 2)'), ar)).toBe(`عدد لا نهائي من الحلول، مثلًا كل قيمة لـ ${L}x${P} من ${L}[2, 3)${P}`);
+    expect(displayIn(one('Solve(1/sin(x) = 0.5)'), ar)).toBe(`تعذّر تحديد الحلول: لم يُعثر على حل ضمن ${L}|x| ≤ 100${P}، لكن تعذّر إكمال البحث`);
+    expect(displayIn(one('Solve(sin(x/1000) = 0.5)'), ar)).toMatch(new RegExp(`^${L}x = .*x = 523\\.5988.*${P} \\(قائمة غير كاملة: قد توجد حلول أخرى\\)$`));
+  });
+  it('every math placeholder in the Arabic solve templates is isolated', () => {
+    for (const k of keys) {
+      const text = ar(k).replace(/\u2066[^\u2069]*\u2069/g, '');
+      expect(text, k).not.toMatch(/\{\w+\}/);
+    }
   });
   it('rows with roots show their own text', () => {
     const r = one('Solve(x^2 = 4)');

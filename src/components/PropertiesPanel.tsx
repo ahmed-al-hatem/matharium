@@ -288,6 +288,7 @@ function StyleTab({ sel, ids, patch }: TabProps) {
 
 function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
   const t = useT();
+  const rtl = useStore((s) => s.settings.lang === 'ar');
   const lines = sel.every((r) => r.value?.type === 'line');
   const digits = common(sel, (r) => r.obj.digits);
   const mixedDigits = sel.length > 1 && !sel.every((r) => r.obj.digits === sel[0].obj.digits);
@@ -308,7 +309,9 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
           {[0, 1, 2, 3, 4, 5, 6, 8, 10].map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </Row>
-      {sel.length === 1 && sel[0].display && <div className="alg-value props-preview">{displayIn(sel[0], t)}</div>}
+      {sel.length === 1 && sel[0].display && (
+        <div className="alg-value props-preview" dir={sel[0].displayKey ? (rtl ? 'rtl' : 'ltr') : undefined}>{displayIn(sel[0], t)}</div>
+      )}
     </>
   );
 }

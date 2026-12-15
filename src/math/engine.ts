@@ -12,7 +12,7 @@ import { binomialPmf, fiveNumber, histogram, mean, median, normalCdf, normalPdf,
 import { evalSheet } from './sheet';
 import { parseString } from './annotate';
 import type { DisplayKey, EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
-import { solveEquation, type Solution } from './equation';
+import { INNER, OUTER, solveEquation, type IntervalEnd, type Solution } from './equation';
 
 const VARS = ['x', 'y', 'z', 't'];
 const NUM_LITERAL = /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i;
@@ -75,7 +75,9 @@ function piText(v: number) {
 /** English text of the solve messages; the UI translates them through `displayKey` (i18n keys solve.*). */
 const SOLVE_EN: Record<string, string> = {
   'solve.none': 'no real solution',
-  'solve.noneFound': 'no real solution found with |{v}| ≤ 1000000',
+  'solve.noneFound': 'no real solution found with |{v}| ≤ {r}',
+  'solve.undetermined': 'the solutions could not be determined: none found with |{v}| ≤ {r}, but the search could not be completed',
+  'solve.partial': '{list} (not a complete list: there may be more solutions)',
   'solve.all': 'all real numbers ({v} ∈ ℝ)',
   'solve.allExcept': 'all real numbers with {cond}',
   'solve.allDefined': 'every {v} where both sides are defined',
@@ -86,17 +88,43 @@ const SOLVE_EN: Record<string, string> = {
 
 const fillKey = (text: string, args: Record<string, string> = {}) => text.replace(/\{(\w+)\}/g, (m, k: string) => args[k] ?? m);
 
-/** The value line of a Solve without a list of roots: no solution, an identity, intervals. */
+/** A partial list shows the roots nearest 0, no more than this many (sin x = 0.5 has infinitely many). */
+const PARTIAL_MAX = 10;
+
+/** f, except that a non-zero root is never shown as 0: x² = 10⁻¹² gives x = ±0.000001, not x = 0. */
+const nonZero = (f: Fmt, digits: number): Fmt => (x) => { const s = f(x); return s === '0' && x !== 0 ? fmt(x, digits, true).replace(/-/g, '−') : s; };
+
+/** 45123.7 → 40000: a round radius that the search did cover. */
+const roundDown = (x: number) => { const p = Math.pow(10, Math.floor(Math.log10(x))); return Math.floor(x / p) * p; };
+
+/** One interval of solutions: [2, 3), with ≈ on an end that is only known to rounding. */
+const intervalText = ({ lo, hi }: { lo: IntervalEnd; hi: IntervalEnd }, f: Fmt) =>
+  `${lo.open ? '(' : '['}${lo.approx ? '≈' : ''}${f(lo.x)}, ${hi.approx ? '≈' : ''}${f(hi.x)}${hi.open ? ')' : ']'}`;
+
+/**
+ * The value line of a Solve that is not a plain list of roots: no solution, an identity, intervals, or a list
+ * from a numeric search that could not be completed (it says so instead of passing for every solution).
+ */
 function solveMessage(sol: Solution, v: string, f: Fmt): Pick<Out, 'display' | 'displayKey'> {
   let key: string;
   const args: Record<string, string> = { v };
   switch (sol.kind) {
-    case 'roots': key = sol.certain ? 'solve.none' : 'solve.noneFound'; break;
+    case 'roots':
+      if (sol.roots.length) {
+        key = 'solve.partial';
+        const near = sol.roots.slice().sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, PARTIAL_MAX).sort((a, b) => a - b);
+        args.list = near.map((x) => `${v} = ${f(x)}`).join(', ');
+      }
+      else if (sol.certain) key = 'solve.none';
+      else if (sol.complete) { key = 'solve.noneFound'; args.r = String(OUTER); }
+      else if (sol.reach >= INNER) { key = 'solve.undetermined'; args.r = String(roundDown(sol.reach)); }
+      else key = 'solve.unknown';
+      break;
     case 'all':
       if (sol.conds.length) args.cond = sol.conds.map((c) => c.text).join(', ');
       key = sol.conds.length ? (sol.undefinedElsewhere ? 'solve.allExceptDefined' : 'solve.allExcept') : sol.undefinedElsewhere ? 'solve.allDefined' : 'solve.all';
       break;
-    case 'intervals': key = 'solve.intervals'; args.set = sol.intervals.map(([a, b]) => `[${f(a)}, ${f(b)}]`).join(' ∪ '); break;
+    case 'intervals': key = 'solve.intervals'; args.set = sol.intervals.map((i) => intervalText(i, f)).join(' ∪ '); break;
     default: key = 'solve.unknown';
   }
   return { display: fillKey(SOLVE_EN[key], args), displayKey: { key, args } };
@@ -363,12 +391,16 @@ export class Engine {
         const sol = solveEquation(lhs, rhs, v, scope);
         if (sol.kind !== 'roots') return { steps, value: { type: 'text', text: '' }, ...solveMessage(sol, v, this.fNow()) };
         const r = sol.roots;
-        const pr = this.polyRoots(n, v);
-        return {
-          steps,
-          value: { type: 'text', text: '', pts: v === 'x' ? r.map((x) => ({ x, y: 0 })) : undefined },
-          ...(r.length ? this.dual((m) => r.map((x) => `${v} = ${m(x)}`).join(', '), pr.fmt) : solveMessage(sol, v, this.fNow())),
+        const value: Value = { type: 'text', text: '', pts: v === 'x' ? r.map((x) => ({ x, y: 0 })) : undefined };
+        const f = nonZero(this.fNow(), this.digits);
+        if (!r.length || (!sol.certain && !sol.complete)) return { steps, value, ...solveMessage(sol, v, f) };
+        // polynomial roots keep their exact forms (√, fractions); the rest are recognised from the decimal
+        const exact = sol.certain ? sol.exact : undefined;
+        const fmtRoot: Fmt = (x) => {
+          const e = exact?.find((c) => Math.abs(c.value - x) < 1e-6 * Math.max(1, Math.abs(x))) ?? toExact(x);
+          return e && (e.value !== 0 || x === 0) ? e.text : f(x);
         };
+        return { steps, value, display: r.map((x) => `${v} = ${f(x)}`).join(', '), exact: () => r.map((x) => `${v} = ${fmtRoot(x)}`).join(', ') };
       }
       case 'Roots': {
         need(1);

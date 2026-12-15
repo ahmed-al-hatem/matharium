@@ -1,24 +1,35 @@
 import type { MathNode } from 'mathjs';
 import { compileFn, H, math, type Scope } from './compile';
-import { exactRoots, rat, trim, type Fraction, type Poly } from './exact';
+import { exactRoots, rationalForm, type Exact, type Poly } from './exact';
 import { condTexts, constValue, dependsOn, domainCheck, domainConds, type CondText } from './domain';
 import { roots as gridRoots } from './solve';
 import type { Fn1 } from './types';
 
+/** One end of an interval of solutions: `open` when the end itself is not a solution, `approx` when x is rounded. */
+export interface IntervalEnd { x: number; open: boolean; approx: boolean }
+
 /** What Solve found for one equation in one unknown. */
 export type Solution =
-  /** `certain`: the list is complete (exact or inverted). Otherwise it is what a numeric search found. */
-  | { kind: 'roots'; roots: number[]; certain: boolean }
+  /**
+   * `certain`: the list is complete (exact or inverted), with `exact` forms for polynomial roots. Otherwise it is
+   * what a numeric search found: `complete` when the search was dense enough everywhere in |x| ≤ OUTER, and
+   * `reach` how far out it was (OUTER, or where an oscillation made the samples too coarse to trust).
+   */
+  | { kind: 'roots'; roots: number[]; certain: true; exact?: Exact[] }
+  | { kind: 'roots'; roots: number[]; certain: false; complete: boolean; reach: number }
   /** An identity: every real number that meets `conds` (`undefinedElsewhere`: and where both sides are defined). */
   | { kind: 'all'; conds: CondText[]; undefinedElsewhere: boolean }
   /** The equation holds on whole intervals (e.g. |x| = x): a sample of them, inside the searched range. */
-  | { kind: 'intervals'; intervals: [number, number][] }
+  | { kind: 'intervals'; intervals: { lo: IntervalEnd; hi: IntervalEnd }[] }
   /** The search gave a result that cannot be trusted (thousands of zeros): nothing is claimed. */
   | { kind: 'unknown' };
 
 /** Numeric search: a dense grid on [−INNER, INNER], then log-spaced samples out to ±OUTER and in towards 0. */
 export const INNER = 100;
 export const OUTER = 1e6;
+const GRID_N = 40000, GRID_STEP = (2 * INNER) / GRID_N;
+/** Sign changes fewer than this many samples apart: the samples are too coarse to be sure no root was skipped. */
+const MIN_GAP = 4;
 
 type N = MathNode & Record<string, any>;
 const unwrap = (n: N): N => (n.isParenthesisNode ? unwrap(n.content) : n);
@@ -47,21 +58,31 @@ export function solveEquation(lhs: MathNode, rhs: MathNode, v: string, scope: Sc
   if (c && c.length === 1) return { kind: 'roots', roots: [], certain: true };
   if (c) {
     const r = exactRoots(c);
-    if (r.complete) return { kind: 'roots', roots: r.roots.map((e) => e.value).filter((x) => solves(x)), certain: true };
+    if (r.complete) {
+      const kept = r.roots.filter((e) => solves(e.value));
+      return { kind: 'roots', roots: kept.map((e) => e.value), certain: true, exact: kept };
+    }
   }
 
   // 2. one side constant, the other a chain of invertible steps
   const inv = !dependsOn(rhs, v) ? invertAt(lhs, rhs, v, scope) : !dependsOn(lhs, v) ? invertAt(rhs, lhs, v, scope) : null;
-  if (inv) return { kind: 'roots', roots: dedupe(inv.filter((x) => solves(x))), certain: true };
+  if (inv) return { kind: 'roots', roots: dedupe(inv.filter((x) => solves(x)), f), certain: true };
 
   // 3. numeric
   if (looksLikeIdentity(f, size)) return identity(diff, conds, v, scope, f);
   const runs = zeroRuns(f);
   if (runs.length) return { kind: 'intervals', intervals: runs };
-  const found = [...gridRoots(f, -INNER, INNER), ...outerRoots(f)];
+  const grid = gridRoots(f, -INNER, INNER, GRID_N);
+  const outer = outerRoots(f);
+  const found = [...grid, ...outer.roots];
   if (found.length > 2000) return { kind: 'unknown' };
+  // roots closer together than a few grid steps: the grid is too coarse there to have seen every root
+  const gridOk = grid.every((x, i) => i === 0 || x - grid[i - 1] > MIN_GAP * GRID_STEP);
   // numeric roots next to an excluded point (a hole such as (x² − 1)/(x − 1) at 1) are that point
-  return { kind: 'roots', roots: dedupe(found.filter((x) => solves(x, 1e-6) && inDomain(x, 1e-6))), certain: false };
+  return {
+    kind: 'roots', roots: dedupe(found.filter((x) => solves(x, 1e-6) && inDomain(x, 1e-6)), f), certain: false,
+    complete: gridOk && outer.complete, reach: gridOk ? outer.reach : 0,
+  };
 }
 
 /** Functions with holes of their own (tan at π/2) or unknown to the conditions (user functions). */
@@ -69,25 +90,11 @@ const PARTIAL = new Set(['tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'arcsin', '
 
 /**
  * Coefficients (ascending) of the numerator of `node` written as one fraction p(v)/q(v), or null when it is
- * not a rational function with rational coefficients. Names with numeric values in scope (sliders) are substituted.
+ * not a rational function with rational coefficients (or too large to expand). Names with numeric values in
+ * scope (sliders) are substituted. The zeros of q that this may add are removed by the domain check.
  */
 function numerator(node: MathNode, v: string, scope: Scope): Poly | null {
-  // functions of v and powers with v in the exponent are never rational (and rationalize is slow on them)
-  let rational = true;
-  node.traverse((n: any) => {
-    if (n.isFunctionNode && n.args.some((a: MathNode) => dependsOn(a, v))) rational = false;
-    if (n.isOperatorNode && n.fn === 'pow' && dependsOn(n.args[1], v)) rational = false;
-  });
-  if (!rational) return null;
-  const sub = node.transform((n: any, path: string) =>
-    n.isSymbolNode && path !== 'fn' && n.name !== v && typeof scope[n.name] === 'number' ? new math.ConstantNode(scope[n.name] as number) as MathNode : n);
-  try {
-    const r = math.rationalize(sub, {}, true) as unknown as { variables: string[]; coefficients: number[] };
-    if (!r.variables.every((x) => x === v)) return null;
-    const nums = r.variables.length ? r.coefficients : [sub.evaluate() as number];
-    const fr = nums.map(rat);
-    return fr.every((f) => f) ? trim(fr as Fraction[]) : null;
-  } catch { return null; }
+  return rationalForm(node, v, scope)?.num ?? null;
 }
 
 function identity(diff: MathNode, conds: ReturnType<typeof domainConds>, v: string, scope: Scope, f: Fn1): Solution {
@@ -218,57 +225,90 @@ function looksLikeIdentity(f: Fn1, size: (x: number) => number): boolean {
 }
 
 /**
- * Runs of the grid where the equation holds exactly (|x| = x on x ≥ 0), as [start, end]. A run that
- * fades in from tiny values is floating-point underflow (e^(−x²) = 0 for |x| > 27), not a solution.
+ * Runs of the grid where the equation holds exactly (|x| = x on x ≥ 0, floor(x) = 2 on [2, 3)). A run that
+ * fades in from tiny values is floating-point underflow (e^(−x²) = 0 for |x| > 27), not a solution. Each end
+ * inside the grid is refined by bisection, so floor(x) = 2 ends at 3 (open), not at the last sample 2.995.
  */
-function zeroRuns(f: Fn1): [number, number][] {
-  const n = 40000, h = (2 * INNER) / n;
-  const out: [number, number][] = [];
+function zeroRuns(f: Fn1): { lo: IntervalEnd; hi: IntervalEnd }[] {
+  const n = GRID_N, h = GRID_STEP;
+  const at = (i: number) => -INNER + i * h;
+  const out: { lo: IntervalEnd; hi: IntervalEnd }[] = [];
   let start = -1, len = 0, before = NaN;
   const real = (y: number) => !ok(y) || Math.abs(y) > 1e-200;
   for (let i = 0; i <= n + 1; i++) {
-    const x = -INNER + i * h;
+    const x = at(i);
     const y = i <= n ? f(x) : NaN;
     if (y === 0) { if (!len) { start = i; before = i ? f(x - h) : NaN; } len++; continue; }
-    if (len >= 8 && real(before) && real(y)) out.push([clean(-INNER + start * h), clean(-INNER + (start + len - 1) * h)]);
+    if (len >= 8 && real(before) && real(y)) {
+      const end = start + len - 1;
+      out.push({
+        lo: start === 0 ? { x: -INNER, open: false, approx: false } : edge(f, at(start - 1), at(start)),
+        hi: end === n ? { x: INNER, open: false, approx: false } : edge(f, at(end + 1), at(end)),
+      });
+    }
     len = 0;
   }
   return out;
 }
 
-const clean = (x: number) => (Math.abs(x - Math.round(x)) < 1e-9 ? Math.round(x) : x);
+/**
+ * The boundary between a point outside the solution set (`out`) and one inside (`inn`), by bisection down to
+ * neighbouring floats. A round number there is the true end: closed when it solves the equation, open when not;
+ * otherwise the end is only known to rounding (≈√2 for floor(x²) = 2).
+ */
+function edge(f: Fn1, out: number, inn: number): IntervalEnd {
+  for (let i = 0; i < 200; i++) {
+    const m = (out + inn) / 2;
+    if (m === out || m === inn) break;
+    if (f(m) === 0) inn = m; else out = m;
+  }
+  // a round number (≤ 10 significant digits) within a few ulps of the boundary is the boundary
+  const near = (c: number, x: number) => Math.abs(c - x) <= 8 * Number.EPSILON * Math.abs(c) + 1e-300;
+  for (const x of [inn, out]) {
+    const c = Number(x.toPrecision(10));
+    if (near(c, inn) || near(c, out)) return { x: c, open: f(c) !== 0, approx: false };
+  }
+  return { x: inn, open: false, approx: true };
+}
 
 /**
  * Sign changes beyond the dense grid: log-spaced out to ±OUTER (ln x = 6 at 403.4) and in towards 0
- * (ln x = −9 at 0.0001). A side that changes sign too often (sin x) is left out rather than undersampled.
+ * (ln x = −9 at 0.0001). Where sign changes come closer than MIN_GAP samples (sin x past 100, sin(x/1000)
+ * past ~45000) the samples are too coarse to see every root, so the scan stops there: the roots before that
+ * point are kept, and the search is reported as not complete (`reach`: how far out it got) instead of
+ * pretending that the rest was searched.
  */
-function outerRoots(f: Fn1): number[] {
+function outerRoots(f: Fn1): { roots: number[]; complete: boolean; reach: number } {
   const out: number[] = [];
+  let complete = true, reach = OUTER;
   for (const s of [1, -1]) {
     const g = (x: number) => f(s * x);
-    const scan = (from: number, to: number, steps: number, maxChanges: number) => {
+    /** Scans from → to; returns null when it got to `to`, or the point where the samples became too coarse. */
+    const scan = (from: number, to: number, steps: number): number | null => {
       const r = Math.pow(to / from, 1 / steps);
-      const found: number[] = [];
-      let x0 = from, f0 = g(x0), changes = 0;
+      let x0 = from, f0 = g(x0), last = -Infinity;
       for (let i = 1; i <= steps; i++) {
         const x1 = i === steps ? to : from * Math.pow(r, i), f1 = g(x1);
         if (ok(f0) && ok(f1) && f1 !== 0 && (f0 === 0 || Math.sign(f0) !== Math.sign(f1))) {
-          changes++;
-          if (f0 === 0) found.push(x0);
+          if (i - last < MIN_GAP) return x0;
+          last = i;
+          if (f0 === 0) out.push(s * x0);
           else {
-            const x = bisect(g, x0, x1, f0);
+            const x = x0 < x1 ? bisect(g, x0, x1, f0) : bisect(g, x1, x0, f1);
             // a sign change through a pole is not a root
-            if (ok(x) && Math.abs(g(x)) < 1e-6 * Math.max(1, Math.abs(f0), Math.abs(f1))) found.push(x);
+            if (ok(x) && Math.abs(g(x)) < 1e-6 * Math.max(1, Math.abs(f0), Math.abs(f1))) out.push(s * x);
           }
         }
         x0 = x1; f0 = f1;
       }
-      if (changes <= maxChanges) out.push(...found.map((x) => s * x));
+      return null;
     };
-    scan(INNER, OUTER, 1200, 8);
-    scan(1e-12, 0.01, 600, 8);
+    const stop = scan(INNER, OUTER, 1200);
+    if (stop !== null) { complete = false; reach = Math.min(reach, stop); }
+    // towards 0 the other way round, so that an oscillation like sin(1/x) stops the scan where it starts
+    if (scan(0.01, 1e-12, 600) !== null) complete = false;
   }
-  return out;
+  return { roots: out, complete, reach };
 }
 
 function bisect(f: Fn1, a: number, b: number, fa: number): number {
@@ -283,10 +323,20 @@ function bisect(f: Fn1, a: number, b: number, fa: number): number {
   return (a + b) / 2;
 }
 
-function dedupe(xs: number[]): number[] {
+/**
+ * Sorted, without repeats, and with rounding noise removed: 7.999999999999998 becomes 8 when 8 solves the
+ * equation at least as well. Both tests are relative, so the tiny roots of x² = 10⁻²⁰ (±10⁻¹⁰) stay two
+ * non-zero roots instead of collapsing into x = 0.
+ */
+function dedupe(xs: number[], f: Fn1): number[] {
+  const snap = (x: number) => {
+    const k = Math.round(x);
+    return k !== x && Math.abs(x - k) < 1e-9 * Math.max(1, Math.abs(x)) && Math.abs(f(k)) <= Math.abs(f(x)) ? k : x;
+  };
   const out: number[] = [];
-  for (const x of xs.slice().sort((p, q) => p - q)) {
-    if (!out.length || Math.abs(x - out[out.length - 1]) > 1e-6 * Math.max(1, Math.abs(x))) out.push(x);
+  for (const x of xs.map(snap).sort((p, q) => p - q)) {
+    const last = out[out.length - 1];
+    if (!out.length || Math.abs(x - last) > 1e-9 * Math.max(Math.abs(x), Math.abs(last))) out.push(x);
   }
-  return out.map(clean);
+  return out;
 }
