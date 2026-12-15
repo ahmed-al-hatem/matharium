@@ -6,6 +6,7 @@ import { Viewport } from '../graph2d/viewport';
 import { Icon } from './Icons';
 import { helpRows, type HelpGroup } from '../math/commands';
 import { APPS } from '../apps/registry';
+import { NUMERALS, type Numerals } from '../i18n/numerals';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: React.ReactNode; wide?: boolean }) {
   const t = useT();
@@ -93,6 +94,14 @@ function GeneralTab() {
           <option value="en">English</option><option value="ar">العربية</option>
         </select>
       </Field>
+      {/* an option of the Arabic interface: in English the digits are always 0-9 (numeralsOf) */}
+      {s.lang === 'ar' && (
+        <Field label={t('numerals')}>
+          <select className="field" value={s.numerals} onChange={(e) => set({ numerals: e.target.value as Numerals })}>
+            {NUMERALS.map((n) => <option key={n} value={n}>{t(`numerals.${n}`)}</option>)}
+          </select>
+        </Field>
+      )}
       <div className="settings-row"><span id="rounding-label">{t('rounding')}</span>
         <div className="pair" role="group" aria-labelledby="rounding-label">
           <select className="field" value={s.digits} aria-label={t(s.sigFigs ? 'round.sig' : 'round.decimals')} onChange={(e) => set({ digits: +e.target.value })}>

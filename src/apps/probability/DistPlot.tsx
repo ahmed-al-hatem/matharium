@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Dist } from '../../math/distributions';
 import { fmtNum } from './NumField';
+import { useNum } from '../../i18n/i18n';
 
 export interface Handle { key: 'a' | 'b'; x: number; label: string }
 
@@ -49,6 +50,7 @@ const normalCdfApprox = (m: number, s: number) => (x: number) => {
  * The plot is always left-to-right (math axes), also in Arabic.
  */
 export function DistPlot({ dist, range, cumulative = false, shade, handles = [], onDrag, marker, overlay, label, step }: Props) {
+  const num = useNum();
   const wrap = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ w: 640, h: 300 });
@@ -173,10 +175,10 @@ export function DistPlot({ dist, range, cumulative = false, shade, handles = [],
         {xt.map((x) => (
           <g key={`x${x}`} className="pp-tick">
             <line x1={sx(x)} x2={sx(x)} y1={sy(0)} y2={sy(0) + 4} />
-            <text x={sx(x)} y={h - 10} textAnchor="middle">{fmtNum(x, 4)}</text>
+            <text x={sx(x)} y={h - 10} textAnchor="middle">{num(fmtNum(x, 4))}</text>
           </g>
         ))}
-        {yt.map((y) => <text key={`y${y}`} x={M.l - 6} y={sy(y) + 4} textAnchor="end" className="pp-tick">{fmtNum(y, 4)}</text>)}
+        {yt.map((y) => <text key={`y${y}`} x={M.l - 6} y={sy(y) + 4} textAnchor="end" className="pp-tick">{num(fmtNum(y, 4))}</text>)}
         {marker && Number.isFinite(marker.x) && (
           <g className="pp-marker">
             <line x1={sx(Math.min(x1, Math.max(x0, marker.x)))} x2={sx(Math.min(x1, Math.max(x0, marker.x)))} y1={M.t} y2={sy(0)} />

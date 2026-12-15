@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store/project';
-import { useT } from '../../i18n/i18n';
+import { useNum, useT } from '../../i18n/i18n';
 import { MathField } from '../../components/MathField';
 import { Icon } from '../../components/Icons';
 import { download, baseName } from '../../io/fileio';
@@ -183,16 +183,17 @@ function CalcPane({ t }: { t: T }) {
 }
 
 function RowOutput({ r, approx, t, opts, onToggle }: { r: RowResult; approx: boolean; t: T; opts: { digits: number; sigFigs: boolean }; onToggle(): void }) {
+  const num = useNum();
   if (r.kind === 'empty') return null;
   // no live role: rows are evaluated on every keystroke; the error is read out on Enter (sciAnnouncement)
   if (r.kind === 'error') return <div className="sci-error">{errorText(r, t)}</div>;
-  if (r.kind === 'function') return <div className="sci-note">{sub(t('sci.defined'), r.display ?? '')}</div>;
+  if (r.kind === 'function') return <div className="sci-note">{sub(t('sci.defined'), num(r.display ?? ''))}</div>;
   if (r.kind === 'stats') return <StatTable lines={r.lines!} t={t} f={(v) => (approx ? null : toExact(v)?.text) ?? fmt(v, opts.digits, opts.sigFigs)} />;
   const text = resultText(r, approx);
   return (
     // ltr as a whole: in Arabic a right-to-left line would move the "=" after the value ("3 =")
     <div className="sci-result" dir="ltr">
-      <span className="eq">=</span><bdi className="sci-value" dir="ltr">{text}</bdi>
+      <span className="eq">=</span><bdi className="sci-value" dir="ltr">{num(text)}</bdi>
       {r.exact && (
         <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
           title={approx ? t('showExact') : t('showDecimal')} onClick={onToggle}>≈</button>
@@ -202,11 +203,12 @@ function RowOutput({ r, approx, t, opts, onToggle }: { r: RowResult; approx: boo
 }
 
 function StatTable({ lines, t, f }: { lines: StatLine[]; t: T; f: Fmt }) {
+  const num = useNum();
   return (
     <table className="values sci-stats">
       <tbody>
         {lines.map((l) => (
-          <tr key={l.id}><th scope="row">{t(`sci.stat.${l.id}`)}</th><td dir="ltr">{Number.isNaN(l.value) ? '—' : f(l.value)}</td></tr>
+          <tr key={l.id}><th scope="row">{t(`sci.stat.${l.id}`)}</th><td dir="ltr">{Number.isNaN(l.value) ? '—' : num(f(l.value))}</td></tr>
         ))}
       </tbody>
     </table>
@@ -226,6 +228,7 @@ function NumField({ label, value, onChange, step = 'any', min }: { label: string
 }
 
 function TablePane({ t }: { t: T }) {
+  const num = useNum();
   const [data, update] = useSciData();
   const opts = useEvalOpts();
   const cfg = data.table;
@@ -264,7 +267,7 @@ function TablePane({ t }: { t: T }) {
         <>
           <table className="values sci-values">
             <thead><tr><th>x</th><th>f(x)</th></tr></thead>
-            <tbody>{out.rows.map((r) => <tr key={r.x}><td dir="ltr">{f(r.x)}</td><td dir="ltr">{f(r.y)}</td></tr>)}</tbody>
+            <tbody>{out.rows.map((r) => <tr key={r.x}><td dir="ltr">{num(f(r.x))}</td><td dir="ltr">{num(f(r.y))}</td></tr>)}</tbody>
           </table>
           <div className="sci-actions"><button className="ghost-btn" onClick={saveCsv}><Icon.download />CSV</button></div>
         </>

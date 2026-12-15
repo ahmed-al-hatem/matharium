@@ -5,7 +5,7 @@ import { evaluateAll, missingSymbols } from '../math/engine';
 import { splitDefinition } from '../math/parser';
 import { displayIn, is3DOnly, type Resolved } from '../math/types';
 import { StepsList, Tex } from './StepsList';
-import { textDir, useT } from '../i18n/i18n';
+import { textDir, useNum, useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
 import { RichText } from './RichText';
@@ -34,6 +34,7 @@ const EXAMPLES_3D = ['z = sin(x) cos(y)', 'x^2 + y^2 + z^2 = 9', 'Curve(cos(t), 
 
 function SliderRow({ r }: { r: Resolved }) {
   const t = useT();
+  const num = useNum();
   const { obj } = r;
   const s = obj.slider!;
   const value = r.value?.type === 'number' ? r.value.value : 0;
@@ -48,7 +49,7 @@ function SliderRow({ r }: { r: Resolved }) {
         {playing ? <Icon.pause /> : <Icon.play />}
       </button>
       {speed !== 1 && <span className="speed-chip">×{speed}</span>}
-      <span className="lim">{s.min}</span>
+      <span className="lim">{num(String(s.min))}</span>
       <input
         type="range" min={s.min} max={s.max} step={s.step} value={value}
         aria-label={name} disabled={obj.fixed}
@@ -56,13 +57,14 @@ function SliderRow({ r }: { r: Resolved }) {
         onPointerUp={() => useStore.getState().commit()}
         onChange={(e) => set(+e.target.value)}
       />
-      <span className="lim">{s.max}</span>
+      <span className="lim">{num(String(s.max))}</span>
     </div>
   );
 }
 
 function AlgebraItem({ r }: { r: Resolved }) {
   const t = useT();
+  const num = useNum();
   const { obj } = r;
   const selected = useStore((s) => s.selectedId === obj.id);
   const editing = useStore((s) => s.editingId === obj.id);
@@ -129,7 +131,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
         {r.display && !editing && (
           // a translated sentence (displayKey) reads in the UI language; .alg-body itself stays LTR for the maths
           <div className={r.displayKey ? 'alg-value alg-msg' : 'alg-value'} dir={r.displayKey ? textDir(lang) : undefined}>
-            <span>{displayIn(r, t, exact && !approx ? exact : r.display)}</span>
+            <span>{num(displayIn(r, t, exact && !approx ? exact : r.display) ?? '')}</span>
             {exact && (
               <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
                 title={approx ? t('showExact') : t('showDecimal')}

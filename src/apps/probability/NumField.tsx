@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
-import { latinDigits } from '../../math/arabic';
+import { latinNumerals } from '../../i18n/numerals';
+import { useNum } from '../../i18n/i18n';
 
-/** Arabic-Indic digits and the Arabic decimal comma are accepted too. */
+/** Arabic-Indic digits, the Arabic decimal comma and what the fields show in Arabic-Indic digits (١٫٢أس-٥) are accepted too. */
 export function parseNum(text: string): number {
-  const s = latinDigits(text.trim())
+  const s = latinNumerals(text.trim())
     .replace(/[٫,]/g, '.').replace(/−/g, '-');
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
   return Number(s);
@@ -39,9 +40,11 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> &
  * It shows outside changes (dragging, inverse) unless the text already means that value.
  */
 export function NumField({ value, onValue, format = (v) => fmtNum(v), valid, className = 'field', ...rest }: Props) {
-  const [text, setText] = useState(() => format(value));
+  // shown in the chosen digit style; what the user types stays as typed (parseNum reads both)
+  const num = useNum();
+  const [text, setText] = useState(() => num(format(value)));
   const focused = useRef(false);
-  const shown = format(value);
+  const shown = num(format(value));
   // while the user types, their text stays (an inverse result may differ slightly); otherwise follow the value
   useEffect(() => {
     if (!focused.current) setText((t) => (parseNum(t) === value ? t : shown));
