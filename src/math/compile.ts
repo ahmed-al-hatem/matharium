@@ -387,15 +387,27 @@ export function texName(name: string): string {
   return `\\mathit{${name.replace(/_/g, '\\_')}}`;
 }
 
-const nameHandler = (node: any) => {
+/** f_d1 → f' (the parser's name for the derivative f'(x)). */
+const PRIME = /^([A-Za-z]\w*?)_d(\d)$/;
+
+const nameHandler = (node: any, options: any) => {
   if (node.isSymbolNode && !GREEK.has(node.name) && /^[A-Za-z]\w*$/.test(node.name)) return texName(node.name);
+  if (node.isFunctionNode && node.fn?.isSymbolNode) {
+    const name = node.fn.name as string;
+    const args = () => node.args.map((a: MathNode) => a.toTex(options)).join(',');
+    // the natural log (ln, or mathjs log with one argument) is \ln, not an upright "ln" word
+    if ((name === 'ln' || name === 'log') && node.args.length === 1) return `\\ln\\left(${args()}\\right)`;
+    const p = PRIME.exec(name);
+    if (p) return `${texName(p[1])}${"'".repeat(Number(p[2]))}\\left(${args()}\\right)`;
+  }
   return undefined;
 };
 
 export function toTex(node: MathNode): string {
   try {
-    // nameHandler drops the space mathjs puts before a name, so 2·x would read \cdotx, which KaTeX cannot parse
-    return node.toTex({ parenthesis: 'auto', implicit: 'hide', handler: nameHandler }).replace(/\\cdot(?=[A-Za-z])/g, '\\cdot ');
+    // nameHandler drops the space mathjs puts before a name, so 2·x would read \cdotx and ⌊x⌋ \lfloorx, which
+    // KaTeX cannot parse
+    return node.toTex({ parenthesis: 'auto', implicit: 'hide', handler: nameHandler }).replace(/\\(cdot|lfloor|rfloor|lceil|rceil)(?=[A-Za-z])/g, '\\$1 ');
   } catch {
     return node.toString();
   }

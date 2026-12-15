@@ -81,8 +81,22 @@ export function solveEquation(lhs: MathNode, rhs: MathNode, v: string, scope: Sc
   // numeric roots next to an excluded point (a hole such as (x² − 1)/(x − 1) at 1) are that point
   return {
     kind: 'roots', roots: dedupe(found.filter((x) => solves(x, 1e-6) && inDomain(x, 1e-6)), f), certain: false,
-    complete: gridOk && outer.complete, reach: gridOk ? outer.reach : 0,
+    complete: gridOk && outer.complete && !hasStep(diff), reach: gridOk ? outer.reach : 0,
   };
+}
+
+/** Functions that jump: floor, ceil, round, sign, mod. */
+const STEP = new Set(['floor', 'ceil', 'round', 'fix', 'sign', 'sgn', 'mod']);
+
+/**
+ * An equation with a step function can hold at points where it does not change sign (floor(x) = x is 0 at each
+ * integer and negative in between), which a sign-change search finds only where a sample happens to land on one.
+ * So a list it found is never complete: floor(x) = x has every integer as a solution, not the 201 in [−100, 100].
+ */
+function hasStep(node: MathNode): boolean {
+  let found = false;
+  node.traverse((n: any) => { if (n.isFunctionNode && STEP.has(n.fn?.name)) found = true; });
+  return found;
 }
 
 /** Functions with holes of their own (tan at π/2) or unknown to the conditions (user functions). */

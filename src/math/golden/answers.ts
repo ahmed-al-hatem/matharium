@@ -53,16 +53,14 @@ const GRAPHING: GoldenCase[] = [
   g('Solve', 'Solve(t^2 = 9, t)', { display: 't = −3, t = 3' }, { sig: 1 }),
   g('Solve', 'Solve(x + y = 3, x - y = 1)', { display: '{x = 2, y = 1}' }, { sig: 2, note: 'adding: 2x = 4' }),
   g('Solve', 'Solve(sin(x) = 0.5)', { displayHas: ['x = 0.5236', 'x = 2.618', 'not a complete list'] }, { note: 'π/6 + 2kπ and 5π/6 + 2kπ: infinitely many, so the list must say it is not complete' }),
-  g('Solve', 'Solve(floor(x) = x)', { displayHas: ['x = 0', 'x = 1', 'x = −1'], displayLacks: ['x = 100'] }, {
+  g('Solve', 'Solve(floor(x) = x)', { displayHas: ['x = 0', 'x = 1', 'x = −1', 'not a complete list'], displayLacks: ['x = 100'] }, {
     note: 'every integer solves it: a finite list must not be shown as complete (here: no list of all 201 integers in [−100, 100])',
-    knownBug: 'lists the integers −100 … 100 as if they were all the solutions',
   }),
   g('Solve', 'Solve(ln(x) = 20)', { display: 'x = 485165195.4098', exact: null }, {
     note: 'x = e²⁰ is irrational: no fraction may be shown as its exact value',
-    knownBug: 'shows the exact form 2425825977/5',
   }),
   g('Solve', 'Solve(e^(x/10000) = 3)', { display: 'x = 10986.1229', exact: null }, {
-    note: 'x = 10000 ln 3, irrational', knownBug: 'shows the exact form 9744691/887',
+    note: 'x = 10000 ln 3, irrational',
   }),
   g('NSolve', 'NSolve(x^3 - 2 = 0)', { display: 'x = 1.2599' }, { sig: 0, note: 'the real cube root of 2' }),
   g('NSolve', 'NSolve(cos(t) = t, t)', { display: 't = 0.7391' }, { sig: 1, note: 'the Dottie number 0.739085…' }),
@@ -74,14 +72,12 @@ const GRAPHING: GoldenCase[] = [
   g('Intersect', 'Intersect(l, c)', { pts: [[-1, -1], [1, 1]] }, { setup: ['l = Line((0, 0), (1, 1))', 'c = Circle((0, 0), sqrt(2))'], note: 'y = x on x² + y² = 2: x = ±1' }),
   g('Simplify', 'Simplify(x(x + 1) - x)', { display: '= x^2', fn: 'x^2' }),
   g('Simplify', 'Simplify(2 + 3)', { display: '= 5', value: 5 }),
-  g('Simplify', 'Simplify((x^2 - 1)/(x - 1))', { display: '= x + 1' }, { note: 'for x ≠ 1', knownBug: 'leaves (x² − 1)/(x − 1) as it is (professor #21)' }),
+  g('Simplify', 'Simplify((x^2 - 1)/(x - 1))', { display: '= x + 1, x ≠ 1' }, { note: 'x + 1 for every x except 1, where the quotient is undefined' }),
   g('Expand', 'Expand((x + 1)^3)', { display: '= x^3 + 3x^2 + 3x + 1', fn: '(x+1)^3' }),
   g('Expand', 'Expand(1/(sqrt(3) - 1))', { exact: '= (1 + √3)/2', value: (1 + Math.sqrt(3)) / 2 }, { note: 'rationalized: (√3 + 1)/((√3 − 1)(√3 + 1)) = (√3 + 1)/2' }),
-  g('Expand', 'Expand((x + sqrt(2))^2)', { display: ['= x^2 + 2√2x + 2', '= x^2 + 2√2 x + 2'], fn: '(x+sqrt(2))^2' }, {
-    knownBug: 'shows decimals with float noise: x ^ 2 + 2.8284271247461903 * x + 2.0000000000000004',
-  }),
+  g('Expand', 'Expand((x + sqrt(2))^2)', { display: ['= x^2 + 2√2x + 2', '= x^2 + 2√2 x + 2'], fn: '(x+sqrt(2))^2' }),
   g('Expand', 'Expand((x + 1)/sqrt(2))', { display: ['= √2/2 x + √2/2', '= (√2x + √2)/2', '= √2x/2 + √2/2'], fn: '(x+1)/sqrt(2)' }, {
-    note: 'the denominator is rationalized: 1/√2 = √2/2', knownBug: 'shows 0.7071067811865475 * x + 0.7071067811865475',
+    note: 'the denominator is rationalized: 1/√2 = √2/2',
   }),
   g('Factor', 'Factor(x^3 - 6x^2 + 11x - 6)', { display: '= (x − 1)(x − 2)(x − 3)' }, { note: 'rational roots 1, 2, 3' }),
   g('Factor', 'Factor(2x^2 - 8)', { display: '= 2(x − 2)(x + 2)' }),
@@ -144,7 +140,7 @@ const GRAPHING: GoldenCase[] = [
   g('Point', 'Point(Circle((0, 0), 2), 0.25)', { pts: [[0, 2]] }, { sig: 1, note: 'the parameter runs once round the circle from 0 to 1' }),
   g('Segment', 'Segment(A, B)', { display: '= 5' }, { setup: ['A = (0, 0)', 'B = (3, 4)'] }),
   g('Line', 'Line((0, 1), (2, 5))', { display: 'y = 2x + 1' }, { sig: 0 }),
-  g('Line', 'Line((0, 3), l)', { display: 'y = x + 3' }, { sig: 1, setup: ['l = Line((0, 0), (1, 1))'], knownBug: 'writes y = 1x + 3' }),
+  g('Line', 'Line((0, 3), l)', { display: 'y = x + 3' }, { sig: 1, setup: ['l = Line((0, 0), (1, 1))'] }),
   g('Ray', 'Ray((0, 0), (1, 1))', { match: { type: 'ray', a: { x: 0, y: 0 }, b: { x: 1, y: 1 } } }),
   g('Vector', 'Vector((3, 4))', { display: '(3, 4)' }, { sig: 0 }),
   g('Vector', 'Vector((1, 1), (4, 5))', { display: '(3, 4)' }, { sig: 1 }),
@@ -161,12 +157,11 @@ const GRAPHING: GoldenCase[] = [
   g('Rotate', 'Rotate((1, 0), 90)', { pts: [[0, 1]] }, { sig: 0, opts: { angle: 'deg' } }),
   g('Rotate', 'Rotate((1, 0), 90°)', { pts: [[0, 1]] }, {
     sig: 0, opts: { angle: 'deg' }, note: '90° is 90 degrees in either angle mode',
-    knownBug: 'in degree mode 90° is turned into π/2 and then read as π/2 degrees',
   }),
   g('Translate', 'Translate((1, 2), (3, 4))', { pts: [[4, 6]] }),
   g('Translate', 'Translate((1, 2), v)', { pts: [[4, 6]] }, { setup: ['v = Vector((1, 1), (4, 5))'] }),
-  g('Perpendicular', 'Perpendicular((0, 2), l)', { display: 'y = −x + 2' }, { setup: ['l = Line((0, 0), (1, 1))'], knownBug: 'writes y = −1x + 2' }),
-  g('Parallel', 'Parallel((0, 2), l)', { display: 'y = x + 2' }, { setup: ['l = Line((0, 0), (1, 1))'], knownBug: 'writes y = 1x + 2' }),
+  g('Perpendicular', 'Perpendicular((0, 2), l)', { display: 'y = −x + 2' }, { setup: ['l = Line((0, 0), (1, 1))'] }),
+  g('Parallel', 'Parallel((0, 2), l)', { display: 'y = x + 2' }, { setup: ['l = Line((0, 0), (1, 1))'] }),
   g('PerpendicularBisector', 'PerpendicularBisector((0, 0), (4, 0))', { display: 'x = 2' }),
   g('Distance', 'Distance((0, 0), (3, 4))', { value: 5, display: '= 5' }, { sig: 0 }),
   g('Distance', 'Distance((0, 0), l)', { value: Math.SQRT2, exact: '= √2' }, { sig: 1, setup: ['l = Line((0, 2), (2, 0))'], note: 'x + y = 2: |0 + 0 − 2|/√2' }),
@@ -200,10 +195,10 @@ const TEX: GoldenCase[] = [
   g('Simplify', 'Simplify(ln(x))', { display: '= ln(x)' }),
   g('Derivative', 'Derivative(ln(x^2 + 1))', { fn: '2x/(x^2 + 1)', texLacks: ['\\mathrm{ln}'] }, { sig: 0 }),
   g('Integral', 'Integral(ln(x), 1, e)', { value: 1, texHas: ['\\ln'], texLacks: ['\\mathrm{ln}'] }, {
-    sig: 1, note: '[x ln x − x] from 1 to e = 1; the natural log is typeset \\ln', knownBug: 'typesets ln as \\mathrm{ln}',
+    sig: 1, note: '[x ln x − x] from 1 to e = 1; the natural log is typeset \\ln',
   }),
   g('Integral', 'Integral(floor(x), 0, 3)', { value: 3, texLacks: ['\\lfloorx'] }, {
-    sig: 1, note: '0 + 1 + 2; \\lfloorx is not valid LaTeX', knownBug: 'typesets ⌊x⌋ as \\lfloorx, which KaTeX cannot read',
+    sig: 1, note: '0 + 1 + 2; \\lfloorx is not valid LaTeX',
   }),
 ];
 
