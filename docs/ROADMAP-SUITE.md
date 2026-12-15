@@ -345,3 +345,4 @@ Plan and implement step 9 of docs/ROADMAP-SUITE.md (exam mode). Start in plan mo
 **إصلاحات خارج الخطوات:**
 
 - ✅ مدموج — [#16](https://github.com/ahmed-al-hatem/matharium/pull/16): أرقام محاور الرسم بالعربية تظهر `−2` بدل `2-` (اتجاه النص في canvas وتصدير SVG وملصقات 3D).
+- ✅ مدموج — [#17](https://github.com/ahmed-al-hatem/matharium/pull/17): نتائج CAS وإمكانية الوصول في الحاسبات (`Limit` عند قفزة مثل `floor` يقول إن النهاية الثنائية غير موجودة، ومع معامل مجهول يقول إن المحرك لم يحدد النهاية بدل نتيجة خاطئة؛ رسالة واضحة حين لا يتوفر WebGL 2؛ أسماء عربية للأزرار والحقول، والتركيز محصور في القائمة الجانبية ويُغلق بـ Esc).
