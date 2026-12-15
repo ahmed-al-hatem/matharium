@@ -812,6 +812,9 @@ const COMMANDS: Record<string, Handler> = {
   },
 };
 
+/** The commands this engine implements, by their lower-case names (checked against CAS_COMMANDS by the tests). */
+export const CAS_HANDLED = Object.keys(COMMANDS);
+
 function gcdLcm(fn: 'gcd' | 'lcm', args: Arg[], digits: number): CasResult {
   const xs = args.flatMap((a) => a.list ?? [a]).map((a) => toEngine(exprOf(a)));
   if (xs.length < 2) throw new CasError('args', fn.toUpperCase());

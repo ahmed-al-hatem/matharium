@@ -16,6 +16,30 @@ export interface CasData { rows: CasRow[] }
 export const CAS_COMMANDS = ['Simplify', 'Expand', 'Factor', 'Solve', 'Substitute', 'Derivative', 'Integral', 'Limit', 'Sum', 'Numeric',
   'Numerator', 'Denominator', 'PartialFractions', 'GCD', 'LCM', 'Divisors', 'IsPrime'];
 
+/**
+ * The syntaxes of each CAS command, as argument lists (an argument ending in "…" may repeat). The golden answers
+ * (src/math/golden) need a case for each of them.
+ */
+export const CAS_SIGNATURES: Record<string, string[][]> = {
+  Simplify: [['expression']],
+  Expand: [['expression'], ['equation']],
+  Factor: [['expression']],
+  Solve: [['equation'], ['equation', 'variable'], ['{equations}'], ['{equations}', '{variables}']],
+  Substitute: [['expression', 'variable', 'value'], ['expression', 'variable = value…'], ['expression', '{variable = value, …}']],
+  Derivative: [['function'], ['function', 'variable'], ['function', 'variable', 'order']],
+  Integral: [['function'], ['function', 'variable'], ['function', 'variable', 'start', 'end']],
+  Limit: [['function', 'point'], ['function', 'variable', 'point']],
+  Sum: [['expression', 'variable', 'start', 'end']],
+  Numeric: [['expression'], ['expression', 'digits']],
+  Numerator: [['expression']],
+  Denominator: [['expression']],
+  PartialFractions: [['function'], ['function', 'variable']],
+  GCD: [['a', 'b…'], ['{list}']],
+  LCM: [['a', 'b…'], ['{list}']],
+  Divisors: [['integer']],
+  IsPrime: [['integer']],
+};
+
 let seq = 0;
 export const rowId = () => `c${Date.now().toString(36)}${(seq++).toString(36)}`;
 
