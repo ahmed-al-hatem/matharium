@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
-  // the path the app is served from: "/" on the custom domain; the deploy job sets it from PAGES_BASE_PATH (.github/workflows/ci.yml)
+  // "/" for the official site on Vercel (matharium.ahmadhatem.dev); the GitHub Pages mirror builds with BASE_PATH=/matharium/
   base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),

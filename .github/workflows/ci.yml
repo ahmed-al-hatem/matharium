@@ -10,13 +10,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # The path the site is served from. "/" for the custom domain https://matharium.ahmadhatem.dev
-  # (set in Settings → Pages → Custom domain; public/CNAME records it). Set "/matharium/" to serve
-  # from https://ahmed-al-hatem.github.io/matharium/ instead. The deploy build and the e2e pwa
-  # tests (playwright.config.ts) both read it, so CI tests the same base that is deployed.
-  PAGES_BASE_PATH: /
-
 jobs:
   test:
     # pinned: on ubuntu-latest (26.04) installing Playwright's system packages failed
@@ -81,10 +74,12 @@ jobs:
 
       - run: npm ci
 
-      - name: Build for ${{ env.PAGES_BASE_PATH }}
+      # GitHub Pages serves this mirror under /matharium/. The official site,
+      # https://matharium.ahmadhatem.dev, is deployed by Vercel from the root ("/").
+      - name: Build for /matharium/
         run: npm run build
         env:
-          BASE_PATH: ${{ env.PAGES_BASE_PATH }}
+          BASE_PATH: /matharium/
 
       - uses: actions/configure-pages@v6
 
