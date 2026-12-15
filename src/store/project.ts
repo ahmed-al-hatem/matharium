@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { categorize, splitDefinition } from '../math/parser';
 import { missingSymbols } from '../math/engine';
+import { legacyLogs } from '../math/compile';
 import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Vec3 } from '../math/types';
 import { APPS, isAppId, panelFor, type AppId } from '../apps/registry';
 
@@ -47,7 +48,7 @@ export interface Workspace {
 }
 
 export interface ProjectFile {
-  app: 'matharium'; version: 6; mode: Mode; view: View; settings: Omit<Settings, 'lang'>;
+  app: 'matharium'; version: 7; mode: Mode; view: View; settings: Omit<Settings, 'lang'>;
   objects: MObj[]; sheet: Record<string, string>; table: TableCfg;
   /** The current app's own state (see Workspace.data). */
   data?: unknown;
@@ -78,9 +79,59 @@ export const DEFAULT_SETTINGS: Settings = {
  * v4 added the optional per-object `fixed` flag (older objects simply lack it, so objects need no migration);
  * v5 added the object properties (caption, label text, style, equation form, digits, show-if condition, layer), checked by migrateObjects;
  * v6 made it a suite: `mode` and the workspace keys may name any app in the registry, and each workspace may carry the
- * app's own `data`. Older files need nothing new; an unknown app falls back to graphing and unknown workspaces are dropped.
+ * app's own `data`. Older files need nothing new; an unknown app falls back to graphing and unknown workspaces are dropped;
+ * v7 made a one-argument log(x) the base-10 logarithm (ln is the natural one): older files have their log(x) rewritten to
+ * ln(x) by migrateLogs, so they keep their meaning.
  */
-export const FILE_VERSION = 6;
+export const FILE_VERSION = 7;
+
+const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** An object's expressions with log(x) of a file before v7 rewritten to ln(x) (see legacyLogs). */
+const legacyObject = (o: MObj): MObj => ({
+  ...o, input: typeof o.input === 'string' ? legacyLogs(o.input) : o.input,
+  ...(typeof o.showIf === 'string' ? { showIf: legacyLogs(o.showIf) } : {}),
+});
+/** Spreadsheet formulas (cells starting with =). */
+const legacySheet = (sheet: Record<string, string> | undefined) => sheet && Object.fromEntries(Object.entries(sheet)
+  .map(([k, v]) => [k, typeof v === 'string' && v.startsWith('=') ? legacyLogs(v) : v]));
+/** An app's data: the rows of the CAS and Scientific calculators and the Scientific table's f(x). */
+function legacyData(d: unknown): unknown {
+  if (!isRec(d)) return d;
+  const out: Record<string, unknown> = { ...d };
+  if (Array.isArray(d.rows)) out.rows = d.rows.map((r) => (isRec(r) && typeof r.input === 'string' ? { ...r, input: legacyLogs(r.input) } : r));
+  if (isRec(d.table) && typeof d.table.fn === 'string') out.table = { ...d.table, fn: legacyLogs(d.table.fn) };
+  return out;
+}
+
+/** A row of the CAS (log(x) := …) or the Scientific calculator (log = …, log(x) = …) that defines log itself. */
+const LOG_DEF = /^\s*log\s*(?:\([^)]*\))?\s*:?=(?!=)/;
+const objectDefinesLog = (o: unknown) => isRec(o) && (o.name === 'log' || (typeof o.input === 'string' && splitDefinition(o.input).name === 'log'));
+
+/**
+ * Does a workspace define its own `log` (a function or a variable)? Then each log in it is the user's own, as at run
+ * time (userLogs), and it is not rewritten: log(x) = x^2 must not become ln(x) = x^2.
+ */
+function definesLog(objects: unknown, data: unknown): boolean {
+  if (Array.isArray(objects) && objects.some(objectDefinesLog)) return true;
+  return isRec(data) && Array.isArray(data.rows) && data.rows.some((r) => isRec(r) && typeof r.input === 'string' && LOG_DEF.test(r.input));
+}
+
+/** A file from before v7, where log(x) was the natural logarithm, with every log(x) the user typed rewritten to ln(x). */
+export function migrateLogs(p: ProjectFile): ProjectFile {
+  if (typeof p.version === 'number' && p.version >= 7) return p;
+  const ws = (w: Workspace): Workspace => (definesLog(w.objects, w.data) ? w
+    : { ...w, objects: (w.objects ?? []).map(legacyObject), sheet: legacySheet(w.sheet) ?? {}, data: legacyData(w.data) });
+  return {
+    ...p,
+    ...(definesLog(p.objects, p.data) ? {} : {
+      objects: (p.objects ?? []).map(legacyObject),
+      sheet: legacySheet(p.sheet) ?? {},
+      data: legacyData(p.data),
+    }),
+    ...(p.workspaces ? { workspaces: Object.fromEntries(Object.entries(p.workspaces).map(([m, w]) => [m, isRec(w) ? ws(w as Workspace) : w])) } : {}),
+  };
+}
 
 /** A file's app, or graphing when the file names one this version does not know. */
 export const migrateMode = (m: unknown): Mode => (isAppId(m) ? m : 'graphing');
@@ -468,8 +519,9 @@ export const useStore = create<State>((set, get) => {
       if (!next) return;
       set({ ...next, future: s.future.slice(1), past: [...s.past, snap(s)], dirty: true });
     },
-    load(p, fileName) {
+    load(file, fileName) {
       get().stopAll();
+      const p = migrateLogs(file);
       const mode = migrateMode(p.mode);
       set({
         traces: {},

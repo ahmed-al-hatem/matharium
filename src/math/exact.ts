@@ -83,20 +83,28 @@ export function surd(a: number, b: number, n: number, c: number): Exact {
   return { value, text: minus(c === 1 ? num : `(${num})/${c}`), tex: c === 1 ? numTex : `\\frac{${numTex}}{${c}}` };
 }
 
+/** rationalApprox with the tolerance relative to v, and never 0 for a v that is not 0 (1e-10 is not 0/1). */
+function nonZeroApprox(v: number, maxDen: number): [number, number] | null {
+  const r = rationalApprox(v, maxDen);
+  return r && r[0] !== 0 && Math.abs(r[0] / r[1] - v) <= TOL * Math.abs(v) ? r : null;
+}
+
 /**
  * Recognise a float as an exact value: p/q (q ≤ 1000), (p/q)√n, (p/q)π or (a ± b√n)/c.
- * Returns null unless the match holds to ~1e-10, so arbitrary decimals stay decimal.
+ * Returns null unless the match holds to ~1e-10 of v, so arbitrary decimals stay decimal; a value that is not 0
+ * never reads as 0 (1e-10 has no exact form here rather than "0").
  */
 export function toExact(v: number): Exact | null {
   if (!Number.isFinite(v)) return null;
+  if (v === 0) return ratExact(0, 1);
   if (Math.abs(v) >= 1e9) return Number.isSafeInteger(v) ? ratExact(v, 1) : null;
-  const r = rationalApprox(v);
+  const r = nonZeroApprox(v, 1000);
   if (r) return ratExact(r[0], r[1]);
   for (const n of SQUAREFREE) {
-    const s = rationalApprox(v / Math.sqrt(n), 100);
+    const s = nonZeroApprox(v / Math.sqrt(n), 100);
     if (s) return scaled(s[0], s[1], `√${n}`, `\\sqrt{${n}}`, v);
   }
-  const p = rationalApprox(v / Math.PI, 100);
+  const p = nonZeroApprox(v / Math.PI, 100);
   if (p) return scaled(p[0], p[1], 'π', '\\pi', v);
   const tol = TOL * Math.max(1, Math.abs(v));
   for (const n of SQUAREFREE) {

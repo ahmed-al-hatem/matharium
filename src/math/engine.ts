@@ -1,5 +1,5 @@
 import type { MathNode } from 'mathjs';
-import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, UndefinedSymbolError, type AngleUnit, type Scope } from './compile';
+import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, toText, UndefinedSymbolError, withoutNoise, type AngleUnit, type Scope } from './compile';
 import { asCommand, asList, asPolar, asPolarCurve, asTuple, normalize, splitDefinition, splitRelation } from './parser';
 import { clean, extrema, fmt, fmtPt, integrate, derivative as numDeriv, roots, solveSystem } from './solve';
 import { definiteIntegral, type DefiniteIntegral } from './quad';
@@ -156,13 +156,12 @@ export class Engine {
 
   private f(v: number) { return fmt(v, this.digits, this.opts.sigFigs); }
   /** f with the current object's rounding fixed, for text built later (exact forms are built on first read). */
-  private fNow(): Fmt { const d = this.digits; return (v) => fmt(v, d, this.opts.sigFigs); }
+  private fNow(noise?: number): Fmt { const d = this.digits; return (v) => fmt(v, d, this.opts.sigFigs, noise); }
   private fp(p: Vec2) { return fmtPt(p, this.digits, this.opts.sigFigs); }
   private get deg() { return this.opts.angle === 'deg'; }
 
   /** Decimal display plus a lazily built exact one (fractions, √, π) from the same template. */
-  private dual(make: (n: Fmt) => string, exactFmt?: Fmt): Pick<Out, 'display' | 'exact'> {
-    const f = this.fNow();
+  private dual(make: (n: Fmt) => string, exactFmt?: Fmt, f: Fmt = this.fNow()): Pick<Out, 'display' | 'exact'> {
     const ex = exactFmt ?? ((v: number) => toExact(v)?.text ?? f(v));
     return { display: make(f), exact: () => make(ex) };
   }
@@ -221,6 +220,12 @@ export class Engine {
 
   // ---------- argument helpers ----------
   node(src: string) { return parseExpr(normalize(src), this.scope); }
+
+  /** A constant tree's value, with floating-point noise around 0 made 0 (sin(π) is 0; 6.626e-34 stays). */
+  private value(n: MathNode): number {
+    const run = (m: MathNode) => compileFn(m, [], this.scope)();
+    return withoutNoise(n, run(n), run);
+  }
 
   num(src: string): number {
     const n = this.node(src);
@@ -651,8 +656,8 @@ export class Engine {
         const unk = this.unknowns(r);
         const param = unk.find((u) => VARS.includes(u)) ?? 'x';
         this.nodes.set(selfName, { node: r, param });
-        if (!unk.length) { const value = compileFn(r, [], this.scope)(); return { value: { type: 'number', value }, ...this.dual((m) => `= ${m(value)}`) }; }
-        return { value: { type: 'function', f: compileFn(r, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${r.toString()}` };
+        if (!unk.length) { const value = this.value(r); return { value: { type: 'number', value }, ...this.dual((m) => `= ${m(value)}`, undefined, this.fNow(0)) }; }
+        return { value: { type: 'function', f: compileFn(r, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${toText(r)}` };
       }
       case 'Factor': {
         need(1);
@@ -981,12 +986,12 @@ export class Engine {
     const bad = unk.filter((s) => !VARS.includes(s));
     if (bad.length) throw new UndefinedSymbolError(bad[0]);
     if (unk.length === 0) {
-      const value = compileFn(n, [], this.scope)();
+      const value = this.value(n);
       const isSlider = !!obj.slider && NUM_LITERAL.test(body);
       return {
         value: { type: 'number', value, slider: isSlider },
         tex: `${texName(name)} = ${toTex(n)}`,
-        ...(isSlider || NUM_LITERAL.test(body) ? {} : this.dual((m) => `= ${m(value)}`)),
+        ...(isSlider || NUM_LITERAL.test(body) ? {} : this.dual((m) => `= ${m(value)}`, undefined, this.fNow(0))),
       };
     }
     if (unk.includes('z')) throw new EvalError('Use an equation, e.g. z = …');
