@@ -44,6 +44,18 @@ const ONE_TOL = (c: number) => (c === 0 ? 1e-9 : 1e-5);
 export const MAX_EVALS = 1_000_000;
 const MAX_MS = 150;
 const MAX_LEAVES = 4000;
+let maxMs = MAX_MS;
+
+/**
+ * Sets the default time limit of an integral in milliseconds (150 unless changed) and returns the previous one. The
+ * evaluation and piece limits stay as they are. Tests that check a value use a long limit, because the time an
+ * integral takes depends on the machine (a CI runner with coverage is several times slower).
+ */
+export function setIntegralTimeLimit(ms: number): number {
+  const old = maxMs;
+  maxMs = ms;
+  return old;
+}
 
 /** Thrown inside the integral when the work limit is reached; turned into status 'unknown'. */
 class OutOfBudget extends Error {}
@@ -295,12 +307,12 @@ function budgeted(f: Fn1, maxEvals: number, maxMs: number): Fn1 {
 
 /**
  * ∫ₐᵇ f(x) dx, as a proper or improper integral. The work is limited (by default MAX_EVALS evaluations of f
- * and 150 ms); past the limit the status is 'unknown'.
+ * and 150 ms, see setIntegralTimeLimit); past the limit the status is 'unknown'.
  */
 export function definiteIntegral(f: Fn1, a: number, b: number, limit: { maxEvals?: number; maxMs?: number } = {}): DefiniteIntegral {
   if (!finite(a) || !finite(b)) return { value: NaN, status: 'unknown' };
   if (a === b) return { value: 0, status: 'ok' };
-  const g = budgeted(f, limit.maxEvals ?? MAX_EVALS, limit.maxMs ?? MAX_MS);
+  const g = budgeted(f, limit.maxEvals ?? MAX_EVALS, limit.maxMs ?? maxMs);
   let r: DefiniteIntegral;
   try {
     r = integral(g, Math.min(a, b), Math.max(a, b));

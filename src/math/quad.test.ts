@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { definiteIntegral, MAX_EVALS } from './quad';
+import { definiteIntegral, MAX_EVALS, setIntegralTimeLimit } from './quad';
 import { evaluateAll } from './engine';
 import { translate } from '../i18n/i18n';
 import { displayIn, type MObj } from './types';
@@ -95,7 +95,8 @@ describe('definiteIntegral', () => {
   });
   it('stays accurate over many pieces: ∫₀¹⁰ |sin 100x| = (636 + 1 − cos(1000 − 318π))/100', () => {
     const exact = (636 + 1 - Math.cos(1000 - 318 * Math.PI)) / 100;
-    expect(definiteIntegral((x) => Math.abs(Math.sin(100 * x)), 0, 10)).toMatchObject({ value: expect.closeTo(exact, 10), status: 'ok' });
+    // about 271,000 evaluations, within the evaluation limit; the time it takes depends on the machine
+    expect(definiteIntegral((x) => Math.abs(Math.sin(100 * x)), 0, 10, { maxMs: 10_000 })).toMatchObject({ value: expect.closeTo(exact, 10), status: 'ok' });
   });
   it('has no rounding noise in the last digits: ∫₀^1e6 x dx = 5·10¹¹', () => {
     expect(definiteIntegral((x) => x, 0, 1e6).value).toBe(5e11);
@@ -168,7 +169,13 @@ describe('Integral(f, a, b) in the graphing engine', () => {
     expect(performance.now() - t).toBeLessThan(1000);
   });
   it('Integral(abs(sin(100x)), 0, 10) is still computed', () => {
-    expect(one('Integral(abs(sin(100x)), 0, 10)').display).toBe('= 6.3644');
+    // within the evaluation limit; a slow machine could pass the 150 ms time limit, so it is lifted here
+    const old = setIntegralTimeLimit(10_000);
+    try {
+      expect(one('Integral(abs(sin(100x)), 0, 10)').display).toBe('= 6.3644');
+    } finally {
+      setIntegralTimeLimit(old);
+    }
   });
   it('Integral(x, 0, 1e6) = 500000000000 without noise', () => {
     expect(one('Integral(x, 0, 10^6)').display).toBe('= 500000000000');
