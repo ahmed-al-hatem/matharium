@@ -1,8 +1,8 @@
 import type { GoldenCase } from './types';
 
 /**
- * Golden reference answers: at least one case for every command and every syntax of Graphing (COMMAND_TABLE in
- * src/math/commands.ts) and of the CAS (CAS_SIGNATURES in src/apps/cas/data.ts). Each answer was worked out by
+ * Golden reference answers: at least one case for every command and every syntax in the command registry
+ * (src/math/commands/index.ts: Graphing and CAS). Each answer was worked out by
  * hand; `note` says how where it is not obvious. Text is compared after normalizeText (run.ts).
  * Graphing rounds to 4 decimal places and the CAS to 6, unless `opts` says otherwise.
  */

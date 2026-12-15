@@ -1,3 +1,5 @@
+import { CAS_COMMAND_SPECS } from '../../math/commands/cas';
+
 /** The CAS app's own state, saved as `data` in its workspace (see Workspace.data). */
 export interface CasRow {
   id: string;
@@ -13,32 +15,7 @@ export interface CasRow {
 export interface CasData { rows: CasRow[] }
 
 /** The command names as typed (help line); engine.ts implements each of them. */
-export const CAS_COMMANDS = ['Simplify', 'Expand', 'Factor', 'Solve', 'Substitute', 'Derivative', 'Integral', 'Limit', 'Sum', 'Numeric',
-  'Numerator', 'Denominator', 'PartialFractions', 'GCD', 'LCM', 'Divisors', 'IsPrime'];
-
-/**
- * The syntaxes of each CAS command, as argument lists (an argument ending in "…" may repeat). The golden answers
- * (src/math/golden) need a case for each of them.
- */
-export const CAS_SIGNATURES: Record<string, string[][]> = {
-  Simplify: [['expression']],
-  Expand: [['expression'], ['equation']],
-  Factor: [['expression']],
-  Solve: [['equation'], ['equation', 'variable'], ['{equations}'], ['{equations}', '{variables}']],
-  Substitute: [['expression', 'variable', 'value'], ['expression', 'variable = value…'], ['expression', '{variable = value, …}']],
-  Derivative: [['function'], ['function', 'variable'], ['function', 'variable', 'order']],
-  Integral: [['function'], ['function', 'variable'], ['function', 'variable', 'start', 'end']],
-  Limit: [['function', 'point'], ['function', 'variable', 'point']],
-  Sum: [['expression', 'variable', 'start', 'end']],
-  Numeric: [['expression'], ['expression', 'digits']],
-  Numerator: [['expression']],
-  Denominator: [['expression']],
-  PartialFractions: [['function'], ['function', 'variable']],
-  GCD: [['a', 'b…'], ['{list}']],
-  LCM: [['a', 'b…'], ['{list}']],
-  Divisors: [['integer']],
-  IsPrime: [['integer']],
-};
+export const CAS_COMMANDS = CAS_COMMAND_SPECS.map((c) => c.name);
 
 let seq = 0;
 export const rowId = () => `c${Date.now().toString(36)}${(seq++).toString(36)}`;

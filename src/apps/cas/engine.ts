@@ -7,6 +7,7 @@ import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
+import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas';
 
 /**
  * The CAS evaluator. Rows run top to bottom: `$n` is the result of row n, `$` the result of the row above,
@@ -637,7 +638,8 @@ function listResult(vals: string[]): CasResult {
   return { kind: 'value', text: `{${ps.map((p) => p.text).join(', ')}}`, tex: `\\left\\{${ps.map((p) => p.tex).join(', ')}\\right\\}` };
 }
 
-const COMMANDS: Record<string, Handler> = {
+/** The handlers of the CAS commands, by lower-case name; their names and syntaxes are in CAS_COMMAND_SPECS. */
+const HANDLERS: Record<string, Handler> = {
   simplify(args, { digits }) {
     argCount('Simplify', args, 1);
     return value(nstr(`simplify(${toEngine(exprOf(args[0]))})`), digits);
@@ -812,8 +814,19 @@ const COMMANDS: Record<string, Handler> = {
   },
 };
 
-/** The commands this engine implements, by their lower-case names (checked against CAS_COMMANDS by the tests). */
-export const CAS_HANDLED = Object.keys(COMMANDS);
+/** A CAS command: its name and syntaxes (src/math/commands/cas.ts) with its handler. */
+export interface CasCommand extends CasCommandSpec { run: Handler }
+
+/** The CAS commands, each with its handler; a spec without a handler or a handler without a spec fails here. */
+export const CAS_REGISTRY: CasCommand[] = CAS_COMMAND_SPECS.map((c) => {
+  const run = HANDLERS[c.name.toLowerCase()];
+  if (!run) throw new Error(`CAS command ${c.name} has no handler`);
+  return { ...c, run };
+});
+for (const k of Object.keys(HANDLERS)) if (!CAS_COMMAND_SPECS.some((c) => c.name.toLowerCase() === k)) throw new Error(`CAS handler ${k} has no spec`);
+
+/** The commands, by lower-case name (the CAS reads command names in any case). */
+const COMMANDS = new Map(CAS_REGISTRY.map((c) => [c.name.toLowerCase(), c.run]));
 
 function gcdLcm(fn: 'gcd' | 'lcm', args: Arg[], digits: number): CasResult {
   const xs = args.flatMap((a) => a.list ?? [a]).map((a) => toEngine(exprOf(a)));
@@ -935,12 +948,12 @@ function run(s: Session, index: number, raw: string, digits: number): CasResult 
 function evaluateExpr(s: Session, input: string, digits: number): CasResult {
   const cmd = commandOf(input);
   if (cmd && /^[A-Z]/.test(cmd.name)) {
-    const h = COMMANDS[cmd.name.toLowerCase()];
+    const h = COMMANDS.get(cmd.name.toLowerCase());
     if (!h) throw new CasError('unknownCmd', cmd.name);
     return h(cmd.args.map((a) => readArg(a, s.defs)), { digits });
   }
-  if (cmd && COMMANDS[cmd.name.toLowerCase()] && !KNOWN_FN.has(cmd.name) && !s.defs.has(cmd.name)) {
-    return COMMANDS[cmd.name.toLowerCase()](cmd.args.map((a) => readArg(a, s.defs)), { digits });
+  if (cmd && COMMANDS.has(cmd.name.toLowerCase()) && !KNOWN_FN.has(cmd.name) && !s.defs.has(cmd.name)) {
+    return COMMANDS.get(cmd.name.toLowerCase())!(cmd.args.map((a) => readArg(a, s.defs)), { digits });
   }
   const a = readArg(input, s.defs);
   if (a.list) {

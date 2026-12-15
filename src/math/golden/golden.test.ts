@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { COMMAND_TABLE } from '../commands';
-import { CAS_COMMANDS, CAS_SIGNATURES } from '../../apps/cas/data';
-import { CAS_HANDLED } from '../../apps/cas/engine';
+import { commandCatalog, GRAPHING_COMMANDS } from '../commands/index';
+import { CAS_COMMANDS } from '../../apps/cas/data';
+import { CAS_REGISTRY } from '../../apps/cas/engine';
 import { GOLDEN } from './answers';
 import { argCount, check, normalizeText } from './run';
 import type { GoldenCase } from './types';
@@ -24,15 +24,10 @@ describe('golden answers', () => {
   }
 });
 
-/** Graphing commands as the engine's switch names them (a command there must also be in the command table). */
-function engineCases(): string[] {
-  const src = readFileSync(new URL('../engine.ts', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('command(name: string'), src.indexOf("throw new MathError('unknownCmd'"));
-  return [...body.matchAll(/case '([A-Z]\w*)'/g)].map((m) => m[1]);
-}
+/** The registries are the source of truth: every command each app runs, with its syntaxes. */
+const CATALOG = commandCatalog();
 
-const sigsOf = (k: GoldenCase): string[][] | number[][] | undefined =>
-  k.app === 'cas' ? CAS_SIGNATURES[k.command] : COMMAND_TABLE.find((d) => d.name === k.command)?.sigs.map((s) => s.map(() => 0));
+const sigsOf = (k: GoldenCase): unknown[][] | undefined => CATALOG.find((c) => c.name === k.command)?.sigs[k.app];
 
 /** The number of arguments a syntax takes: [min, max]; an argument ending in "…" may repeat. */
 function arity(sig: unknown[]): [number, number] {
@@ -41,32 +36,23 @@ function arity(sig: unknown[]): [number, number] {
 }
 
 describe('golden coverage', () => {
-  it('every Graphing command the engine handles is in the command table', () => {
-    const table = new Set(COMMAND_TABLE.map((d) => d.name));
-    expect(engineCases().filter((n) => !table.has(n))).toEqual([]);
+  it('the Graphing registry and the command table (help, autocomplete) list the same commands', () => {
+    expect(GRAPHING_COMMANDS.map((c) => c.name).sort()).toEqual(COMMAND_TABLE.map((d) => d.name).sort());
   });
 
-  it('the CAS command list, its syntaxes and its engine agree', () => {
-    expect([...CAS_COMMANDS].map((n) => n.toLowerCase()).sort()).toEqual([...CAS_HANDLED].sort());
-    expect(Object.keys(CAS_SIGNATURES).sort()).toEqual([...CAS_COMMANDS].sort());
+  it('the CAS registry, its handlers and the CAS command list agree', () => {
+    expect(CAS_REGISTRY.map((c) => c.name)).toEqual(CAS_COMMANDS);
+    for (const c of CAS_REGISTRY) expect(typeof c.run, c.name).toBe('function');
   });
 
-  it('every Graphing command has a golden case for each of its syntaxes', () => {
+  it('every command has a golden case for each syntax in each app that offers it', () => {
     const missing: string[] = [];
-    for (const d of COMMAND_TABLE) {
-      d.sigs.forEach((_, i) => {
-        if (!GOLDEN.some((k) => k.app === 'graphing' && k.command === d.name && (k.sig ?? 0) === i)) missing.push(`${d.name} syntax ${i + 1}`);
-      });
-    }
-    expect(missing).toEqual([]);
-  });
-
-  it('every CAS command has a golden case for each of its syntaxes', () => {
-    const missing: string[] = [];
-    for (const name of CAS_COMMANDS) {
-      CAS_SIGNATURES[name].forEach((_, i) => {
-        if (!GOLDEN.some((k) => k.app === 'cas' && k.command === name && k.sig === i)) missing.push(`${name} syntax ${i + 1}`);
-      });
+    for (const c of CATALOG) {
+      for (const app of c.apps) {
+        c.sigs[app]!.forEach((_, i) => {
+          if (!GOLDEN.some((k) => k.app === app && k.command === c.name && (k.sig ?? (app === 'graphing' ? 0 : -1)) === i)) missing.push(`${app}: ${c.name} syntax ${i + 1}`);
+        });
+      }
     }
     expect(missing).toEqual([]);
   });
