@@ -120,7 +120,7 @@ function GeneralTab() {
       </Field>
       <Field label={t('fontSize')}>
         <select className="field" value={s.fontSize} onChange={(e) => set({ fontSize: +e.target.value })}>
-          {[12, 14, 16, 18, 20].map((n) => <option key={n} value={n}>{n} px</option>)}
+          {[12, 14, 16, 18, 20].map((n) => <option key={n} value={n}>{`\u2066${n} px\u2069`}</option>)}
         </select>
       </Field>
       <Field label={t('labels')}>

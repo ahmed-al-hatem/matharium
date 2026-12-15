@@ -274,7 +274,7 @@ const ar: Record<string, string> = {
   'app.cas.title': 'حاسبة الجبر الرمزي', 'app.cas.short': 'الجبر الرمزي', 'app.cas.desc': 'بسّط وحلّل وحُلّ واشتقّ رمزيًا',
   'app.probability.title': 'حاسبة الاحتمالات', 'app.probability.short': 'الاحتمالات', 'app.probability.desc': 'التوزيعات والاحتمالات والإحصاء',
   // الجبر الرمزي (الخطوة 7)
-  'cas.row': 'الصف {0}', 'cas.placeholder': 'أدخل أمرًا…  مثلًا Factor(x^4 - 1)',
+  'cas.row': 'الصف {0}', 'cas.placeholder': 'أدخل أمرًا…  مثلًا \u2066Factor(x^4 - 1)\u2069',
   'cas.deleteRow': 'حذف الصف {0}', 'cas.deleteRowShort': 'حذف الصف', 'cas.clear': 'مسح الكل', 'cas.clearConfirm': 'هل تريد مسح كل الصفوف؟',
   'cas.quick': 'طبّق على الصف الحالي', 'cas.quick.exact': 'نتيجة دقيقة', 'cas.quick.approx': 'نتيجة عددية',
   'cas.quick.solve': 'حل', 'cas.quick.factor': 'تحليل', 'cas.quick.expand': 'فك',
