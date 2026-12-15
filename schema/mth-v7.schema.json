@@ -83,7 +83,7 @@
     },
     "settings": {
       "type": "object",
-      "description": "Project settings. Settings that are missing take their default values (DEFAULT_SETTINGS in src/store/project.ts). The interface language is a device preference and is not saved here.",
+      "description": "Project settings. Settings that are missing take their default values (DEFAULT_SETTINGS in src/store/project.ts). The interface language and the digit style are device preferences and are not saved here.",
       "properties": {
         "grid": { "type": "boolean", "description": "Show the 2D grid." },
         "axes": { "type": "boolean", "description": "Show the 2D axes." },

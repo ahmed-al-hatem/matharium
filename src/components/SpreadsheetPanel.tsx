@@ -4,7 +4,7 @@ import { evaluateScope } from '../math/engine';
 import { cellRange, evalSheet, shiftSheet } from '../math/sheet';
 import { fmt } from '../math/solve';
 import { colName, exportCSV, openProject } from '../io/fileio';
-import { useT } from '../i18n/i18n';
+import { useNum, useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
 import { openMenu, useContextTrigger } from './ContextMenu';
@@ -23,6 +23,8 @@ let clipboard = '';
 
 export function SpreadsheetPanel() {
   const t = useT();
+  // computed numbers only: cell names (A1) and the row and column headers stay as typed in formulas
+  const num = useNum();
   const sheet = useStore((s) => s.sheet);
   const objects = useStore((s) => s.objects);
   const digits = useStore((s) => s.settings.digits);
@@ -185,7 +187,7 @@ export function SpreadsheetPanel() {
                         <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') commit(ref, draft); if (e.key === 'Escape') setEditing(null); }}
                           onBlur={() => editing === ref && commit(ref, draft, false)} />
-                      ) : cell ? (typeof cell.v === 'number' ? fmt(cell.v, digits, sigFigs) : cell.v) : ''}
+                      ) : cell ? (typeof cell.v === 'number' ? num(fmt(cell.v, digits, sigFigs)) : cell.v) : ''}
                     </td>
                   );
                 })}

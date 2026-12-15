@@ -74,5 +74,16 @@ export default defineConfig({
   // mid-session (a cold CI run lost its first CAS computation that way); pre-bundle it at startup instead
   optimizeDeps: { include: ['nerdamer'] },
   build: { chunkSizeWarningLimit: 1600 },
-  test: { environment: 'node', exclude: ['e2e/**', 'node_modules/**'] },
+  test: {
+    environment: 'node',
+    exclude: ['e2e/**', 'node_modules/**'],
+    // `npm run coverage`: app code only (no thresholds yet; CI reports the numbers)
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.d.ts'],
+      reporter: ['text-summary', 'json-summary', 'html'],
+      reportsDirectory: 'coverage',
+    },
+  },
 } as never);

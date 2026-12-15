@@ -37,7 +37,7 @@ check a hand-edited file by adding one key:
 | `objects` | yes | The open app's objects (`MObj` in `src/math/types.ts`): `id`, `name`, `input`, `color`, `visible`, plus optional look properties (slider, line width and style, point style and size, opacity, caption, label, layer, show-if condition, …). Everything an object shows is computed from `input`. |
 | `mode` | no (`graphing`) | The app that was open: `graphing`, `geometry`, `3d`, `cas`, `probability` or `scientific`. |
 | `view` | no (default view) | The 2D graph view: centre `ox`, `oy` and pixels per unit `sx`, `sy`. |
-| `settings` | no (defaults) | Grid, axes, labels, rounding, angle unit, font size, 3D options. Missing settings take their defaults. The interface language is not saved (it is a device preference). |
+| `settings` | no (defaults) | Grid, axes, labels, rounding, angle unit, font size, 3D options. Missing settings take their defaults. The interface language and the digit style are not saved (they are device preferences). |
 | `sheet` | no (`{}`) | Spreadsheet cells by reference (`A1`), as typed; formulas start with `=`. |
 | `table` | no (default table) | The table of values: function ids and the x range. |
 | `data` | no | The open app's own state (CAS rows, scientific history, probability inputs). Each app checks its own data (`migrateData` in `src/apps/*/data.ts`), so the schema leaves it open. |

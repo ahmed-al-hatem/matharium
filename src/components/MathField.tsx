@@ -2,11 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store/project';
 import { useT } from '../i18n/i18n';
-import { nextPlaceholder, suggest, type Suggestion } from '../math/commands';
+import { hasPlaceholder, nextPlaceholder, suggest, type Suggestion } from '../math/commands';
 
 /** The input the on-screen keyboard currently types into. */
 export interface InputTarget {
-  insert(text: string, back?: number): void;
+  /** Insert text at the caret (over the selection); the caret ends `back` before its end, or `select` (from the
+   * start of the text) is selected. */
+  insert(text: string, back?: number, select?: [number, number]): void;
   backspace(): void;
   move(d: -1 | 1): void;
   enter(): void;
@@ -92,14 +94,15 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
   };
 
   const api = useRef<InputTarget>({
-    insert(text, back = 0) {
+    insert(text, back = 0, select) {
       const el = ref.current!;
       const v = latest.current.value;
       const s = el.selectionStart ?? v.length, e = el.selectionEnd ?? s;
       latest.current.onChange(v.slice(0, s) + text + v.slice(e));
       const p = s + text.length - back;
-      setCaret(p);
-      requestAnimationFrame(() => { el.focus(); el.setSelectionRange(p, p); });
+      const [a, b] = select ? [s + select[0], s + select[1]] : [p, p];
+      setCaret(b);
+      requestAnimationFrame(() => { el.focus(); el.setSelectionRange(a, b); });
     },
     backspace() {
       const el = ref.current!;
@@ -117,7 +120,18 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
       el.setSelectionRange(p, p);
       setCaret(p);
     },
-    enter() { latest.current.onSubmit(latest.current.value); },
+    enter() {
+      // an inserted command is not finished while a <placeholder> is left: Enter moves to it, as Tab does
+      const el = ref.current!;
+      const v = latest.current.value;
+      const r = hasPlaceholder(v) ? nextPlaceholder(v, el.selectionEnd ?? 0) : null;
+      if (r) {
+        setCaret(r[1]);
+        requestAnimationFrame(() => { el.focus(); el.setSelectionRange(r[0], r[1]); });
+        return;
+      }
+      latest.current.onSubmit(v);
+    },
   });
 
   useEffect(() => {

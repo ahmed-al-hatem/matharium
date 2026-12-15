@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { addInput, drawerAction, expect, open, setMode, showPanel, state, test, type AppLabel } from './helpers';
+import { addInput, drawerAction, expect, open, setMode, showPanel, state, test, waitForAutosave, type AppLabel } from './helpers';
 import type { Page } from '@playwright/test';
 
 const APPS: { id: string; label: AppLabel; title: string; ready: boolean; input?: string }[] = [
@@ -49,7 +49,7 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
   await expectApp(page, APPS[1]);
 
   // reload: the open app and every app's work survive (autosave + hash)
-  await page.waitForTimeout(800);
+  await waitForAutosave(page);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expectApp(page, APPS[1]);

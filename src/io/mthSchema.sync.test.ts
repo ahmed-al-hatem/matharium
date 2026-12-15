@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SETTINGS, DEFAULT_VIEW, FILE_VERSION, GRID_TYPES, PROJECTIONS, migrateObjects, useStore,
-  type LabelMode, type ProjectFile, type Settings, type TableCfg, type TemplateMeta, type View, type Workspace,
+  type DevicePref, type LabelMode, type ProjectFile, type Settings, type TableCfg, type TemplateMeta, type View, type Workspace,
 } from '../store/project';
 import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type AnimMode, type MObj } from '../math/types';
 import { APP_IDS } from '../apps/registry';
@@ -25,7 +25,7 @@ const SLIDER_KEYS = { min: true, max: true, step: true, speed: true, mode: true 
 const SETTINGS_KEYS = {
   grid: true, axes: true, snap: true, axisLabels: true, gridType: true, labels: true, digits: true, sigFigs: true, angle: true,
   fontSize: true, exact: true, showAux: true, axes3d: true, plane3d: true, grid3d: true, range3d: true, projection: true,
-} satisfies Keys<Omit<Settings, 'lang'>>;
+} satisfies Keys<Omit<Settings, DevicePref>>; // device preferences (language, digits) are not saved in files
 const FILE_KEYS = {
   app: true, version: true, mode: true, view: true, settings: true, objects: true, sheet: true, table: true, data: true, workspaces: true, meta: true,
 } satisfies Keys<ProjectFile>;

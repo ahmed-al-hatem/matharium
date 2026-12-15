@@ -1,3 +1,5 @@
+import { CAS_COMMAND_SPECS } from '../../math/commands/cas';
+
 /** The CAS app's own state, saved as `data` in its workspace (see Workspace.data). */
 export interface CasRow {
   id: string;
@@ -13,8 +15,7 @@ export interface CasRow {
 export interface CasData { rows: CasRow[] }
 
 /** The command names as typed (help line); engine.ts implements each of them. */
-export const CAS_COMMANDS = ['Simplify', 'Expand', 'Factor', 'Solve', 'Substitute', 'Derivative', 'Integral', 'Limit', 'Sum', 'Numeric',
-  'Numerator', 'Denominator', 'PartialFractions', 'GCD', 'LCM', 'Divisors', 'IsPrime'];
+export const CAS_COMMANDS = CAS_COMMAND_SPECS.map((c) => c.name);
 
 let seq = 0;
 export const rowId = () => `c${Date.now().toString(36)}${(seq++).toString(36)}`;

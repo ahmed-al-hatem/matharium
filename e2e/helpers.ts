@@ -41,6 +41,8 @@ export const inputOf = async (page: Page, name: string) => (await state(page)).o
 
 /** Page coordinates of a world point on the 2D canvas (same math as graph2d/viewport.ts). */
 export async function canvasPoint(page: Page, x: number, y: number) {
+  // the graph view loads lazily, after the store is up: wait for its canvas first
+  await page.locator('.canvas-wrap canvas').first().waitFor();
   return page.evaluate(([x, y]) => {
     const v = (window as any).__matharium.getState().view;
     const r = document.querySelector('.canvas-wrap canvas')!.getBoundingClientRect();
@@ -95,4 +97,15 @@ export async function setLanguage(page: Page, lang: 'en' | 'ar') {
   await page.getByRole('tab').first().click();
   await page.locator('#spanel-general select').first().selectOption(lang);
   await page.keyboard.press('Escape');
+}
+
+/**
+ * Wait until the autosave (src/io/fileio.ts, written 600 ms after the last change) holds the current project,
+ * so a reload right after restores it. Use instead of a fixed wait before `page.reload()`.
+ */
+export async function waitForAutosave(page: Page) {
+  await page.waitForFunction(() => {
+    const s = (window as any).__matharium.getState();
+    return localStorage.getItem('matharium.autosave') === JSON.stringify({ project: s.toFile(), fileName: s.fileName });
+  }, undefined, { timeout: 5000 });
 }
