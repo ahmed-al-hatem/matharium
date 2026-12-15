@@ -1,4 +1,5 @@
 import type { Fn1, Vec2 } from './types';
+import { MathError } from './errors';
 
 export type FitKind = 'line' | 'poly' | 'exp' | 'log' | 'pow' | 'sin';
 
@@ -15,7 +16,7 @@ const ok = Number.isFinite;
 /** Least squares min |A p − y| by Householder QR (stable, unlike the raw normal equations). */
 export function leastSquares(A: number[][], y: number[]): number[] {
   const m = A.length, n = A[0]?.length ?? 0;
-  if (m < n || !n) throw new Error('Not enough points');
+  if (m < n || !n) throw new MathError('fitFewPoints', [], 'Not enough points');
   const R = A.map((r) => r.slice());
   const b = y.slice();
   for (let k = 0; k < n; k++) {
@@ -43,7 +44,7 @@ export function leastSquares(A: number[][], y: number[]): number[] {
   const p = new Array(n).fill(0);
   const scale = Math.max(...R.slice(0, n).map((r, i) => Math.abs(r[i])));
   for (let i = n - 1; i >= 0; i--) {
-    if (Math.abs(R[i][i]) <= 1e-12 * scale) throw new Error('Points do not determine this fit');
+    if (Math.abs(R[i][i]) <= 1e-12 * scale) throw new MathError('fitDegenerate', [], 'Points do not determine this fit');
     let s = b[i];
     for (let j = i + 1; j < n; j++) s -= R[i][j] * p[j];
     p[i] = s / R[i][i];
@@ -131,19 +132,19 @@ const MODELS: Record<Exclude<FitKind, 'line' | 'poly'>, (p: number[], x: number)
 const polyEval = (c: number[]) => (x: number) => { let s = 0; for (let i = c.length - 1; i >= 0; i--) s = s * x + c[i]; return s; };
 
 function finish(kind: FitKind, params: number[], f: Fn1, pts: Vec2[]): Fit {
-  if (!params.every(ok)) throw new Error('Fit did not converge');
+  if (!params.every(ok)) throw new MathError('fitNoConverge', [], 'Fit did not converge');
   return { kind, params, f, r2: rSquared(f, pts) };
 }
 
 function usable(pts: Vec2[], min: number) {
   const good = pts.filter((p) => ok(p.x) && ok(p.y));
-  if (good.length < min) throw new Error(`Needs at least ${min} points`);
+  if (good.length < min) throw new MathError('fitMinPoints', [min], `Needs at least ${min} points`);
   return good;
 }
 
 export function fitPoly(pts: Vec2[], degree: number): Fit {
   const n = Math.round(degree);
-  if (n < 0 || n > 10) throw new Error('Degree must be between 0 and 10');
+  if (n < 0 || n > 10) throw new MathError('fitDegree', [], 'Degree must be between 0 and 10');
   pts = usable(pts, n + 1);
   const c = leastSquares(pts.map((p) => Array.from({ length: n + 1 }, (_, k) => p.x ** k)), pts.map((p) => p.y));
   return finish(n === 1 ? 'line' : 'poly', c, polyEval(c), pts);
@@ -166,7 +167,7 @@ export function fitExp(pts: Vec2[]): Fit {
 
 export function fitLog(pts: Vec2[]): Fit {
   pts = usable(pts, 2);
-  if (pts.some((p) => p.x <= 0)) throw new Error('FitLog needs x > 0');
+  if (pts.some((p) => p.x <= 0)) throw new MathError('fitPositiveX', ['FitLog'], 'FitLog needs x > 0');
   // linear in its parameters: the least-squares solution is exact, Gauss–Newton only polishes rounding
   const p = gaussNewton(MODELS.log, leastSquares(pts.map((q) => [1, Math.log(q.x)]), pts.map((q) => q.y)), pts, 5);
   return finish('log', p, (x) => MODELS.log(p, x), pts);
@@ -174,7 +175,7 @@ export function fitLog(pts: Vec2[]): Fit {
 
 export function fitPow(pts: Vec2[]): Fit {
   pts = usable(pts, 2);
-  if (pts.some((p) => p.x <= 0)) throw new Error('FitPow needs x > 0');
+  if (pts.some((p) => p.x <= 0)) throw new MathError('fitPositiveX', ['FitPow'], 'FitPow needs x > 0');
   const sign = pts.every((p) => p.y > 0) ? 1 : pts.every((p) => p.y < 0) ? -1 : 0;
   let p0 = [1, 1];
   if (sign) {
@@ -199,7 +200,7 @@ function sinAt(pts: Vec2[], b: number): { p: number[]; cost: number } | null {
 export function fitSin(pts: Vec2[]): Fit {
   pts = usable(pts, 4).slice().sort((p, q) => p.x - q.x);
   const span = pts[pts.length - 1].x - pts[0].x;
-  if (!(span > 0)) throw new Error('Points need different x values');
+  if (!(span > 0)) throw new MathError('fitSpanX', [], 'Points need different x values');
   const mean = pts.reduce((s, p) => s + p.y, 0) / pts.length;
   // initial frequency from zero crossings of y − mean (two crossings per period) …
   const cross: number[] = [];
@@ -218,7 +219,7 @@ export function fitSin(pts: Vec2[]): Fit {
     const s = ok(b) && b > 0 ? sinAt(pts, b) : null;
     if (s && (!best || s.cost < best.cost)) best = s;
   }
-  if (!best) throw new Error('Fit did not converge');
+  if (!best) throw new MathError('fitNoConverge', [], 'Fit did not converge');
   let p = gaussNewton(MODELS.sin, best.p, pts);
   // canonical form: a > 0, b > 0, c in (−π, π]
   if (p[1] < 0) p = [-p[0], -p[1], -p[2], p[3]];

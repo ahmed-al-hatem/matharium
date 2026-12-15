@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { beginLive, EXTRA_COLORS, labelDefault, PALETTE, useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
-import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Resolved } from '../math/types';
-import { useT } from '../i18n/i18n';
+import { displayIn, EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Resolved } from '../math/types';
+import { textDir, useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
+import { EngineErrorText } from './EngineError';
 
 const TABS = ['basic', 'color', 'style', 'algebra', 'advanced'] as const;
 type Tab = (typeof TABS)[number];
@@ -175,7 +176,7 @@ function BasicTab({ sel, patch }: TabProps) {
           <div className="settings-row"><span>{t('props.definition')}</span>
             <MathField value={def} onChange={setDef} onSubmit={saveDef} onBlur={() => saveDef(def)} className="math-input field" ariaLabel={t('props.definition')} complete />
           </div>
-          {one.error && <div className="alg-error">{one.error}</div>}
+          {one.error && <div className="alg-error"><EngineErrorText err={one.err} raw={one.error} /></div>}
         </>
       )}
       <Row label={t('props.caption')}>
@@ -288,6 +289,7 @@ function StyleTab({ sel, ids, patch }: TabProps) {
 
 function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
   const t = useT();
+  const lang = useStore((s) => s.settings.lang);
   const lines = sel.every((r) => r.value?.type === 'line');
   const digits = common(sel, (r) => r.obj.digits);
   const mixedDigits = sel.length > 1 && !sel.every((r) => r.obj.digits === sel[0].obj.digits);
@@ -308,7 +310,9 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
           {[0, 1, 2, 3, 4, 5, 6, 8, 10].map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </Row>
-      {sel.length === 1 && sel[0].display && <div className="alg-value props-preview">{sel[0].display}</div>}
+      {sel.length === 1 && sel[0].display && (
+        <div className={`alg-value props-preview${sel[0].displayKey ? ' alg-msg' : ''}`} dir={sel[0].displayKey ? textDir(lang) : undefined}>{displayIn(sel[0], t)}</div>
+      )}
     </>
   );
 }
@@ -316,14 +320,15 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
 function AdvancedTab({ sel, patch }: Omit<TabProps, 'ids'>) {
   const t = useT();
   const cond = common(sel, (r) => r.obj.showIf ?? '');
-  const err = sel.find((r) => r.showIfError)?.showIfError;
+  const bad = sel.find((r) => r.showIfError);
+  const err = bad?.showIfError;
   return (
     <>
       <Row label={t('props.showIf')}>
         <TextField value={cond ?? ''} placeholder={cond === undefined ? t('props.mixed') : t('props.showIfHint')} label={t('props.showIf')} invalid={!!err}
           onCommit={(v) => patch({ showIf: v.trim() || undefined })} />
       </Row>
-      {err && <div className="alg-error" role="alert">{err}</div>}
+      {err && <div className="alg-error" role="alert"><EngineErrorText err={bad?.showIfErr} raw={err} /></div>}
       <Row label={t('props.layer')}>
         <select className="field" value={common(sel, (r) => r.obj.layer ?? 0) ?? ''} onChange={(e) => patch({ layer: +e.target.value || undefined })}>
           {common(sel, (r) => r.obj.layer ?? 0) === undefined && <option value="" disabled>{t('props.mixed')}</option>}

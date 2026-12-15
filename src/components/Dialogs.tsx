@@ -206,6 +206,7 @@ const EXTRA: Partial<Record<string, { code: string; en: string; ar: string }[]>>
     row('y < sin(x)', 'inequality region', 'منطقة متباينة'), row('a x^2 + b', 'auto-creates sliders a, b', 'ينشئ المنزلقين a و b تلقائيًا'),
     row("f'(x)", 'derivative of f', 'مشتقة f'), row('g(x) = x < 0 ? -x : x^2', 'piecewise', 'دالة متعددة التعريف'),
     row('{(1,2), (3,5), (4,1)}', 'list of points', 'قائمة نقاط'), row('l = {2, 4, 4, 5, 7}', 'list of numbers', 'قائمة أعداد'),
+    row('log(100)', 'base-10 logarithm (ln(x): natural, log(x, b): base b)', 'اللوغاريتم العشري (ln(x): الطبيعي، log(x, b): للأساس b)'),
   ],
   'help.polar': [
     row('r = 2 sin(3θ)', 'polar curve (rose)', 'منحنى قطبي (وردة)'), row('r = θ', 'spiral, θ up to 6π', 'حلزون، θ حتى 6π'),

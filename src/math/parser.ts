@@ -1,10 +1,23 @@
 import type { RelOp } from './types';
 import { COMMAND_BY_ARABIC, COMMAND_TABLE, commandCategory } from './commands';
-import { AR_LETTER, arabicMath } from './arabic';
+import { AR_LETTER, arabicMathTracked } from './arabic';
+import { concat, replace, slice, track, trim, type Tracked } from './tracked';
 
 /** Convert keyboard / pretty symbols into parser-friendly ASCII. Quoted strings are left as typed. */
 export function normalize(s: string): string {
-  return s.split(/("(?:[^"\\]|\\.)*")/).map((part, i) => (i % 2 ? part : normalizeExpr(part))).join('').trim();
+  return normalizeTracked(s).text;
+}
+
+/** normalize, remembering where each character came from in `s` (so errors can point at what was typed). */
+export function normalizeTracked(s: string): Tracked {
+  const t = track(s), parts: Tracked[] = [];
+  let last = 0;
+  for (const m of s.matchAll(/"(?:[^"\\]|\\.)*"/g)) {
+    parts.push(normalizeExpr(slice(t, last, m.index)), slice(t, m.index!, m.index! + m[0].length));
+    last = m.index! + m[0].length;
+  }
+  parts.push(normalizeExpr(slice(t, last)));
+  return trim(concat(parts, s.length));
 }
 
 /** An Arabic command name used as a command: a whole word followed by "(", e.g. حل( → Solve(. */
@@ -16,9 +29,13 @@ const ALIAS_RE = new RegExp(
  * call that follows it (√2x is √(2)·x). √(…) is left as typed. The Scientific app reads √ the same way.
  */
 export function rootOperands(s: string): string {
-  let out = '';
+  return rootOperandsTracked(track(s)).text;
+}
+
+function rootOperandsTracked(t: Tracked): Tracked {
+  const s = t.text, parts: Tracked[] = [];
+  let last = 0;
   for (let i = 0; i < s.length; i++) {
-    out += s[i];
     if (s[i] !== '√') continue;
     let j = i + 1;
     while (s[j] === ' ') j++;
@@ -32,32 +49,42 @@ export function rootOperands(s: string): string {
         else if (s[end] === ')' && --depth === 0) { end++; break; }
       }
     }
-    out += `(${s.slice(j, end)})`;
+    // the spaces after √ are dropped; the added brackets point at the operand and at what follows it
+    parts.push(slice(t, last, i + 1), { text: '(', at: [t.at[j]], end: t.end }, slice(t, j, end),
+      { text: ')', at: [end < s.length ? t.at[end] : t.end], end: t.end });
+    last = end;
     i = end - 1;
   }
-  return out;
+  if (!parts.length) return t;
+  parts.push(slice(t, last));
+  return concat(parts, t.end);
 }
 
-function normalizeExpr(s: string): string {
-  s = arabicMath(s.replace(/[⁦-⁩]/g, '')).replace(ALIAS_RE, (_m, pre: string, a: string) => pre + COMMAND_BY_ARABIC.get(a));
-  return rootOperands(s)
-    .replace(/π/g, 'pi')
-    .replace(/[×·⋅∙]/g, '*')
-    .replace(/÷/g, '/')
-    .replace(/[−–]/g, '-')
-    .replace(/²/g, '^2')
-    .replace(/³/g, '^3')
-    .replace(/√/g, 'sqrt')
-    .replace(/≤/g, '<=')
-    .replace(/≥/g, '>=')
-    .replace(/≠/g, '!=')
-    .replace(/θ/g, 'theta')
-    .replace(/∞/g, 'Infinity')
-    .replace(/°/g, '*(pi/180)')
-    .replace(/\barcsin\b/g, 'asin')
-    .replace(/\barccos\b/g, 'acos')
-    .replace(/\barctan\b/g, 'atan')
-    .trim();
+/** Keyboard and pretty symbols → what mathjs reads. */
+const SYMBOLS: [RegExp, string][] = [
+  [/π/g, 'pi'],
+  [/[×·⋅∙]/g, '*'],
+  [/÷/g, '/'],
+  [/[−–]/g, '-'],
+  [/²/g, '^2'],
+  [/³/g, '^3'],
+  [/√/g, 'sqrt'],
+  [/≤/g, '<='],
+  [/≥/g, '>='],
+  [/≠/g, '!='],
+  [/θ/g, 'theta'],
+  [/∞/g, 'Infinity'],
+  [/°/g, '*(pi/180)'],
+  [/\barcsin\b/g, 'asin'],
+  [/\barccos\b/g, 'acos'],
+  [/\barctan\b/g, 'atan'],
+];
+
+function normalizeExpr(t: Tracked): Tracked {
+  t = arabicMathTracked(replace(t, /[⁦-⁩]/g, ''));
+  t = rootOperandsTracked(replace(t, ALIAS_RE, (_m, pre: string, a: string) => pre + COMMAND_BY_ARABIC.get(a)));
+  for (const [re, rep] of SYMBOLS) t = replace(t, re, rep);
+  return trim(t);
 }
 
 const OPEN = '([{';

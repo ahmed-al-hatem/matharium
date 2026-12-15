@@ -167,6 +167,8 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .alg-tex { font-size: calc(18px * var(--font-k, 1)); color: var(--text-highlight); overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 .alg-value { font-family: var(--font-math); color: var(--text-equation); font-size: calc(16px * var(--font-k, 1)); margin-top: 2px; overflow-wrap: anywhere; }
 .alg-value .eq { color: var(--text-muted-axes); margin-inline-end: 6px; }
+/* a translated sentence (dir from textDir) in a left-to-right row: UI font, aligned to its own start */
+.alg-value.alg-msg { font-family: inherit; text-align: start; }
 .approx-btn { margin-inline-start: 8px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-muted-axes); font-size: 14px; line-height: 20px; vertical-align: 1px; }
 .approx-btn:hover { color: var(--text-equation); }
 .approx-btn.on { color: var(--accent-blue); border-color: var(--accent-blue); }
@@ -177,7 +179,9 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .steps-list li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--line-strong); color: var(--text-highlight); font-size: 11px; line-height: 18px; text-align: center; font-family: var(--font-mono); }
 .step-tex { direction: ltr; text-align: left; font-size: 15px; color: var(--text-equation); overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .step-note { color: var(--text-muted-axes); font-size: 12.5px; margin-top: 2px; }
-.alg-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; }
+.alg-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; text-align: start; }
+.alg-error .err-msg, .alg-error .err-hint { font-family: var(--font-ui-en), var(--font-ui-ar); }
+.alg-error .err-hint { display: block; color: var(--text-equation); margin-top: 2px; }
 .alg-note { color: var(--text-muted-axes); font-size: 12px; margin-top: 2px; }
 .alg-actions { display: flex; align-items: flex-start; padding: 12px 4px; }
 .alg-input-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); min-height: 58px; }

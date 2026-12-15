@@ -28,6 +28,9 @@ interface Props {
   ariaLabel?: string;
   /** Suggest commands (with their signatures) and object names while typing. */
   complete?: boolean;
+  /** The input does not evaluate; `describedBy` is the id of the element that says why. */
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 /** The identifier (or Arabic command name, e.g. حل) that ends at the caret (and does not continue after it). */
@@ -38,7 +41,7 @@ function wordAt(value: string, caret: number) {
 
 let listSeq = 0;
 
-export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeholder, autoFocus, className = 'math-input', ariaLabel, complete }: Props) {
+export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeholder, autoFocus, className = 'math-input', ariaLabel, complete, invalid, describedBy }: Props) {
   const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const latest = useRef({ value, onChange, onSubmit });
@@ -151,6 +154,8 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         spellCheck={false}
         autoComplete="off"
         autoCapitalize="off"

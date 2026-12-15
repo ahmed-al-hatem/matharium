@@ -190,6 +190,61 @@ describe('Integral', () => {
   it('says when it cannot integrate', () => {
     expect(run1('Integral(e^(x^2))').errCode).toBe('cantIntegrate');
   });
+  it('reports divergent integrals instead of F(b) − F(a)', () => {
+    // were −2, 0, −ln 2 and ln(−sec 3) + iπ
+    for (const input of ['Integral(1/x^2,x,-1,1)', 'Integral(1/x,x,-1,1)', 'Integral(1/(x-2),x,0,3)', 'Integral(tan(x),x,0,3)', 'Integral(1/x, x, 0, 1)']) {
+      expect(run1(input), input).toMatchObject({ kind: 'error', errCode: 'diverges' });
+    }
+  });
+  it('evaluates convergent improper integrals as limits', () => {
+    expect(run1('Integral(1/sqrt(x),x,0,1)')).toMatchObject({ kind: 'value', text: '2', ref: '2' });
+    expect(run1('Integral(ln(x), x, 0, 1)')).toMatchObject({ kind: 'value', ref: '-1' });
+    close(ev(run1('Integral(1/sqrt(1 - x^2), x, -1, 1)').ref!, {}), Math.PI);
+  });
+  it('shows a numeric value when F(b) − F(a) disagrees with the integral', () => {
+    // nerdamer's antiderivative jumps at π, so F(2π) − F(0) = 0
+    const r = run1('Integral(1/(2 + cos(x)), x, 0, 2pi)');
+    expect(r.text).toBe('≈ 3.627599');
+    close(Number(r.ref), (2 * Math.PI) / Math.sqrt(3), 1e-10);
+  });
+  it('gives a numeric value for a definite integral without an elementary antiderivative', () => {
+    const r = run1('Integral(e^(x^2), x, 0, 1)');
+    expect(r.text).toMatch(/^≈ 1\.46265/);
+  });
+  it('takes the limit of F before calling an end singularity divergent (was "diverges"; main gave 100)', () => {
+    expect(run1('Integral(x^(-0.99), x, 0, 1)')).toMatchObject({ kind: 'value', text: '100' });
+    expect(run1('Integral(x^(-0.999), x, 0, 1)')).toMatchObject({ kind: 'value', text: '1000' });
+    expect(run1('Integral(x^(-0.95), x, 0, 1)')).toMatchObject({ kind: 'value', text: '20' });
+    expect(run1('Integral(1/(1-x)^(0.99), x, 0, 1)')).toMatchObject({ kind: 'value', text: '100' });
+    // bounds in the other order, and a short interval
+    expect(run1('Integral(x^(-0.99), x, 1, 0)')).toMatchObject({ kind: 'value', text: '−100' });
+    expect(math.evaluate(run1('Integral(x^(-0.99), x, 0, 1e-6)').ref!)).toBeCloseTo(100 * 1e-6 ** 0.01, 10);
+    // F has an infinite limit: still divergent
+    expect(run1('Integral(x^(-1.02), x, 0, 1)').errCode).toBe('diverges');
+    expect(run1('Integral(1/x, x, 0, 1)').errCode).toBe('diverges');
+  });
+  it('does not call Integral(sin(1/x)/x, x, 0, 1) divergent', () => {
+    expect(run1('Integral(sin(1/x)/x, x, 0, 1)').errCode).toBe('integralUnknown');
+  });
+  it('checks integrals with an infinite bound', () => {
+    expect(run1('Integral(1/x, x, 1, infinity)').errCode).toBe('diverges');
+    expect(run1('Integral(1/x, x, 1, ∞)').errCode).toBe('diverges');
+    expect(run1('Integral(x, x, 0, infinity)').errCode).toBe('diverges');
+    // a pole inside the finite part (was −1)
+    expect(run1('Integral(1/x^2, x, -1, infinity)').errCode).toBe('diverges');
+    // no limit at infinity (or none that the engine can find): not a number
+    expect(run1('Integral(sin(x), x, 0, infinity)').errCode).toBe('integralUnknown');
+    expect(run1('Integral(e^(-x), x, 0, infinity)')).toMatchObject({ kind: 'value', ref: '1' });
+    expect(run1('Integral(1/x^2, x, 1, infinity)')).toMatchObject({ kind: 'value', ref: '1' });
+    expect(run1('Integral(1/(x^2+1), x, -infinity, infinity)').text).toBe('π');
+  });
+  it('gives Integral(x, x, 0, 1e6) without noise', () => {
+    expect(run1('Integral(x, x, 0, 1e6)')).toMatchObject({ kind: 'value', ref: '500000000000' });
+  });
+  it('keeps symbolic bounds and parameters', () => {
+    expect(run1('Integral(x^2, x, 0, t)').ref).toBe('(1/3)*t^3');
+    expect(run1('Integral(a x, x, 0, 1)').ref).toBe('(1/2)*a');
+  });
 });
 
 describe('Limit and Sum', () => {

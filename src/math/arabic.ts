@@ -1,7 +1,8 @@
 /**
  * Arabic input as it is written in school notebooks, turned into what the parser reads.
- * Kept free of imports so number fields (the Probability app) can use it too.
+ * Kept free of heavy imports so number fields (the Probability app) can use it too.
  */
+import { replace, track, type Tracked } from './tracked';
 
 /** Arabic-Indic ٠-٩ and Eastern Arabic-Indic ۰-۹ digits → 0-9. */
 export function latinDigits(s: string): string {
@@ -25,10 +26,16 @@ const AR_VAR_RE = new RegExp(`(^|[^${AR_LETTER}])([سصع])(?![${AR_LETTER}])`, 
  * Apply it to math only: quoted text must be left as typed.
  */
 export function arabicMath(s: string): string {
-  return latinDigits(s)
-    .replace(/[ً-ْـ]/g, '')
-    .replace(/٫/g, '.')
-    .replace(/،/g, ',')
-    .replace(/؛/g, ';')
-    .replace(AR_VAR_RE, (_m, pre: string, v: string) => pre + AR_VARS[v]);
+  return arabicMathTracked(track(s)).text;
+}
+
+/** arabicMath, remembering where each character came from (for error positions). */
+export function arabicMathTracked(t: Tracked): Tracked {
+  t = replace(t, /[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660));
+  t = replace(t, /[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
+  t = replace(t, /[ً-ْـ]/g, '');
+  t = replace(t, /٫/g, '.');
+  t = replace(t, /،/g, ',');
+  t = replace(t, /؛/g, ';');
+  return replace(t, AR_VAR_RE, (_m, pre: string, v: string) => pre + AR_VARS[v]);
 }
