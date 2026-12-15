@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exactRoots, factoredTex, factoredText, factorPoly, polyCoefficients, rationalRoots, syntheticDivision, toExact, type Poly } from './exact';
+import { exactRoots, factoredTex, factoredText, factorPoly, higherFactor, polyCoefficients, rationalRoots, syntheticDivision, toExact, type Poly } from './exact';
 import { evaluateAll } from './engine';
 import { math, parseExpr } from './compile';
 import type { MObj } from './types';
@@ -85,6 +85,21 @@ describe('Factor', () => {
     ['x^5 - x', 'x(x − 1)(x + 1)(x² + 1)'],
     ['(x - 1)^3', '(x − 1)³'],
     ['7', '7'],
+    // no rational root, but a product of quadratics over Q
+    ['x^4 + 4', '(x² − 2x + 2)(x² + 2x + 2)'],
+    ['x^4 + 64', '(x² − 4x + 8)(x² + 4x + 8)'],
+    ['x^4 + x^2 + 1', '(x² − x + 1)(x² + x + 1)'],
+    ['x^4 - 5x^2 + 6', '(x² − 2)(x² − 3)'],
+    ['4x^4 + 1', '(2x² − 2x + 1)(2x² + 2x + 1)'],
+    ['2x^4 + 8', '2(x² − 2x + 2)(x² + 2x + 2)'],
+    ['(x - 1)(x^4 + 4)', '(x − 1)(x² − 2x + 2)(x² + 2x + 2)'],
+    ['x^5 + x + 1', '(x² + x + 1)(x³ − x² + 1)'],
+    ['x^6 + 1', '(x² + 1)(x⁴ − x² + 1)'],
+    ['x^6 - 1', '(x − 1)(x² + x + 1)(x + 1)(x² − x + 1)'],
+    // irreducible over Q: left as they are
+    ['x^4 + 1', 'x⁴ + 1'],
+    ['x^4 + x + 1', 'x⁴ + x + 1'],
+    ['x^4 - 2', 'x⁴ − 2'],
   ];
   it.each(cases)('%s = %s', (src, text) => expect(fac(src)).toBe(text));
 
@@ -95,6 +110,21 @@ describe('Factor', () => {
       const h = parseExpr(src).compile();
       for (const x of [-2.5, -1, 0.3, 1.7, 3]) expect(g(x)).toBeCloseTo(h.evaluate({ x }), 8);
     }
+  });
+
+  it('splits quartics into quadratic factors and proves the irreducible ones', () => {
+    const ints = (src: string) => nums(coeffs(src));
+    const h = higherFactor(ints('x^4 + 4'));
+    expect('parts' in h && h.parts).toEqual([[2, -2, 1], [2, 2, 1]]);
+    expect('parts' in h && h.how).toEqual({ kind: 'squares', A: 1, C: 2, k: 2 });
+    expect(higherFactor(ints('x^4 + 1'))).toEqual({ none: true });
+    expect(higherFactor([1, 0, 1])).toEqual({ none: true });
+    expect(higherFactor(ints('x^4 + x + 1'))).toEqual({ none: true });
+  });
+
+  it('Factor(x^4+4) in the algebra view', () => {
+    const [r] = evaluateAll([{ id: 'a', name: 'g', input: 'Factor(x^4+4)', color: '', visible: true } as MObj]);
+    expect(r.display).toBe('= (x² − 2x + 2)(x² + 2x + 2)');
   });
 
   it('renders LaTeX', () => {
