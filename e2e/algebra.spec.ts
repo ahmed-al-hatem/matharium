@@ -35,6 +35,18 @@ test('rejects invalid input without adding it', async ({ page }) => {
   await expect(page.locator('.alg-input-row input')).toHaveValue('Segment(A)');
 });
 
+test('screen readers: the live region is in the page from the start and reads out results and errors on Enter', async ({ page }) => {
+  const live = page.locator('#mth-live');
+  await expect(live).toHaveAttribute('aria-live', 'polite');
+  await expect(live).toHaveText('');
+  await addInput(page, 'a = 2 + 3');
+  await expect(live).toHaveText('a = 2 + 3 = 5');
+  await addInput(page, 'Segment(A)');
+  await expect(live).toContainText('Segment(A): Segment needs 2 arguments');
+  await expect(page.locator('.alg-input-row .alg-error')).not.toHaveAttribute('role', /./);
+  await expect(page.locator('#mth-live')).toHaveCount(1);
+});
+
 test('edits in place, deletes from the menu and with the Delete key', async ({ page }) => {
   await addInput(page, 'f(x) = sin(x)');
   await addInput(page, 'g(x) = x');

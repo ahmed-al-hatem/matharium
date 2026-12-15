@@ -15,11 +15,12 @@ import { announce, resultMessage } from './announce';
 
 const EXAMPLES = ['f(x) = sin(x)', 'y = x^2 - 3', 'x^2 + y^2 = 9', 'a x^2 + b', 'Solve(x^2 - 2x = 3)', 'A = (1, 2)'];
 /**
- * What a screen reader hears after a row is entered: the row and the value it shows, or "Added …" for a row
- * without a value line. Errors are left to the error text itself (null).
+ * What a screen reader hears after a row is entered: the row and the value it shows, the row and its error,
+ * or "Added …" for a row without a value line. The error elements have no live role of their own, so this is
+ * the one place an error after Enter is read out.
  */
-export function rowAnnouncement(r: Resolved, exactDefault: boolean, t: (key: string) => string): string | null {
-  if (r.error) return null;
+export function rowAnnouncement(r: Resolved, exactDefault: boolean, t: (key: string) => string): string {
+  if (r.error) return resultMessage(r.obj.input, r.error);
   const approx = r.obj.approx ?? !exactDefault;
   const value = r.display ? (r.exact && !approx ? r.exact : r.display) : '';
   return value ? resultMessage(r.obj.input, value) : t('a11y.added').replace('{0}', r.obj.input);
@@ -77,8 +78,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
   useEffect(() => {
     if (!announceNext.current) return;
     announceNext.current = false;
-    const msg = rowAnnouncement(r, exactDefault, t);
-    if (msg) announce(msg);
+    announce(rowAnnouncement(r, exactDefault, t));
   }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (editing) setDraft(obj.input); }, [editing, obj.input]);
@@ -168,8 +168,7 @@ export function AlgebraPanel() {
     const r = added ? items.find((x) => x.obj.name === added) : undefined;
     if (!r) return;
     setAdded(null);
-    const msg = rowAnnouncement(r, exactDefault, t);
-    if (msg) announce(msg);
+    announce(rowAnnouncement(r, exactDefault, t));
   }, [items, added]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (v: string) => {
@@ -180,7 +179,8 @@ export function AlgebraPanel() {
       const def = splitDefinition(input);
       const name = def.name ?? freeName(st.objects, input);
       const probe = evaluateAll([...st.objects.filter((o) => o.name !== def.name), { id: '__p', name, input, color: '', visible: true }], 4, st.sheet, { angle: st.settings.angle }).find((x) => x.obj.id === '__p');
-      if (probe?.error && !/dependency/i.test(probe.error)) { setErr(probe.error); return; }
+      // the input is kept and the error shown under it; read out here, once (the error element has no live role)
+      if (probe?.error && !/dependency/i.test(probe.error)) { setErr(probe.error); announce(resultMessage(input, probe.error)); return; }
     }
     setAdded(st.addObject(input));
     setDraft('');

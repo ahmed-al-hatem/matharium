@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 
 // WCAG 2.1 contrast of the colours in app.css, read from the file itself so a later edit cannot quietly break AA.
-// Read with node's fs: Vitest turns CSS imports (also ?raw) into empty strings. The project has no node types, hence the untyped import.
-const fs = await import(/* @vite-ignore */ ['node', 'fs'].join(':'));
-const read = (rel: string): string => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+// Read with node's fs (typed in node-fs.d.ts): Vitest turns CSS imports (also ?raw) into empty strings.
+const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), 'utf8');
 const css = read('./app.css');
 const appCss = ['../apps/cas/cas.css', '../apps/scientific/scientific.css', '../apps/probability/probability.css'].map(read);
 
@@ -15,6 +15,8 @@ const vars = new Map([...root.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m
 function color(v: string): RGBA {
   const ref = /^var\((--[\w-]+)\)$/.exec(v);
   if (ref) return color(vars.get(ref[1]) ?? '');
+  const short = /^#([0-9a-f]{3})$/i.exec(v);
+  if (short) return color(`#${[...short[1]].map((c) => c + c).join('')}`);
   const hex = /^#([0-9a-f]{6})$/i.exec(v);
   if (hex) return [0, 2, 4].map((i) => parseInt(hex[1].slice(i, i + 2), 16)).concat(1) as RGBA;
   const rgba = /^rgba\(([^)]+)\)$/.exec(v);
@@ -35,6 +37,16 @@ function ratio(fg: RGBA, bg: RGBA) {
 const bright = (c: RGBA, k: number): RGBA => [...c.slice(0, 3).map((x) => Math.min(255, x * k)), 1] as RGBA;
 
 const WHITE: RGBA = [255, 255, 255, 1];
+
+/** The value of `prop` in the rule for exactly `selector` in app.css (the colour, for a `border` shorthand). */
+function decl(selector: string, prop: string): string {
+  const at = css.search(new RegExp(`(^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{`));
+  if (at < 0) throw new Error(`no rule for ${selector}`);
+  const body = css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
+  const m = new RegExp(`(?:^|[;\\s])${prop}:\\s*([^;]+);`).exec(body);
+  if (!m) throw new Error(`${selector} has no ${prop}`);
+  return prop === 'border' ? m[1].trim().split(/\s+/).pop()! : m[1].trim();
+}
 const BGS = ['--bg-canvas', '--bg-pure-black', '--bg-panel', '--bg-raised', '--bg-hover'].map((v) => [v, color(`var(${v})`)] as const);
 
 describe('colour contrast (WCAG 2.1 AA)', () => {
@@ -82,7 +94,44 @@ describe('colour contrast (WCAG 2.1 AA)', () => {
     }
   });
 
+  it('the name of the active app in the app menu is at least 4.5:1 on its highlight', () => {
+    expect(decl('.app-menu button.active', 'background')).toBe('var(--accent-soft)');
+    const fg = color(decl('.app-menu button.active .app-name', 'color'));
+    // the menu is raised; the active row keeps the soft highlight when hovered (its rule comes after .menu button:hover)
+    expect(css.indexOf('.app-menu button.active {')).toBeGreaterThan(css.indexOf('.menu button:hover {'));
+    expect(ratio(fg, over(color('var(--accent-soft)'), color('var(--bg-raised)')))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('a text button keeps 4.5:1 on its hover highlight', () => {
+    const fg = color(decl('.text-btn:hover', 'color'));
+    for (const bg of ['--bg-canvas', '--bg-panel', '--bg-raised']) {
+      expect(ratio(fg, over(color('var(--accent-soft)'), color(`var(${bg})`))), bg).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('an unchecked context-menu checkbox has a border of at least 3:1, also on the focused row; a checked one a 3:1 fill', () => {
+    const border = color(decl('.ctx-box', 'border'));
+    for (const bg of ['--bg-raised', '--bg-hover']) { // the menu, and .ctx-menu button:focus
+      const under = color(`var(${bg})`);
+      expect(ratio(over(border, under), under), bg).toBeGreaterThanOrEqual(3); // over(): a translucent border shows the row through it
+    }
+    expect(ratio(color(decl('.ctx-check[aria-checked=true] .ctx-box', 'background')), color('var(--bg-raised)'))).toBeGreaterThanOrEqual(3);
+  });
+
+  it('the printed worksheet (a white page) meets AA: text 4.5:1, the notes box border 3:1', () => {
+    expect(decl('.worksheet', 'background')).toBe('#fff');
+    expect(ratio(color(decl('.ws-notes:empty::before', 'color')), WHITE)).toBeGreaterThanOrEqual(4.5); // placeholder
+    expect(ratio(color(decl('.ws-notes', 'border')), WHITE)).toBeGreaterThanOrEqual(3);
+    for (const sel of ['.worksheet', '.ws-meta', '.worksheet h2', '.ws-val', '.ws-val.err']) {
+      expect(ratio(color(decl(sel, 'color')), WHITE), sel).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('the old values failed (the test measures what it says)', () => {
+    expect(ratio(color('var(--accent-blue)'), over(color('var(--accent-soft)'), color('var(--bg-raised)')))).toBeLessThan(4.5); // active app name, 4.05
+    expect(ratio(over(color('var(--line-strong)'), color('var(--bg-raised)')), color('var(--bg-raised)'))).toBeLessThan(3); // .ctx-box, 1.68
+    expect(ratio(color('#999'), WHITE)).toBeLessThan(4.5); // notes placeholder, 2.85
+    expect(ratio(color('#bbb'), WHITE)).toBeLessThan(3); // notes border, 1.92
     expect(ratio(color('#787978'), color('var(--bg-raised)'))).toBeLessThan(4.5);
     expect(ratio(WHITE, color('var(--accent-blue)'))).toBeLessThan(4.5);
     expect(ratio(over(color('var(--line-strong)'), color('var(--bg-canvas)')), color('var(--bg-canvas)'))).toBeLessThan(3);

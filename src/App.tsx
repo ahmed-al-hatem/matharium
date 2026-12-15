@@ -17,6 +17,7 @@ import { openProject, saveProject } from './io/fileio';
 import { applyUpdate } from './io/pwa';
 import { APPS } from './apps/registry';
 import { LoadBoundary } from './components/LoadBoundary';
+import { LiveRegion } from './components/LiveRegion';
 
 const PANEL_ICONS: Record<Panel, () => JSX.Element> = {
   algebra: Icon.algebra, tools: Icon.tools, table: Icon.table, spreadsheet: Icon.sheet,
@@ -95,6 +96,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <LiveRegion />
       <TopBar displayName={displayName} onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} />
       <div className="main">
         <nav className={`rail${app.rail.length ? '' : ' empty'}`} aria-label={t('views')}>

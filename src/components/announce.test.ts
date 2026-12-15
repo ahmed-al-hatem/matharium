@@ -6,7 +6,7 @@ import { sciAnnouncement } from '../apps/scientific/ScientificApp';
 import { evaluateAll } from '../math/engine';
 import { translate } from '../i18n/i18n';
 import type { MObj } from '../math/types';
-import type { RowResult } from '../apps/scientific/calc';
+import { evaluateRows, type RowResult } from '../apps/scientific/calc';
 
 /** A stand-in for the few parts of `document` the announcer uses. */
 function fakeDoc() {
@@ -59,6 +59,17 @@ describe('announce (screen-reader live region)', () => {
     expect(doc.nodes[0].textContent).toBe('second');
   });
 
+  it('writes to the region already in the page (rendered by App at mount) and adds no second one', () => {
+    const doc = fakeDoc();
+    const mounted = doc.createElement('div');
+    mounted.id = LIVE_REGION_ID;
+    doc.body.appendChild(mounted);
+    announce('Row 1: 2', doc);
+    vi.advanceTimersByTime(ANNOUNCE_DELAY);
+    expect(doc.nodes).toHaveLength(1);
+    expect(mounted.textContent).toBe('Row 1: 2');
+  });
+
   it('ignores empty messages and works without a document', () => {
     const doc = fakeDoc();
     announce('   ', doc);
@@ -85,10 +96,15 @@ describe('result messages', () => {
     expect(rowAnnouncement(row('Solve(x^2 - 2x = 3)'), true, t)).toMatch(/^Solve\(x\^2 - 2x = 3\): x = .*3/);
   });
 
-  it('algebra: a row without a value line says it was added; an error is left to the error text', () => {
+  it('algebra: a row without a value line says it was added', () => {
     expect(rowAnnouncement(row('f(x) = sin(x)'), true, t)).toBe('Added f(x) = sin(x)');
-    expect(rowAnnouncement(row('1/'), true, t)).toBeNull();
     expect(translate('ar', 'a11y.added')).toMatch(/[؀-ۿ]/);
+  });
+
+  it('algebra: a row entered or edited into an error reads out the input and its error (the error element has no live role)', () => {
+    const r = row('1/');
+    expect(r.error).toBeTruthy();
+    expect(rowAnnouncement(r, true, t)).toBe(`1/: ${r.error}`);
   });
 
   it('CAS: "Row n: result", exact or numeric as shown', () => {
@@ -96,9 +112,15 @@ describe('result messages', () => {
     expect(casAnnouncement(r, 3, false, t)).toBe('Row 3: sqrt(2)');
     expect(casAnnouncement(r, 3, true, t)).toBe('Row 3: 1.4142');
     expect(casAnnouncement({ kind: 'bool', bool: true }, 1, false, t)).toBe('Row 1: true');
-    expect(casAnnouncement({ kind: 'error', errCode: 'syntax' }, 1, false, t)).toBeNull();
+    expect(casAnnouncement({ kind: 'empty' }, 1, false, t)).toBeNull();
     expect(casAnnouncement(undefined, 1, false, t)).toBeNull();
     expect(casAnnouncement({ kind: 'value', text: '2' }, 1, false, (k) => translate('ar', k))).toBe('الصف 1: 2');
+  });
+
+  it('CAS: an error is read out on Enter as "Row n: error", in the UI language', () => {
+    expect(casAnnouncement({ kind: 'error', errCode: 'syntax' }, 1, false, t)).toBe('Row 1: Check the input: it cannot be read');
+    expect(casAnnouncement({ kind: 'error', errCode: 'ref', arg: '$7' }, 4, false, t)).toBe('Row 4: $7 does not refer to an earlier row with a result');
+    expect(casAnnouncement({ kind: 'error', errCode: 'syntax' }, 2, false, (k) => translate('ar', k))).toBe('الصف 2: تحقّق من الإدخال: تعذّرت قراءته');
   });
 
   it('Scientific: "Row n = result"', () => {
@@ -106,7 +128,16 @@ describe('result messages', () => {
     expect(sciAnnouncement(num, 2, false, t)).toBe('Row 2 = √2');
     expect(sciAnnouncement(num, 2, true, t)).toBe('Row 2 = 1.4142');
     expect(sciAnnouncement({ kind: 'function', display: 'f(x)' } as RowResult, 1, false, t)).toBe('Row 1: Defined f(x)');
-    expect(sciAnnouncement({ kind: 'error', error: 'bad' } as RowResult, 1, false, t)).toBeNull();
+    expect(sciAnnouncement({ kind: 'error', error: 'bad' } as RowResult, 1, false, t)).toBe('Row 1: bad');
     expect(sciAnnouncement({ kind: 'empty' } as RowResult, 1, false, t)).toBeNull();
+  });
+
+  it('Scientific: an error after Enter is read out ("2+" is the row being typed, so nothing is said until Enter)', () => {
+    const [r] = evaluateRows([{ input: '2+' }]).results;
+    expect(r.kind).toBe('error');
+    const msg = sciAnnouncement(r, 1, false, t);
+    expect(msg).toMatch(/^Row 1: \S/);
+    const msgAr = sciAnnouncement(r, 1, false, (k) => translate('ar', k));
+    expect(msgAr).toMatch(/^الصف 1: \S/);
   });
 });
