@@ -120,7 +120,14 @@ export function isKnownName(name: string, scope: Scope) {
 /** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x). */
 export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x', 'y', 'z', 't']): MathNode {
   const pre = src.replace(/([A-Za-z]\w*)('+)\s*\(/g, (_m, n: string, q: string) => `${n}_d${q.length}(`);
-  const node = math.parse(pre);
+  let node: MathNode;
+  try {
+    node = math.parse(pre);
+  } catch (e) {
+    // keep the parsed text, so the error can point at the place in what the user typed
+    if (e instanceof Error) (e as Error & { source?: string }).source = pre;
+    throw e;
+  }
   const fix = (n: MathNode, path: string): MathNode => {
     if (path === 'fn') return n;
     // x(x + 1) is a product, not a call, unless x is a user function

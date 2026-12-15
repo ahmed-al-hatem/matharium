@@ -33,5 +33,6 @@ test('help dialog inserts examples', async ({ page }) => {
   await page.locator('.rail button', { hasText: 'Help' }).click();
   await page.locator('.help-grid code', { hasText: 'Derivative(f)' }).click();
   expect((await state(page)).objects.map((o) => o.input)).toEqual(['Derivative(f)']);
-  await expect(page.locator('.alg-error')).toHaveText('Unknown function: f');
+  await expect(page.locator('.alg-error .err-msg')).toHaveText('Unknown function: f');
+  await expect(page.locator('.alg-error .err-hint')).toHaveText('Define it first, e.g. f(x) = x^2');
 });

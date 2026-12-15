@@ -9,6 +9,7 @@ import { SvgCtx } from '../graph2d/svgctx';
 import { TextLayer } from '../graph2d/TextLayer';
 import { exporters } from '../io/fileio';
 import { RichText } from './RichText';
+import { EngineErrorText } from './EngineError';
 import { Icon } from './Icons';
 
 /** Printed graph width in CSS px (A4 minus margins). */
@@ -100,7 +101,7 @@ export function Worksheet({ onClose }: { onClose(): void }) {
                     ? <RichText className="ws-eq" text={r.value.text} />
                     : <span className="ws-eq" dir="ltr" dangerouslySetInnerHTML={{ __html: texHtml(r.tex) }} />}
                   {r.display && <span className="ws-val" dir="ltr">{r.display}</span>}
-                  {r.error && <span className="ws-val err">{r.error}</span>}
+                  {r.error && <span className="ws-val err"><EngineErrorText err={r.err} raw={r.error} /></span>}
                 </li>
               ))}
             </ol>

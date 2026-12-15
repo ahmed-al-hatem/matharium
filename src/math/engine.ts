@@ -10,6 +10,7 @@ import { polarRange, polarXY } from './polar';
 import { RIEMANN_RULES, polyAt, polyText, riemannSum, solveODE, taylorCoeffs, type RiemannRule } from './calculus';
 import { binomialPmf, fiveNumber, histogram, mean, median, normalCdf, normalPdf, sd } from './stats';
 import { evalSheet } from './sheet';
+import { describeError, MathError, type EngineErr } from './errors';
 import { parseString } from './annotate';
 import type { EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
 
@@ -27,8 +28,6 @@ interface Out {
 }
 
 type Fmt = (v: number) => string;
-
-class EvalError extends Error {}
 
 const texEscape = (s: string) => s.replace(/([#$%&_{}])/g, '\\$1').replace(/\^/g, '\\hat{}');
 
@@ -150,7 +149,7 @@ export class Engine {
   num(src: string): number {
     const n = this.node(src);
     const v = compileFn(n, [], this.scope)();
-    if (!Number.isFinite(v)) throw new EvalError(`Not a number: ${src}`);
+    if (!Number.isFinite(v)) throw new MathError('notNumber', [src], `Not a number: ${src}`);
     return v;
   }
 
@@ -176,21 +175,21 @@ export class Engine {
   ptList(src: string): Vec2[] {
     const v = this.obj(src);
     if (v?.type === 'points' || v?.type === 'polygon') return v.pts;
-    throw new EvalError(`Expected a list of points: ${src}`);
+    throw new MathError('expectPoints', [src], `Expected a list of points: ${src}`);
   }
 
   pt(src: string): Vec2 {
     const v = this.obj(src);
     if (v?.type === 'point') return v.p;
     if (v?.type === 'point3d') return { x: v.p.x, y: v.p.y };
-    throw new EvalError(`Expected a point: ${src}`);
+    throw new MathError('expectPoint', [src], `Expected a point: ${src}`);
   }
 
   pt3(src: string): Vec3 {
     const v = this.obj(src);
     if (v?.type === 'point3d') return v.p;
     if (v?.type === 'point') return { ...v.p, z: 0 };
-    throw new EvalError(`Expected a point: ${src}`);
+    throw new MathError('expectPoint', [src], `Expected a point: ${src}`);
   }
 
   /** A function of x: either a function object or an expression in x. */
@@ -198,7 +197,7 @@ export class Engine {
     const name = src.trim();
     const v = this.values.get(name);
     if (v?.type === 'function') return { f: v.f, node: this.nodes.get(name)?.node, param: v.param };
-    if (v) throw new EvalError(`${name} is not a function`);
+    if (v) throw new MathError('notFunction', [name], `${name} is not a function`);
     // a bare unknown name here is a missing function, not a number to turn into a slider
     if (/^[A-Za-z]\w*$/.test(name) && !VARS.includes(name) && !(name in this.scope)) throw new UndefinedSymbolError(name, true);
     const n = this.node(src);
@@ -243,16 +242,16 @@ export class Engine {
         const v = cells[`${String.fromCharCode(c)}${r}`]?.v;
         if (typeof v === 'number') out.push(v);
       }
-      if (!out.length) throw new EvalError(`No numbers in ${s}`);
+      if (!out.length) throw new MathError('noNumbers', [s], `No numbers in ${s}`);
       return out;
     }
     const v = this.values.get(s);
     if (v?.type === 'numbers') return v.values;
-    if (v) throw new EvalError(`${s} is not a list of numbers`);
+    if (v) throw new MathError('notNumberList', [s], `${s} is not a list of numbers`);
     const items = asList(s);
     if (items) return items.map((i) => this.num(i));
     if (/^[A-Za-z]\w*$/.test(s)) throw new UndefinedSymbolError(s);
-    throw new EvalError(`Expected a list: ${src}`);
+    throw new MathError('expectList', [src], `Expected a list: ${src}`);
   }
 
   unknowns(n: MathNode) { return [...freeSymbols(n)].filter((s) => !(s in this.scope)); }
@@ -277,7 +276,7 @@ export class Engine {
     const items = list.map((s) => { const pol = asPolar(s); return pol ? this.evalPolar(pol).value : this.evalTuple(asTuple(s) ?? [s]).value; });
     if (items.every((v) => v.type === 'point')) return { type: 'points', pts: items.map((v) => (v as { p: Vec2 }).p) };
     if (items.every((v) => v.type === 'point3d')) return { type: 'points3d', pts: items.map((v) => (v as { p: Vec3 }).p) };
-    throw new EvalError('Lists may contain points only');
+    throw new MathError('listPointsOnly', [], 'Lists may contain points only');
   }
 
   ptDisplay(p: Vec2) {
@@ -297,11 +296,11 @@ export class Engine {
   // ---------- commands ----------
   command(name: string, args: string[], selfName: string): Out {
     const A = args;
-    const need = (n: number) => { if (A.length < n) throw new EvalError(`${name} needs ${n} argument${n > 1 ? 's' : ''}`); };
+    const need = (n: number) => { if (A.length < n) throw new MathError('needArgs', [name, n], `${name} needs ${n} argument${n > 1 ? 's' : ''}`); };
     const lineOf = (s: string) => {
       const v = this.obj(s);
       const l = v && asLine(v);
-      if (!l) throw new EvalError(`Expected a line: ${s}`);
+      if (!l) throw new MathError('expectLine', [s], `Expected a line: ${s}`);
       return l;
     };
     switch (name) {
@@ -322,7 +321,8 @@ export class Engine {
         const n = this.eqNode(eqs[0]);
         const unk = this.unknowns(n);
         const v = A.find((a) => /^[a-z]$/.test(a)) ?? (unk.includes('x') ? 'x' : unk[0] ?? 'x');
-        if (unk.filter((u) => u !== v).length) throw new EvalError(`Unknown: ${unk.filter((u) => u !== v).join(', ')}`);
+        const extra = unk.filter((u) => u !== v).join(', ');
+        if (extra) throw new MathError('unknownVars', [extra], `Unknown: ${extra}`);
         const f = compileFn(n, [v], this.scope) as Fn1;
         // polynomials whose roots have a closed form are solved exactly; everything else numerically
         const pr = this.polyRoots(n, v);
@@ -376,7 +376,7 @@ export class Engine {
           else if (isFn(vb, A[1]) && ga) { const f = this.fn(A[1]).f; pts = roots((x) => ga(x, f(x))).map((x) => ({ x, y: clean(f(x)) })); }
           else if (ga && gb) pts = solveSystem(ga, gb, 20);
         }
-        if (!pts) throw new EvalError('Cannot intersect these objects');
+        if (!pts) throw new MathError('cantIntersect', [], 'Cannot intersect these objects');
         return { value: { type: 'points', pts }, ...this.ptsDisplay(pts, xFmt) };
       }
       case 'Derivative': {
@@ -423,9 +423,10 @@ export class Engine {
         const { f } = this.fn(A[0]);
         const a = this.num(A[1]), b = this.num(A[2]);
         const n = Math.round(this.num(A[3]));
-        if (n < 1 || n > 10000) throw new EvalError('n must be between 1 and 10000');
+        if (n < 1 || n > 10000) throw new MathError('riemannN', [], 'n must be between 1 and 10000');
         const rule = (A[4] ?? 'left').replace(/["']/g, '').trim().toLowerCase() as RiemannRule;
-        if (!RIEMANN_RULES.includes(rule)) throw new EvalError(`Rule must be one of ${RIEMANN_RULES.map((r) => `"${r}"`).join(', ')}`);
+        const rules = RIEMANN_RULES.map((r) => `"${r}"`).join(', ');
+        if (!RIEMANN_RULES.includes(rule)) throw new MathError('riemannRule', [rules], `Rule must be one of ${rules}`);
         const value = riemannSum(f, a, b, n, rule);
         return { value: { type: 'riemann', f, a, b, n, rule, value }, display: `= ${this.f(value)}` };
       }
@@ -434,19 +435,19 @@ export class Engine {
         const { f, node, param } = this.fn(A[0]);
         const a = this.num(A[1]);
         const n = Math.round(this.num(A[2]));
-        if (n < 0 || n > 20) throw new EvalError('Degree must be between 0 and 20');
+        if (n < 0 || n > 20) throw new MathError('taylorDegree', [], 'Degree must be between 0 and 20');
         const derivs = [f(a)];
         let d = node;
         for (let k = 1; k <= n; k++) {
           if (d) {
             try { d = math.derivative(d, param); derivs.push(compileFn(d, [param], this.scope)(a)); continue; } catch { d = undefined; }
           }
-          if (k > 4) throw new EvalError('Cannot differentiate this function symbolically');
+          if (k > 4) throw new MathError('cantDiff', [], 'Cannot differentiate this function symbolically');
           let g = f;
           for (let i = 0; i < k; i++) { const h = g; g = (x) => numDeriv(h, x); }
           derivs.push(g(a));
         }
-        if (!derivs.every(Number.isFinite)) throw new EvalError('The function is not differentiable at this point');
+        if (!derivs.every(Number.isFinite)) throw new MathError('notDiffAt', [], 'The function is not differentiable at this point');
         const c = taylorCoeffs(derivs);
         const pn = parseExpr(polyText(c, a));
         this.nodes.set(selfName, { node: pn, param: 'x' });
@@ -483,7 +484,7 @@ export class Engine {
       case 'Normal': {
         need(2);
         const mu = this.num(A[0]), sig = this.num(A[1]);
-        if (!(sig > 0)) throw new EvalError('σ must be positive');
+        if (!(sig > 0)) throw new MathError('sigmaPositive', [], 'σ must be positive');
         const f = normalPdf(mu, sig);
         if (A.length >= 4) {
           const a = this.num(A[2]), b = this.num(A[3]);
@@ -515,10 +516,10 @@ export class Engine {
         const src = A[0].trim();
         let target = this.obj(src);
         if (!target) { const g = this.fn(src); target = { type: 'function', f: g.f, param: g.param, tex: '' }; }
-        if (!canHostPoint(target)) throw new EvalError('Point needs a function, circle, line, segment, polygon or curve');
+        if (!canHostPoint(target)) throw new MathError('pointHost', [], 'Point needs a function, circle, line, segment, polygon or curve');
         const t = A.length > 1 ? this.num(A[1]) : target.type === 'curve' ? target.t0 : 0;
         const q = pointAt(target, t);
-        if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.y)) throw new EvalError('The point is outside the object');
+        if (!q || !Number.isFinite(q.x) || !Number.isFinite(q.y)) throw new MathError('pointOutside', [], 'The point is outside the object');
         const p = { x: clean(q.x), y: clean(q.y) };
         return { value: { type: 'point', p, free: false, on: { src, target, t } }, display: this.fp(p) };
       }
@@ -530,7 +531,7 @@ export class Engine {
         if (!byName.has(qName)) throw new UndefinedSymbolError(qName);
         const pv = this.values.get(pName);
         if (!pv) throw new UndefinedSymbolError(pName);
-        if (pv.type !== 'point' || !pv.on) throw new EvalError(`${pName} must be a point on an object, e.g. ${pName} = Point(c)`);
+        if (pv.type !== 'point' || !pv.on) throw new MathError('locusMover', [pName, `${pName} = Point(c)`], `${pName} must be a point on an object, e.g. ${pName} = Point(c)`);
         const on = pv.on;
         // everything Q is built from (except other loci), re-evaluated with P moved along its object
         const deps = new Set<MObj>();
@@ -542,7 +543,7 @@ export class Engine {
           for (const w of o.input.match(/[A-Za-z]\w*/g) ?? []) if (byName.has(w)) stack.push(w);
         }
         const pObj = byName.get(pName)!, qObj = byName.get(qName)!;
-        if (!deps.has(pObj)) throw new EvalError(`${qName} does not depend on ${pName}`);
+        if (!deps.has(pObj)) throw new MathError('locusIndep', [qName, pName], `${qName} does not depend on ${pName}`);
         const [t0, t1] = paramRange(on.target);
         const N = 200;
         const pts: Vec2[] = [];
@@ -552,7 +553,7 @@ export class Engine {
           const q = run(moved, this.digits, this.sheet, this.opts).results.find((r) => r.obj.id === qObj.id)?.value;
           pts.push(q?.type === 'point' ? q.p : { x: NaN, y: NaN });
         }
-        if (!pts.some((p) => Number.isFinite(p.x))) throw new EvalError(`${qName} must be a point`);
+        if (!pts.some((p) => Number.isFinite(p.x))) throw new MathError('locusPoint', [qName], `${qName} must be a point`);
         return { value: { type: 'polyline', pts } };
       }
       case 'Simplify': case 'Expand': {
@@ -570,7 +571,7 @@ export class Engine {
         need(1);
         const { f, node, param } = this.fn(A[0]);
         const c = node && polyCoefficients(node, param, this.scope);
-        if (!c) throw new EvalError('Factor needs a polynomial with rational coefficients');
+        if (!c) throw new MathError('factorPoly', [], 'Factor needs a polynomial with rational coefficients');
         const fz = factorPoly(c);
         if (node) this.nodes.set(selfName, { node, param });
         return { value: { type: 'function', f, param, tex: factoredTex(fz, param) }, display: `= ${factoredText(fz, param)}`, steps: () => factorSteps(c, param) };
@@ -578,7 +579,7 @@ export class Engine {
       case 'Steps': {
         need(1);
         // Steps(Solve(…)), Steps(Derivative(…)), Steps(Factor(…)), or an equation / system to solve
-        const bad = new EvalError('Steps works with Solve, Derivative and Factor');
+        const bad = new MathError('stepsCmd', [], 'Steps works with Solve, Derivative and Factor');
         const inner = A.length === 1 ? asCommand(A[0]) : null;
         if (inner && !['Solve', 'NSolve', 'Derivative', 'Factor'].includes(inner.name)) throw bad;
         const out = inner ? this.command(inner.name, inner.args, selfName) : this.command('Solve', A, selfName);
@@ -616,7 +617,7 @@ export class Engine {
         need(2);
         if (A.length >= 3) {
           const c = circleThrough(this.pt(A[0]), this.pt(A[1]), this.pt(A[2]));
-          if (!c) throw new EvalError('Points are collinear');
+          if (!c) throw new MathError('collinear', [], 'Points are collinear');
           return { value: { type: 'circle', ...c }, display: this.circleEq(c.c, c.r) };
         }
         const c = this.pt(A[0]);
@@ -633,7 +634,7 @@ export class Engine {
       case 'Midpoint': {
         need(1);
         let p: Vec2;
-        if (A.length === 1) { const v = this.obj(A[0]); if (v?.type !== 'segment') throw new EvalError('Expected a segment'); p = mid(v.a, v.b); }
+        if (A.length === 1) { const v = this.obj(A[0]); if (v?.type !== 'segment') throw new MathError('expectSegment', [], 'Expected a segment'); p = mid(v.a, v.b); }
         else p = mid(this.pt(A[0]), this.pt(A[1]));
         return { value: { type: 'point', p, free: false }, ...this.ptDisplay(p) };
       }
@@ -673,7 +674,7 @@ export class Engine {
         if (v?.type === 'polygon') value = polygonArea(v.pts);
         else if (v?.type === 'circle') value = Math.PI * v.r ** 2;
         else if (A.length >= 3) value = polygonArea(A.map((a) => this.pt(a)));
-        else throw new EvalError('Area needs a polygon or circle');
+        else throw new MathError('areaNeeds', [], 'Area needs a polygon or circle');
         return { value: { type: 'number', value }, ...this.dual((n) => `= ${n(value)}`) };
       }
       case 'Length': {
@@ -683,7 +684,7 @@ export class Engine {
         if (v && (v.type === 'segment' || v.type === 'vector')) value = dist(v.a, v.b);
         else if (v?.type === 'circle') value = 2 * Math.PI * v.r;
         else if (v?.type === 'point') value = Math.hypot(v.p.x, v.p.y);
-        else throw new EvalError('Length needs a segment, vector or circle');
+        else throw new MathError('lengthNeeds', [], 'Length needs a segment, vector or circle');
         return { value: { type: 'number', value }, ...this.dual((n) => `= ${n(value)}`) };
       }
       case 'Slope': {
@@ -733,7 +734,7 @@ export class Engine {
       case 'Text': {
         need(1);
         const text = parseString(A[0]);
-        if (text === null) throw new EvalError('Text needs a quoted string, e.g. Text("hello", (1, 2))');
+        if (text === null) throw new MathError('textString', [], 'Text needs a quoted string, e.g. Text("hello", (1, 2))');
         const screen = A[2] !== undefined && parseString(A[2]) === 'screen';
         const p = A[1] ? this.pt(A[1]) : { x: 0, y: 0 };
         return { value: { type: 'label', text, p, screen }, tex: `${texName(selfName)} = \\text{${texEscape(text)}}` };
@@ -742,7 +743,7 @@ export class Engine {
         need(1);
         const items = A.length === 1 ? asList(A[0]) ?? A : A;
         const pts = items.map((a) => this.pt(a));
-        if (pts.length < 2) throw new EvalError('Stroke needs at least two points');
+        if (pts.length < 2) throw new MathError('strokePoints', [], 'Stroke needs at least two points');
         return { value: { type: 'stroke', pts, arrow: false }, tex: `${texName(selfName)} = \\mathrm{Stroke}\\left(${pts.length}\\right)` };
       }
       case 'Arrow': {
@@ -767,7 +768,7 @@ export class Engine {
         return { value: { type: 'sphere', c, r }, display: `r = ${this.f(r)}` };
       }
     }
-    throw new EvalError(`Unknown command: ${name}`);
+    throw new MathError('unknownCmd', [name], `Unknown command: ${name}`);
   }
 
   /** The line through a and b, written in the current object's equation form. */
@@ -813,7 +814,7 @@ export class Engine {
     const def = splitDefinition(obj.input);
     const name = def.name ?? obj.name;
     const body = def.body;
-    if (!body) throw new EvalError('Empty input');
+    if (!body) throw new MathError('empty', [], 'Empty input');
 
     if (def.params) {
       const cmd = asCommand(body);
@@ -831,7 +832,7 @@ export class Engine {
         return { value: { type: 'function', f: compileFn(n, p, this.scope) as Fn1, param: p[0], tex: toTex(n) }, tex };
       }
       if (p.length === 2) return { value: { type: 'surface', f: compileFn(n, p, this.scope) as Fn2 }, tex };
-      throw new EvalError('Functions of up to two variables are supported');
+      throw new MathError('maxTwoVars', [], 'Functions of up to two variables are supported');
     }
 
       const cmd = asCommand(body);
@@ -881,7 +882,7 @@ export class Engine {
       }
       const diff = new math.OperatorNode('-', 'subtract', [ln, new math.ParenthesisNode(rn)]) as MathNode;
       if (all.has('z')) {
-        if (rel.op !== '=') throw new EvalError('3D inequalities are not supported');
+        if (rel.op !== '=') throw new MathError('ineq3d', [], '3D inequalities are not supported');
         return { value: { type: 'implicit3d', F: compileFn(diff, ['x', 'y', 'z'], this.scope) as (x: number, y: number, z: number) => number }, tex };
       }
       return { value: { type: 'implicit', F: compileFn(diff, ['x', 'y'], this.scope) as Fn2, op: rel.op }, tex };
@@ -901,7 +902,7 @@ export class Engine {
         ...(isSlider || NUM_LITERAL.test(body) ? {} : this.dual((m) => `= ${m(value)}`)),
       };
     }
-    if (unk.includes('z')) throw new EvalError('Use an equation, e.g. z = …');
+    if (unk.includes('z')) throw new MathError('useEquationZ', [], 'Use an equation, e.g. z = …');
     if (unk.includes('x') && unk.includes('y')) {
       return { value: { type: 'surface', f: compileFn(n, ['x', 'y'], this.scope) as Fn2 }, tex: `${texName(name)}(x, y) = ${toTex(n)}` };
     }
@@ -944,6 +945,8 @@ export function evaluateScope(objs: MObj[], opts: EvalOptions = {}): Scope {
 /** Display and angle options from Settings. */
 export interface EvalOptions { sigFigs?: boolean; angle?: AngleUnit }
 
+const CIRCULAR: EngineErr = { code: 'circular', args: [] };
+
 function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, opts: EvalOptions = {}): { results: Resolved[]; eng: Engine } {
   setAngleUnit(opts.angle ?? 'rad');
   const eng = new Engine(digits, opts);
@@ -970,11 +973,11 @@ function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, o
           continue;
         }
         const missing = e instanceof UndefinedSymbolError && !e.isFunction && !names.has(e.symbol) ? [e.symbol] : undefined;
-        res.set(o.id, { obj: o, error: (e as Error).message || 'Invalid input', tex: tryTex(o.input), missing });
+        res.set(o.id, { obj: o, error: (e as Error).message || 'Invalid input', err: describeError(e, o.input), tex: tryTex(o.input), missing });
       }
     }
     if (next.length === pending.length) {
-      for (const o of next) res.set(o.id, { obj: o, error: 'Circular or missing dependency', tex: tryTex(o.input) });
+      for (const o of next) res.set(o.id, { obj: o, error: 'Circular or missing dependency', err: CIRCULAR, tex: tryTex(o.input) });
       break;
     }
     pending = next;
@@ -984,7 +987,10 @@ function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, o
     const cond = o.showIf?.trim();
     const r = res.get(o.id);
     if (!cond || !r) continue;
-    try { r.hidden = eng.num(cond) === 0; } catch (e) { r.showIfError = (e as Error).message || 'Invalid condition'; }
+    try { r.hidden = eng.num(cond) === 0; } catch (e) {
+      r.showIfError = (e as Error).message || 'Invalid condition';
+      r.showIfErr = (e as Error).message ? describeError(e, cond) : { code: 'invalidCondition', args: [] };
+    }
   }
   return { results: objs.map((o) => res.get(o.id)!), eng };
 }
