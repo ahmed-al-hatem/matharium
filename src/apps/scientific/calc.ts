@@ -68,37 +68,13 @@ function nCr(n: number, r: number): number {
   return Math.round(out);
 }
 
-/** √16, √x and √sin(90) mean √(16), √(x) and √(sin(90)): wrap the operand that follows a bare √. */
-function rootOperands(s: string): string {
-  let out = '';
-  for (let i = 0; i < s.length; i++) {
-    out += s[i];
-    if (s[i] !== '√') continue;
-    let j = i + 1;
-    while (s[j] === ' ') j++;
-    if (s[j] === '(' || j >= s.length) continue;
-    const m = /^(?:\d+\.?\d*|\.\d+|[A-Za-zπ]\w*)/.exec(s.slice(j));
-    if (!m) continue;
-    let end = j + m[0].length;
-    if (/[A-Za-z]/.test(m[0][0]) && s[end] === '(') {
-      for (let depth = 0; end < s.length; end++) {
-        if (s[end] === '(') depth++;
-        else if (s[end] === ')' && --depth === 0) { end++; break; }
-      }
-    }
-    out += `(${s.slice(j, end)})`;
-    i = end - 1;
-  }
-  return out;
-}
-
 /** Calculator spellings that the shared normalize() does not know. */
 export function preNormalize(src: string, angle: AngleUnit): string {
   let s = src
     .replace(/log₁₀/g, 'log10')
     .replace(/⁻¹/g, '^(-1)')
     .replace(/\|([^|]+)\|/g, 'abs($1)');
-  s = rootOperands(s);
+  // normalize() also reads √16 and 2√9 as √(16) and 2√(9), as graphing does
   // in degrees a number already is in degrees: 30° means 30, not 30·π/180 degrees
   if (angle === 'deg') s = s.replace(/°/g, '');
   return normalize(s);

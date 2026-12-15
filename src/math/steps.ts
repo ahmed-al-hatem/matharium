@@ -1,7 +1,7 @@
 import type { MathNode } from 'mathjs';
 import { compileFn, math, texName } from './compile';
 import {
-  differenceOfSquares, factoredTex, factoredText, factorPoly, gcd, polyCoefficients, polyTex, primitive, quadraticRoots, rat, ratExact,
+  differenceOfSquares, factoredTex, factoredText, factorPoly, gcd, higherFactor, polyCoefficients, polyTex, primitive, quadraticRoots, rat, ratExact,
   polyText, rationalRoot, syntheticDivision, trim, type Factorization, type Fraction, type Poly,
 } from './exact';
 import { roots as numRoots } from './solve';
@@ -626,11 +626,37 @@ export function factorSteps(p: Poly, v = 'x'): Step[] | null {
       }
       continue;
     }
+    // no rational root: look for factors of degree ≥ 2 before calling it irreducible
+    const h = cur.length >= 4 ? higherFactor(cur) : { none: true as const };
+    if ('parts' in h) {
+      const [q, r2] = h.parts;
+      if (h.how.kind === 'squares') {
+        // A²x⁴ + b·x² + C² = (A·x² + C)² − (k·x)², then the difference of squares
+        const { A, C, k } = h.how;
+        const others = [...parts, ...work.filter((w, j) => j !== i && (w.ints.length > 1 || w.ints[0] !== 1)).map((w) => w.ints)];
+        const sq = `\\left(${polyTex([C, 0, A], texName(v))}\\right)^{2} - \\left(${k === 1 ? '' : k}${texName(v)}\\right)^{2}`;
+        steps.push({
+          tex: `${polyTex(cur, texName(v))} = ${sq}`, note: 'steps.completeSquare',
+          args: { f: polyText(cur, v), s: polyText([C, 0, A], v), k: k === 1 ? '' : `${k}` },
+          check: { kind: 'expr', parts: [`${factored(content, others, v).expr} * ((${A}*${v}^2 + (${C}))^2 - (${k}*${v})^2)`] },
+        });
+        work.splice(i, 1, { ints: q, done: false }, { ints: r2, done: false });
+        push('steps.diffSquares');
+      } else {
+        work.splice(i, 1, { ints: q, done: false }, { ints: r2, done: false });
+        if (h.how.kind === 'biquadratic') push('steps.biquadratic', { D: `${h.how.D}` });
+        else push('steps.factorFound', { q: polyText(q, v) });
+      }
+      continue;
+    }
     work[i].done = true;
     if (cur.length === 3) {
       const { step, D } = discriminantStep(cur);
       steps.push({ ...step, note: 'steps.irreducibleQuad', args: { f: polyText(cur, v), D: `${D}` } });
-    } else steps.push({ tex: polyTex(cur, texName(v)), note: 'steps.irreducible', args: { f: polyText(cur, v) }, check: { kind: 'info' } });
+    } else if ('unknown' in h) {
+      // the search was cut short: say so rather than claim it cannot be factored
+      steps.push({ tex: polyTex(cur, texName(v)), note: 'steps.factorUnknown', args: { f: polyText(cur, v) }, check: { kind: 'info' } });
+    } else steps.push({ tex: polyTex(cur, texName(v)), note: cur.length === 4 ? 'steps.irreducibleCubic' : 'steps.irreducible', args: { f: polyText(cur, v) }, check: { kind: 'info' } });
   }
   if (!steps.length) steps.push({ tex: factored(content, all(), v).tex, note: 'steps.irreducible', args: { f: polyText(ints, v) }, check: { kind: 'expr', parts: [termsExpr(termsOf(p, v))] } });
   return steps;
