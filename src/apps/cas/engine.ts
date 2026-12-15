@@ -1,7 +1,8 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { math, parseExpr } from '../../math/compile';
+import { compileFn, math, parseExpr, texName } from '../../math/compile';
+import { condTexts, domainCheck, domainConds } from '../../math/domain';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
@@ -294,6 +295,32 @@ function solutionsResult(v: string, roots: string[], digits: number): CasResult 
   return out;
 }
 
+/**
+ * Drop the roots that fall outside the equation's domain: x²/x = 0 gives x = 0 once x is cancelled, but
+ * x²/x is undefined there. A root with letters in it (or an equation with parameters) is kept unchecked.
+ */
+function inDomain(diff: MathNode, v: string, roots: string[]): string[] {
+  let f: (x: number) => number;
+  try { f = compileFn(diff, [v], {}) as typeof f; } catch { return roots; }
+  const check = domainCheck(domainConds(diff, v), v);
+  return roots.filter((r) => {
+    if (!isReal(r)) return true;
+    const x = numeric(r);
+    return x === null || (Number.isFinite(f(x)) && check(x));
+  });
+}
+
+/** An identity (the engine answers "all"): every real number, minus the points where the equation is undefined. */
+function allReal(diff: MathNode, v: string): CasResult {
+  const conds = condTexts(domainConds(diff, v), v);
+  const vt = texName(v);
+  return {
+    kind: 'solutions',
+    text: [`${v} ∈ ℝ`, ...conds.map((c) => c.text)].join(', '),
+    tex: [`${vt} \\in \\mathbb{R}`, ...conds.map((c) => c.tex)].join(',\\quad '),
+  };
+}
+
 /** Numeric roots in increasing order; symbolic ones keep the engine's order. */
 function sortRoots(rs: string[]): string[] {
   const vals = rs.map(numeric);
@@ -508,9 +535,10 @@ const COMMANDS: Record<string, Handler> = {
       return res;
     }
     const v = varArg(vars, argSymbols(eqs));
-    const roots = items(N.solve(eqOf(eqs), v).toString());
-    const res = solutionsResult(v, roots, digits);
     const [lhs, rhs] = eqs.eq ?? [exprOf(eqs), new math.ConstantNode(0) as MathNode];
+    const roots = items(N.solve(eqOf(eqs), v).toString());
+    const diff = new math.OperatorNode('-', 'subtract', [lhs, new math.ParenthesisNode(rhs)]) as MathNode;
+    const res = roots.length === 1 && roots[0] === 'all' ? allReal(diff, v) : solutionsResult(v, inDomain(diff, v, roots), digits);
     res.steps = { kind: 'solve', lhs: lhs.toString(), rhs: rhs.toString(), v };
     return res;
   },

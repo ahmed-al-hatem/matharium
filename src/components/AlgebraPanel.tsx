@@ -3,7 +3,7 @@ import { beginLive, freeName, useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
 import { evaluateAll, missingSymbols } from '../math/engine';
 import { splitDefinition } from '../math/parser';
-import { is3DOnly, type Resolved } from '../math/types';
+import { displayIn, is3DOnly, type Resolved } from '../math/types';
 import { StepsList, Tex } from './StepsList';
 import { useT } from '../i18n/i18n';
 import { Icon } from './Icons';
@@ -51,6 +51,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const editing = useStore((s) => s.editingId === obj.id);
   const mode = useStore((s) => s.mode);
   const exactDefault = useStore((s) => s.settings.exact);
+  const rtl = useStore((s) => s.settings.lang === 'ar');
   const [draft, setDraft] = useState(obj.input);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const showMenu = (x: number, y: number, via: 'mouse' | 'touch' | 'key') => {
@@ -99,8 +100,9 @@ function AlgebraItem({ r }: { r: Resolved }) {
           <Tex tex={r.tex} />
         )}
         {r.display && !editing && (
-          <div className="alg-value">
-            <span>{exact && !approx ? exact : r.display}</span>
+          // a translated sentence (displayKey) reads in the UI language; .alg-body itself stays LTR for the maths
+          <div className="alg-value" dir={r.displayKey ? (rtl ? 'rtl' : 'ltr') : undefined}>
+            <span>{displayIn(r, t, exact && !approx ? exact : r.display)}</span>
             {exact && (
               <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
                 title={approx ? t('showExact') : t('showDecimal')}

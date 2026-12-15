@@ -125,6 +125,15 @@ const en: Record<string, string> = {
   'help.polar': 'Polar coordinates', 'help.fit': 'Regression', 'help.cas': 'CAS (symbolic)',
   'fit.FitLine': 'Linear', 'fit.FitPoly2': 'Quadratic', 'fit.FitPoly3': 'Cubic', 'fit.FitExp': 'Exponential', 'fit.FitLog': 'Logarithmic',
   'fit.FitPow': 'Power', 'fit.FitSin': 'Sine', 'sheet.fitNeed': 'Put at least two points in columns A and B',
+  // Solve results without a list of roots (engine.ts solveMessage)
+  'solve.none': 'no real solution', 'solve.noneFound': 'no real solution found with |{v}| ≤ {r}',
+  'solve.undetermined': 'the solutions could not be determined: none found with |{v}| ≤ {r}, but the search could not be completed',
+  'solve.partial': '{list} (not a complete list: there may be more solutions)',
+  'solve.all': 'all real numbers ({v} ∈ ℝ)', 'solve.allExcept': 'all real numbers with {cond}',
+  'solve.allDefined': 'every {v} where both sides are defined', 'solve.allExceptDefined': 'every {v} with {cond} where both sides are defined',
+  'solve.intervals': 'infinitely many solutions, e.g. every {v} in {set}', 'solve.unknown': 'the solutions could not be determined',
+  'steps.domain': 'Domain: the equation is defined only when', 'steps.cancel': 'Simplify the fractions (valid inside the domain)',
+  'steps.reject': '{v} = {r} is rejected: it is outside the domain', 'steps.identityExcept': 'Always true inside the domain: every {v} with {cond} is a solution',
   'steps.show': 'Steps', 'steps.hide': 'Hide steps', 'steps.none': 'No step-by-step solution for this input',
   'steps.expand': 'Expand the brackets', 'steps.collect': 'Collect like terms on each side',
   'steps.move': 'Move the {v} terms to the left and the numbers to the right', 'steps.combine': 'Combine like terms',
@@ -205,6 +214,9 @@ const en: Record<string, string> = {
   'sci.stat.sX': 'sx (sample)', 'sci.stat.min': 'Minimum', 'sci.stat.q1': 'Q₁', 'sci.stat.median': 'Median', 'sci.stat.q3': 'Q₃',
   'sci.stat.max': 'Maximum', 'sci.stat.r': 'Correlation r', 'sci.stat.a': 'Intercept a', 'sci.stat.b': 'Slope b',
 };
+
+/** Unicode isolates: a formula between them stays left-to-right inside an Arabic sentence. */
+const LRI = '\u2066', PDI = '\u2069';
 
 const ar: Record<string, string> = {
   'app.graphing.title': 'الآلة الحاسبة البيانية', 'app.graphing.short': 'الرسم البياني', 'app.graphing.desc': 'ارسم الدوال وحُلّ المعادلات ومثّل البيانات',
@@ -330,6 +342,18 @@ const ar: Record<string, string> = {
   'help.polar': 'الإحداثيات القطبية', 'help.fit': 'الانحدار', 'help.cas': 'الجبر الرمزي',
   'fit.FitLine': 'خطي', 'fit.FitPoly2': 'تربيعي', 'fit.FitPoly3': 'تكعيبي', 'fit.FitExp': 'أسي', 'fit.FitLog': 'لوغاريتمي',
   'fit.FitPow': 'قوة', 'fit.FitSin': 'جيبي', 'sheet.fitNeed': 'ضع نقطتين على الأقل في العمودين A وB',
+  // نتائج Solve التي ليست قائمة جذور
+  // LRI…PDI (above) keep each formula left-to-right inside the Arabic sentence
+  'solve.none': 'لا يوجد حل حقيقي', 'solve.noneFound': `لم يُعثر على حل حقيقي ضمن ${LRI}|{v}| ≤ {r}${PDI}`,
+  'solve.undetermined': `تعذّر تحديد الحلول: لم يُعثر على حل ضمن ${LRI}|{v}| ≤ {r}${PDI}، لكن تعذّر إكمال البحث`,
+  'solve.partial': `${LRI}{list}${PDI} (قائمة غير كاملة: قد توجد حلول أخرى)`,
+  'solve.all': `كل الأعداد الحقيقية (${LRI}{v} ∈ ℝ${PDI})`, 'solve.allExcept': `كل الأعداد الحقيقية التي تحقق ${LRI}{cond}${PDI}`,
+  'solve.allDefined': `كل قيمة لـ ${LRI}{v}${PDI} يكون عندها الطرفان معرَّفين`,
+  'solve.allExceptDefined': `كل قيمة لـ ${LRI}{v}${PDI} تحقق ${LRI}{cond}${PDI} ويكون عندها الطرفان معرَّفين`,
+  'solve.intervals': `عدد لا نهائي من الحلول، مثلًا كل قيمة لـ ${LRI}{v}${PDI} من ${LRI}{set}${PDI}`, 'solve.unknown': 'تعذّر تحديد الحلول',
+  'steps.domain': 'مجموعة التعريف (شروط الحل): المعادلة معرَّفة فقط عندما', 'steps.cancel': 'تبسيط الكسور (يصح ضمن مجموعة التعريف)',
+  'steps.reject': `نرفض ${LRI}{v} = {r}${PDI} لأنه خارج مجموعة التعريف`,
+  'steps.identityExcept': `صحيحة دائمًا ضمن مجموعة التعريف: فكل قيمة لـ ${LRI}{v}${PDI} تحقق ${LRI}{cond}${PDI} هي حلٌّ للمعادلة`,
   'steps.show': 'الخطوات', 'steps.hide': 'إخفاء الخطوات', 'steps.none': 'لا يتوفر حل خطوة بخطوة لهذا الإدخال',
   'steps.expand': 'فك الأقواس', 'steps.collect': 'جمع الحدود المتشابهة في كل طرف',
   'steps.move': 'نقل حدود {v} إلى اليسار والأعداد إلى اليمين', 'steps.combine': 'تجميع الحدود المتشابهة',
