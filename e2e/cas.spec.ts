@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, open, setMode, state, test } from './helpers';
+import { expect, open, setMode, state, test, waitForAutosave } from './helpers';
 
 const rowInput = (page: Page, i: number) => page.locator('.cas-row').nth(i).locator('input');
 /** The result line of row i (its text is kept in data-text; the value is drawn with KaTeX). */
@@ -39,7 +39,7 @@ test('acceptance examples give exact symbolic results', async ({ page }) => {
   await expect(page.locator('.cas-row').nth(1).locator('.steps-list li').first()).toBeVisible();
 
   // the rows are the app's own data and survive a reload (autosave)
-  await page.waitForTimeout(800);
+  await waitForAutosave(page);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expect(page.locator('.cas-rows')).toBeVisible();

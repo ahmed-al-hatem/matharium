@@ -98,3 +98,14 @@ export async function setLanguage(page: Page, lang: 'en' | 'ar') {
   await page.locator('#spanel-general select').first().selectOption(lang);
   await page.keyboard.press('Escape');
 }
+
+/**
+ * Wait until the autosave (src/io/fileio.ts, written 600 ms after the last change) holds the current project,
+ * so a reload right after restores it. Use instead of a fixed wait before `page.reload()`.
+ */
+export async function waitForAutosave(page: Page) {
+  await page.waitForFunction(() => {
+    const s = (window as any).__matharium.getState();
+    return localStorage.getItem('matharium.autosave') === JSON.stringify({ project: s.toFile(), fileName: s.fileName });
+  }, undefined, { timeout: 5000 });
+}

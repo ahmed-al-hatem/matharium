@@ -139,8 +139,7 @@ test('3D menu: projection and auto-rotate', async ({ page }) => {
   await page.keyboard.press('Escape');
   const shot = () => page.evaluate(() => (document.querySelector('.canvas-3d canvas') as HTMLCanvasElement).toDataURL());
   const a = await shot();
-  await page.waitForTimeout(400);
-  expect(await shot()).not.toBe(a); // the view keeps turning
+  await expect.poll(shot).not.toBe(a); // the view keeps turning
   expect(await page.evaluate(() => (window as any).__matharium.getState().autoRotate)).toBe(true);
 });
 

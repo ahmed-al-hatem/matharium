@@ -16,6 +16,8 @@ Updates download in the background; a *Reload* banner appears when a new version
 npm install
 npm run dev      # http://localhost:5173
 npm test         # unit tests (vitest)
+npm run coverage # unit tests with a coverage report in coverage/
+npm run lint     # ESLint (CI fails on errors, warnings are listed)
 npm run e2e      # Playwright: desktop, mobile and offline PWA checks
 npm run build    # production build in dist/
 ```
