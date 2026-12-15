@@ -371,6 +371,11 @@ html[dir='rtl'] .modal h2 { font-family: var(--font-ui-ar); }
 .field:disabled { opacity: .55; cursor: not-allowed; }
 select.field { font-family: inherit; font-size: 13px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+/* why a project file could not be opened (FileErrorDialog) */
+.file-error-intro { margin: 0 0 10px; }
+.file-error-list { margin: 0; padding-inline-start: 22px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.file-error-more { list-style: none; color: var(--text-muted-axes); }
+.file-error-note { margin: 14px 0 0; color: var(--text-muted-axes); font-size: 13px; }
 .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; }
 .help-grid code { font-family: var(--font-math); color: var(--text-highlight); font-size: 15px; direction: ltr; display: block; cursor: pointer; padding: 2px 0; }
 .help-grid code:hover { color: var(--accent-blue); }

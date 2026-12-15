@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { addInput, downloadBytes, downloadText, drawerAction, expect, open, showPanel, state, test, waitForAutosave } from './helpers';
+import { basename, join } from 'node:path';
+import { addInput, downloadBytes, downloadText, drawerAction, expect, open, setLanguage, showPanel, state, test, waitForAutosave } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // force the download / <input type=file> fallbacks so automation can drive them
@@ -40,6 +40,60 @@ test('rejects a file that is not a project', async ({ page }) => {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), drawerAction(page, 'Open…')]);
   await chooser.setFiles(file);
   await expect(page.locator('.toast')).toHaveText('Not a valid Matharium file');
+});
+
+test('a broken project file says what is wrong in it, and the work stays open', async ({ page }) => {
+  await addInput(page, 'f(x) = x^2');
+  const file = join(tmpdir(), `broken-${Date.now()}.mth`);
+  await writeFile(file, JSON.stringify({
+    app: 'matharium', version: 7, mode: 'graphing',
+    objects: [
+      { id: 'a', name: 'A', input: 'A = (1, 2)', color: '#3282F6', visible: 'yes' },
+      { id: 'b', name: 'B', input: 'B = (0, 0)', visible: true },
+    ],
+    sheet: { A1: 5 },
+  }));
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), drawerAction(page, 'Open…')]);
+  await chooser.setFiles(file);
+  await expect(page.locator('.toast')).toHaveText('Not a valid Matharium file');
+  const dialog = page.getByRole('dialog', { name: 'Could not open the file' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.file-error-intro')).toHaveText(`Matharium cannot open “${basename(file)}”:`);
+  await expect(dialog.locator('.file-error-list li')).toHaveText([
+    'objects[0].visible (object A): should be true or false, but it is "yes"',
+    'objects[1] (object B): “color” is missing',
+    'sheet.A1: should be text, but it is 5',
+  ]);
+  expect((await state(page)).objects.map((o) => o.input)).toEqual(['f(x) = x^2']);
+  await dialog.locator('.modal-actions button').click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.file-name')).not.toHaveText(basename(file));
+});
+
+test('in Arabic, a file from a newer Matharium is refused with its version', async ({ page }) => {
+  await setLanguage(page, 'ar');
+  const file = join(tmpdir(), `newer-${Date.now()}.mth`);
+  await writeFile(file, JSON.stringify({ app: 'matharium', version: 99, objects: [] }));
+  await page.getByRole('button', { name: 'القائمة', exact: true }).click();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.drawer button', { hasText: 'فتح…' }).first().click()]);
+  await chooser.setFiles(file);
+  await expect(page.locator('.toast')).toHaveText('ليس ملف Matharium صالحًا');
+  const dialog = page.getByRole('dialog', { name: 'تعذّر فتح الملف' });
+  await expect(dialog.locator('.file-error-list li')).toHaveCount(1);
+  await expect(dialog.locator('.file-error-list li')).toContainText('حُفظ هذا الملف بإصدار أحدث من Matharium (إصدار الملف 99');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('a broken share link says what is wrong instead of opening', async ({ page }) => {
+  const data = Buffer.from(JSON.stringify({ app: 'matharium', version: 7, objects: 5 })).toString('base64');
+  await page.goto(`/?shared#p=${data}`); // a new path or query loads the page again; a hash alone would not
+  await page.waitForFunction(() => !!(window as any).__matharium);
+  const dialog = page.getByRole('dialog', { name: 'Could not open the file' });
+  await expect(dialog.locator('.file-error-intro')).toHaveText('Matharium cannot open the shared link:');
+  await expect(dialog.locator('.file-error-list li')).toHaveText(['objects: should be a list [ … ], but it is 5']);
+  expect(await page.evaluate(() => location.hash)).toBe('#/graphing'); // the broken data leaves the URL
+  expect((await state(page)).objects).toEqual([]);
 });
 
 test('imports CSV into the spreadsheet', async ({ page }) => {
