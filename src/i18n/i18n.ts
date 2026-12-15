@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useStore } from '../store/project';
+import { localizeNumerals, numeralsOf, type Numerals } from './numerals';
 
 const en: Record<string, string> = {
   'app.graphing.title': 'Graphing Calculator', 'app.graphing.short': 'Graphing', 'app.graphing.desc': 'Graph functions, solve equations, plot data',
@@ -110,6 +111,7 @@ const en: Record<string, string> = {
   'tab.general': 'General', 'tab.graphics': 'Graphics', 'tab.3d': '3D Graphics',
   rounding: 'Rounding', roundingKind: 'Rounding kind', 'round.decimals': 'decimal places', 'round.sig': 'significant figures',
   angleUnit: 'Angle unit', 'angle.rad': 'Radians', 'angle.deg': 'Degrees (°)', fontSize: 'Font size',
+  numerals: 'Digits', 'numerals.latin': '0 1 2 3 (Western)', 'numerals.arabic': '٠ ١ ٢ ٣ (Arabic-Indic)',
   'labels.auto': 'Automatic', 'labels.points': 'Points only', 'labels.all': 'All objects', 'labels.none': 'No objects',
   gridType: 'Grid type', 'gridType.majorMinor': 'Major and minor gridlines', 'gridType.major': 'Major gridlines only',
   'gridType.polar': 'Polar', 'gridType.isometric': 'Isometric', 'gridType.dots': 'Dots',
@@ -274,7 +276,7 @@ const ar: Record<string, string> = {
   'app.cas.title': 'حاسبة الجبر الرمزي', 'app.cas.short': 'الجبر الرمزي', 'app.cas.desc': 'بسّط وحلّل وحُلّ واشتقّ رمزيًا',
   'app.probability.title': 'حاسبة الاحتمالات', 'app.probability.short': 'الاحتمالات', 'app.probability.desc': 'التوزيعات والاحتمالات والإحصاء',
   // الجبر الرمزي (الخطوة 7)
-  'cas.row': 'الصف {0}', 'cas.placeholder': 'أدخل أمرًا…  مثلًا Factor(x^4 - 1)',
+  'cas.row': 'الصف {0}', 'cas.placeholder': 'أدخل أمرًا…  مثلًا \u2066Factor(x^4 - 1)\u2069',
   'cas.deleteRow': 'حذف الصف {0}', 'cas.deleteRowShort': 'حذف الصف', 'cas.clear': 'مسح الكل', 'cas.clearConfirm': 'هل تريد مسح كل الصفوف؟',
   'cas.quick': 'طبّق على الصف الحالي', 'cas.quick.exact': 'نتيجة دقيقة', 'cas.quick.approx': 'نتيجة عددية',
   'cas.quick.solve': 'حل', 'cas.quick.factor': 'تحليل', 'cas.quick.expand': 'فك',
@@ -375,6 +377,7 @@ const ar: Record<string, string> = {
   'tab.general': 'عام', 'tab.graphics': 'الرسم', 'tab.3d': 'الرسم ثلاثي الأبعاد',
   rounding: 'التقريب', roundingKind: 'نوع التقريب', 'round.decimals': 'منازل عشرية', 'round.sig': 'أرقام معنوية',
   angleUnit: 'وحدة الزاوية', 'angle.rad': 'راديان', 'angle.deg': 'درجات (°)', fontSize: 'حجم الخط',
+  numerals: 'شكل الأرقام', 'numerals.latin': '0 1 2 3 (الأرقام الغربية)', 'numerals.arabic': '٠ ١ ٢ ٣ (الأرقام المشرقية)',
   'labels.auto': 'تلقائي', 'labels.points': 'النقاط فقط', 'labels.all': 'كل الكائنات', 'labels.none': 'لا شيء',
   gridType: 'نوع الشبكة', 'gridType.majorMinor': 'خطوط رئيسية وفرعية', 'gridType.major': 'خطوط رئيسية فقط',
   'gridType.polar': 'قطبية', 'gridType.isometric': 'متساوية القياس', 'gridType.dots': 'نقاط',
@@ -534,4 +537,15 @@ export function translate(lang: 'en' | 'ar', key: string) {
 export function useT() {
   const lang = useStore((s) => s.settings.lang);
   return useCallback((key: string) => translate(lang, key), [lang]);
+}
+
+/** The digit style in effect (see numeralsOf: Arabic-Indic digits only in the Arabic interface). */
+export function useNumerals(): Numerals {
+  return useStore((s) => numeralsOf(s.settings));
+}
+
+/** A function that shows a formatted number or result line in the chosen digit style (display only). */
+export function useNum() {
+  const numerals = useNumerals();
+  return useCallback((s: string) => localizeNumerals(s, numerals), [numerals]);
 }

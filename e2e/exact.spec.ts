@@ -46,7 +46,8 @@ test('Factor from the keyboard shows the factored form and plots a function', as
   await input.click();
   await page.locator('.kb-tabs button', { hasText: 'f(x)' }).click();
   await page.locator('.key', { hasText: /^Factor$/ }).click();
-  await expect(input).toHaveValue('Factor()');
+  // the key inserts the command's syntax with its placeholder selected, like autocomplete
+  await expect(input).toHaveValue('Factor(<Expression>)');
   await input.fill('Factor(x^3 - 6x^2 + 11x - 6)');
   await input.press('Enter');
   await expect(value(page)).toHaveText('= (x − 1)(x − 2)(x − 3)');

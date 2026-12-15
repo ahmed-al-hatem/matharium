@@ -88,7 +88,7 @@ describe('Arabic letters and command names', () => {
     expect(normalize('حل (x = 1)')).toBe('Solve (x = 1)');
     expect(normalize('مشتقة(x^3) + تكامل(x)')).toBe('Derivative(x^3) + Integral(x)');
     expect(normalize('حلx(1)')).toBe('حلx(1)');
-    expect(last('بسط(x + x)').display).toBe('= 2 * x');
+    expect(last('بسط(x + x)').display).toBe('= 2x');
   });
 
   it('every alias names a real command and none is shared', () => {

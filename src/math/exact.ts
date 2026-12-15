@@ -83,10 +83,20 @@ export function surd(a: number, b: number, n: number, c: number): Exact {
   return { value, text: minus(c === 1 ? num : `(${num})/${c}`), tex: c === 1 ? numTex : `\\frac{${numTex}}{${c}}` };
 }
 
-/** rationalApprox with the tolerance relative to v, and never 0 for a v that is not 0 (1e-10 is not 0/1). */
+/**
+ * The most digits (|p|·q) a fraction p/q may carry to be believed. The match is checked to about 10 significant
+ * digits (TOL), and some fraction with |p|·q ≈ N lies that close to a random number with a chance of about N·TOL,
+ * so only fractions much shorter than the check count: e²⁰ = 485165195.40978974 is not 2425825977/5.
+ */
+const MAX_DIGITS = 1e7;
+
+/**
+ * rationalApprox with the tolerance relative to v, never 0 for a v that is not 0 (1e-10 is not 0/1), and only a
+ * fraction short enough to be told from chance (MAX_DIGITS).
+ */
 function nonZeroApprox(v: number, maxDen: number): [number, number] | null {
   const r = rationalApprox(v, maxDen);
-  return r && r[0] !== 0 && Math.abs(r[0] / r[1] - v) <= TOL * Math.abs(v) ? r : null;
+  return r && r[0] !== 0 && Math.abs(r[0] / r[1] - v) <= TOL * Math.abs(v) && Math.abs(r[0]) * r[1] <= MAX_DIGITS ? r : null;
 }
 
 /**
@@ -97,7 +107,8 @@ function nonZeroApprox(v: number, maxDen: number): [number, number] | null {
 export function toExact(v: number): Exact | null {
   if (!Number.isFinite(v)) return null;
   if (v === 0) return ratExact(0, 1);
-  if (Math.abs(v) >= 1e9) return Number.isSafeInteger(v) ? ratExact(v, 1) : null;
+  if (Number.isSafeInteger(v)) return ratExact(v, 1);
+  if (Math.abs(v) >= 1e9) return null;
   const r = nonZeroApprox(v, 1000);
   if (r) return ratExact(r[0], r[1]);
   for (const n of SQUAREFREE) {

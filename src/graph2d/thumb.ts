@@ -22,7 +22,7 @@ export function drawThumb(canvas: HTMLCanvasElement, file: ProjectFile) {
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const { p, items } = thumbItems(file);
-  const settings: Settings = { ...migrateSettings(p.settings as Record<string, unknown> | undefined), digits: 2, lang: 'en' };
+  const settings: Settings = { ...migrateSettings(p.settings as Record<string, unknown> | undefined), digits: 2, lang: 'en', numerals: 'latin' };
   if (p.mode === '3d') { drawThumb3d(ctx, items.map((r) => (shown(r) ? { v: r.value, color: r.obj.color } : null)), W, H, settings.range3d); return; }
   const k = W / DESIGN_W;
   const view = { ...p.view, sx: p.view.sx * k * 1.6, sy: p.view.sy * k * 1.6 };

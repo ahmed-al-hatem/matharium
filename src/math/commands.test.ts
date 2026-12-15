@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMAND_TABLE, helpRows, nextPlaceholder, signature, suggest, template, type HelpGroup } from './commands';
+import { COMMAND_TABLE, hasPlaceholder, helpRows, nextPlaceholder, signature, suggest, template, type HelpGroup } from './commands';
 import { categorize } from './parser';
 import { evaluateAll } from './engine';
 import { paramOf, pointAt } from './geometry';
@@ -121,5 +121,19 @@ describe('points on objects', () => {
     for (const p of v.pts) expect(Math.hypot(p.x - 2, p.y)).toBeCloseTo(1, 9);
     const bad = evaluateAll([o('A = (1, 1)', 'A'), o('B = (2, 2)', 'B'), o('Locus(B, A)', 'k')]);
     expect(bad[2].error).toMatch(/point on an object/);
+  });
+});
+
+describe('placeholders', () => {
+  it('a repeatable argument shows as … and is left out of the template', () => {
+    expect(signature('GCD', ['expression', 'expression2', 'more'])).toBe('GCD( <Expression>, <Expression 2>, … )');
+    expect(template('GCD', ['expression', 'expression2', 'more']).text).toBe('GCD(<Expression>, <Expression 2>)');
+  });
+  it('only argument names are placeholders, so inequalities are not', () => {
+    expect(hasPlaceholder('Solve(<Equation>)')).toBe(true);
+    expect(hasPlaceholder(template('Circle', ['center', 'radius'], 'ar').text)).toBe(true);
+    expect(hasPlaceholder('x<y and y>2')).toBe(false);
+    expect(nextPlaceholder('x<y and y>2', 0)).toBeNull();
+    expect(nextPlaceholder('a<Center>b<Radius>', 3)).toEqual([10, 18]);
   });
 });

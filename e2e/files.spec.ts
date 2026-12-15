@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { addInput, downloadBytes, downloadText, drawerAction, expect, open, showPanel, state, test } from './helpers';
+import { addInput, downloadBytes, downloadText, drawerAction, expect, open, showPanel, state, test, waitForAutosave } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // force the download / <input type=file> fallbacks so automation can drive them
@@ -96,7 +96,7 @@ test('share link restores the project in a fresh browser', async ({ page, contex
 
 test('autosave restores the work after a reload', async ({ page }) => {
   await addInput(page, 'f(x) = x^3');
-  await page.waitForTimeout(900);
+  await waitForAutosave(page);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expect(page.locator('.alg-item')).toHaveCount(1);

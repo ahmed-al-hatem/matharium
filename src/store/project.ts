@@ -4,6 +4,7 @@ import { missingSymbols } from '../math/engine';
 import { legacyLogs } from '../math/compile';
 import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Vec3 } from '../math/types';
 import { APPS, isAppId, panelFor, type AppId } from '../apps/registry';
+import type { Numerals } from '../i18n/numerals';
 
 export const PALETTE = ['#E45B45', '#6DC4AA', '#E1B549', '#3282F6'];
 export const EXTRA_COLORS = ['#DCDCDC', '#B07CE8', '#E87CB0', '#8FCB5A'];
@@ -36,7 +37,11 @@ export interface Settings {
   axes3d: boolean; plane3d: boolean; grid3d: boolean; range3d: number; projection: Projection;
   /** A device preference (localStorage), not saved with the project. */
   lang: 'en' | 'ar';
+  /** Digits of displayed numbers in the Arabic interface (src/i18n/numerals.ts); a device preference like lang. */
+  numerals: Numerals;
 }
+/** Settings of the device, not of the project: kept in localStorage, never written to a file. */
+export type DevicePref = 'lang' | 'numerals';
 
 interface Snapshot { objects: MObj[]; sheet: Record<string, string> }
 
@@ -48,7 +53,7 @@ export interface Workspace {
 }
 
 export interface ProjectFile {
-  app: 'matharium'; version: 7; mode: Mode; view: View; settings: Omit<Settings, 'lang'>;
+  app: 'matharium'; version: 7; mode: Mode; view: View; settings: Omit<Settings, DevicePref>;
   objects: MObj[]; sheet: Record<string, string>; table: TableCfg;
   /** The current app's own state (see Workspace.data). */
   data?: unknown;
@@ -71,7 +76,7 @@ interface ParkedWorkspace extends Workspace { past: Snapshot[]; future: Snapshot
 export const DEFAULT_SETTINGS: Settings = {
   grid: true, axes: true, snap: true, axisLabels: { x: 'x', y: 'y' }, gridType: 'majorMinor',
   labels: 'auto', digits: 4, sigFigs: false, angle: 'rad', fontSize: 14, exact: true, showAux: false,
-  axes3d: true, plane3d: true, grid3d: true, range3d: 6, projection: 'perspective', lang: 'en',
+  axes3d: true, plane3d: true, grid3d: true, range3d: 6, projection: 'perspective', lang: 'en', numerals: 'latin',
 };
 
 /**
@@ -140,7 +145,7 @@ export const migrateMode = (m: unknown): Mode => (isAppId(m) ? m : 'graphing');
 export const migrateData = (mode: Mode, raw: unknown): unknown => (raw === undefined ? undefined : APPS[mode].migrateData?.(raw));
 
 /** Bring settings from any file version up to the current one. */
-export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<Settings, 'lang'> {
+export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<Settings, DevicePref> {
   const r = { ...(raw ?? {}) } as Record<string, unknown>;
   if (typeof r.labels === 'boolean') r.labels = r.labels ? 'all' : 'none';
   if (r.axes3d === undefined && typeof r.axes === 'boolean') r.axes3d = r.axes;
@@ -150,7 +155,7 @@ export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<
   delete r.polarGrid;
   if (!GRID_TYPES.includes(r.gridType as GridType)) delete r.gridType;
   if (!PROJECTIONS.includes(r.projection as Projection)) delete r.projection;
-  const { lang: _lang, ...rest } = { ...DEFAULT_SETTINGS, ...r } as Settings;
+  const { lang: _lang, numerals: _numerals, ...rest } = { ...DEFAULT_SETTINGS, ...r } as Settings;
   return rest;
 }
 
@@ -530,7 +535,7 @@ export const useStore = create<State>((set, get) => {
         sheet: p.sheet ?? {},
         view: p.view ?? { ...DEFAULT_VIEW },
         data: migrateData(mode, p.data),
-        settings: { ...migrateSettings(p.settings as Record<string, unknown> | undefined), lang: get().settings.lang },
+        settings: { ...migrateSettings(p.settings as Record<string, unknown> | undefined), lang: get().settings.lang, numerals: get().settings.numerals },
         table: p.table ?? get().table,
         workspaces: Object.fromEntries(Object.entries(p.workspaces ?? {})
           .filter(([m, w]) => isAppId(m) && m !== mode && w)
@@ -557,7 +562,7 @@ export const useStore = create<State>((set, get) => {
       const workspaces = Object.fromEntries(Object.entries(s.workspaces)
         .filter(([, w]) => w.objects.length || Object.keys(w.sheet).length || w.data !== undefined)
         .map(([m, w]) => [m, { objects: w.objects, sheet: w.sheet, view: w.view, table: w.table, ...(w.data !== undefined ? { data: w.data } : {}) }]));
-      const { lang: _lang, ...settings } = s.settings;
+      const { lang: _lang, numerals: _numerals, ...settings } = s.settings;
       return {
         app: 'matharium', version: FILE_VERSION, mode: s.mode, view: s.view, settings, objects: s.objects, sheet: s.sheet, table: s.table,
         ...(s.data !== undefined ? { data: s.data } : {}),

@@ -7,6 +7,7 @@ import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
+import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas';
 
 /**
  * The CAS evaluator. Rows run top to bottom: `$n` is the result of row n, `$` the result of the row above,
@@ -542,7 +543,7 @@ function definite(node: MathNode, v: string, a: string, b: string, digits: numbe
     const F = antiderivative(node, v);
     return value(nstr(`simplify((${sub(nstr(`(${F})`), b)})-(${sub(F, a)}))`), digits);
   }
-  let F: string | null = null;
+  let F: string | null;
   try { F = antiderivative(node, v); } catch { F = null; }
   if (check.status !== 'ok') {
     const at = check.at ?? [];
@@ -637,7 +638,8 @@ function listResult(vals: string[]): CasResult {
   return { kind: 'value', text: `{${ps.map((p) => p.text).join(', ')}}`, tex: `\\left\\{${ps.map((p) => p.tex).join(', ')}\\right\\}` };
 }
 
-const COMMANDS: Record<string, Handler> = {
+/** The handlers of the CAS commands, by lower-case name; their names and syntaxes are in CAS_COMMAND_SPECS. */
+const HANDLERS: Record<string, Handler> = {
   simplify(args, { digits }) {
     argCount('Simplify', args, 1);
     return value(nstr(`simplify(${toEngine(exprOf(args[0]))})`), digits);
@@ -658,6 +660,13 @@ const COMMANDS: Record<string, Handler> = {
     return res;
   },
   solve(args, { digits }) {
+    // Solve(x + y = 3, x - y = 1[, x, y]) as in Graphing: the equations without braces are Solve({…}[, {…}])
+    if (args.length >= 2 && args[1].eq) {
+      const firstVar = args.findIndex((a) => !a.eq);
+      if (firstVar !== -1 && args.slice(firstVar).some((a) => a.eq)) throw new CasError('args', 'Solve');
+      const eqArgs = args.filter((a) => a.eq), vArgs = args.filter((a) => !a.eq);
+      args = [{ src: '', list: eqArgs }, ...(vArgs.length ? [vArgs.length === 1 ? vArgs[0] : { src: '', list: vArgs }] : [])];
+    }
     argCount('Solve', args, 1, 2);
     const [eqs, vars] = args;
     if (eqs.list) {
@@ -698,8 +707,11 @@ const COMMANDS: Record<string, Handler> = {
   derivative(args, { digits }) {
     argCount('Derivative', args, 1, 3);
     const node = exprOf(args[0]);
-    const v = varArg(args[1], symbolsOf(node));
-    const n = args[2] ? Number(toEngine(exprOf(args[2]))) : 1;
+    // Derivative(f, 2) as in Graphing: a number in second place is the order
+    const orderOnly = args.length === 2 && !!(args[1].node as any)?.isConstantNode;
+    const v = varArg(orderOnly ? undefined : args[1], symbolsOf(node));
+    const order = orderOnly ? args[1] : args[2];
+    const n = order ? Number(toEngine(exprOf(order))) : 1;
     if (!Number.isInteger(n) || n < 1 || n > 20) throw new CasError('notInt');
     const out = nstr(`diff(${toEngine(node)},${v},${n})`);
     const res = value(nstr(`simplify(${out})`).length < out.length ? nstr(`simplify(${out})`) : out, digits);
@@ -707,8 +719,10 @@ const COMMANDS: Record<string, Handler> = {
     return res;
   },
   integral(args, { digits }) {
-    if (args.length !== 1 && args.length !== 2 && args.length !== 4) throw new CasError('args', 'Integral');
+    argCount('Integral', args, 1, 4);
     const node = exprOf(args[0]);
+    // Integral(f, a, b) as in Graphing: the bounds without the variable, which is the expression's own
+    if (args.length === 3) return definite(node, varArg(undefined, symbolsOf(node)), toEngine(exprOf(args[1])), toEngine(exprOf(args[2])), digits);
     const v = varArg(args[1], symbolsOf(node));
     if (args.length === 4) return definite(node, v, toEngine(exprOf(args[2])), toEngine(exprOf(args[3])), digits);
     return value(antiderivative(node, v), digits);
@@ -811,6 +825,20 @@ const COMMANDS: Record<string, Handler> = {
     return { kind: 'bool', bool: p, text: String(p), tex: `\\text{${p}}` };
   },
 };
+
+/** A CAS command: its name and syntaxes (src/math/commands/cas.ts) with its handler. */
+export interface CasCommand extends CasCommandSpec { run: Handler }
+
+/** The CAS commands, each with its handler; a spec without a handler or a handler without a spec fails here. */
+export const CAS_REGISTRY: CasCommand[] = CAS_COMMAND_SPECS.map((c) => {
+  const run = HANDLERS[c.name.toLowerCase()];
+  if (!run) throw new Error(`CAS command ${c.name} has no handler`);
+  return { ...c, run };
+});
+for (const k of Object.keys(HANDLERS)) if (!CAS_COMMAND_SPECS.some((c) => c.name.toLowerCase() === k)) throw new Error(`CAS handler ${k} has no spec`);
+
+/** The commands, by lower-case name (the CAS reads command names in any case). */
+const COMMANDS = new Map(CAS_REGISTRY.map((c) => [c.name.toLowerCase(), c.run]));
 
 function gcdLcm(fn: 'gcd' | 'lcm', args: Arg[], digits: number): CasResult {
   const xs = args.flatMap((a) => a.list ?? [a]).map((a) => toEngine(exprOf(a)));
@@ -932,12 +960,12 @@ function run(s: Session, index: number, raw: string, digits: number): CasResult 
 function evaluateExpr(s: Session, input: string, digits: number): CasResult {
   const cmd = commandOf(input);
   if (cmd && /^[A-Z]/.test(cmd.name)) {
-    const h = COMMANDS[cmd.name.toLowerCase()];
+    const h = COMMANDS.get(cmd.name.toLowerCase());
     if (!h) throw new CasError('unknownCmd', cmd.name);
     return h(cmd.args.map((a) => readArg(a, s.defs)), { digits });
   }
-  if (cmd && COMMANDS[cmd.name.toLowerCase()] && !KNOWN_FN.has(cmd.name) && !s.defs.has(cmd.name)) {
-    return COMMANDS[cmd.name.toLowerCase()](cmd.args.map((a) => readArg(a, s.defs)), { digits });
+  if (cmd && COMMANDS.has(cmd.name.toLowerCase()) && !KNOWN_FN.has(cmd.name) && !s.defs.has(cmd.name)) {
+    return COMMANDS.get(cmd.name.toLowerCase())!(cmd.args.map((a) => readArg(a, s.defs)), { digits });
   }
   const a = readArg(input, s.defs);
   if (a.list) {

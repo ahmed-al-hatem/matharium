@@ -5,6 +5,7 @@ import {
 import { defaultParams, type DistState, type ProbData } from './data';
 import { DistPlot } from './DistPlot';
 import { fmtNum, fmtProb, NumField } from './NumField';
+import { useNum } from '../../i18n/i18n';
 
 type T = (key: string) => string;
 type Update = (f: (d: ProbData) => ProbData) => void;
@@ -33,6 +34,7 @@ const MODES: { id: ProbMode; icon: string }[] = [
 ];
 
 export function DistributionTab({ data, update, t }: { data: ProbData; update: Update; t: T }) {
+  const num = useNum();
   const s = data.dist;
   const params = s.params[s.id] ?? defaultParams(s.id);
   const defs = PARAMS[s.id];
@@ -144,7 +146,7 @@ export function DistributionTab({ data, update, t }: { data: ProbData; update: U
           <span className="pp-p">)</span>
           <span className="pp-op">=</span>
           {s.mode === 'interval' ? (
-            <output className="pp-prob" aria-label={t('prob.probability')}>{dist ? fmtProb(p, digits) : '—'}</output>
+            <output className="pp-prob" aria-label={t('prob.probability')}>{dist ? num(fmtProb(p, digits)) : '—'}</output>
           ) : (
             <NumField className="field pp-prob" value={p} format={(v) => fmtProb(v, digits)} valid={(v) => v >= 0 && v <= 1}
               onValue={onProb} aria-label={t('prob.probability')} title={t('prob.inverseHint')} />
@@ -164,7 +166,7 @@ export function DistributionTab({ data, update, t }: { data: ProbData; update: U
         </div>
         {dist && (
           <p className="pp-moments muted" dir="ltr">
-            μ = {Number.isFinite(dist.mean) ? fmtNum(dist.mean, 4) : '—'} &nbsp; σ = {Number.isFinite(dist.variance) ? fmtNum(Math.sqrt(dist.variance), 4) : '—'}
+            μ = {Number.isFinite(dist.mean) ? num(fmtNum(dist.mean, 4)) : '—'} &nbsp; σ = {Number.isFinite(dist.variance) ? num(fmtNum(Math.sqrt(dist.variance), 4)) : '—'}
           </p>
         )}
       </div>
@@ -183,6 +185,7 @@ export function DistributionTab({ data, update, t }: { data: ProbData; update: U
 const MAX_ROWS = 400;
 
 function PmfTable({ dist, range, shade, digits, t }: { dist: Dist; range: [number, number]; shade: [number, number][]; digits: number; t: T }) {
+  const num = useNum();
   const rows: number[] = [];
   for (let k = Math.ceil(range[0]); k <= range[1] && rows.length < MAX_ROWS; k++) rows.push(k);
   return (
@@ -192,7 +195,7 @@ function PmfTable({ dist, range, shade, digits, t }: { dist: Dist; range: [numbe
         <tbody>
           {rows.map((k) => (
             <tr key={k} className={shade.some(([a, b]) => k >= a - 1e-9 && k <= b + 1e-9) ? 'on' : ''}>
-              <td>{k}</td><td>{fmtProb(dist.pdf(k), digits)}</td><td>{fmtProb(dist.cdf(k), digits)}</td>
+              <td>{num(String(k))}</td><td>{num(fmtProb(dist.pdf(k), digits))}</td><td>{num(fmtProb(dist.cdf(k), digits))}</td>
             </tr>
           ))}
         </tbody>
