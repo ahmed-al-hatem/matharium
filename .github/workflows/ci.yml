@@ -53,7 +53,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: read
       pages: write
@@ -74,6 +74,8 @@ jobs:
 
       - run: npm ci
 
+      # GitHub Pages serves this mirror under /matharium/. The official site,
+      # https://matharium.ahmadhatem.dev, is deployed by Vercel from the root ("/").
       - name: Build for /matharium/
         run: npm run build
         env:
@@ -87,3 +89,42 @@ jobs:
 
       - id: deployment
         uses: actions/deploy-pages@v5
+
+      # the deployed site answers: the page, a hashed JS asset it references, the manifest and the
+      # service worker all return 200 (retried while the Pages CDN picks up the new deploy)
+      - name: Smoke-test the deployed site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          url="${PAGE_URL%/}/"
+          origin="$(printf '%s' "$url" | grep -oE '^https?://[^/]+')"
+          # resolve a reference from index.html the way the browser does
+          resolve() {
+            case "$1" in
+              http://*|https://*) printf '%s' "$1" ;;
+              /*) printf '%s%s' "$origin" "$1" ;;
+              *) printf '%s%s' "$url" "${1#./}" ;;
+            esac
+          }
+          check() {
+            for i in 1 2 3 4 5 6 7 8; do
+              code="$(curl -sS -o /dev/null -w '%{http_code}' "$1" || true)"
+              if [ "$code" = 200 ]; then echo "200 $1"; return 0; fi
+              echo "attempt $i: $code $1"; sleep 15
+            done
+            echo "::error::$1 did not return 200"; return 1
+          }
+          check "$url"
+          html=""
+          for i in 1 2 3 4 5 6 7 8; do
+            html="$(curl -fsS "${url}?smoke=${GITHUB_RUN_ID}" || true)"
+            js="$(printf '%s' "$html" | grep -oE 'src="[^"]*assets/[^"]+\.js"' | head -n1 | sed -E 's/^src="(.*)"$/\1/' || true)"
+            manifest="$(printf '%s' "$html" | grep -oE 'href="[^"]*manifest\.webmanifest"' | head -n1 | sed -E 's/^href="(.*)"$/\1/' || true)"
+            if [ -n "$js" ] && [ -n "$manifest" ]; then break; fi
+            echo "attempt $i: index.html has no script or manifest link yet"; sleep 15
+          done
+          if [ -z "$js" ] || [ -z "$manifest" ]; then echo "::error::index.html has no hashed script or manifest link"; exit 1; fi
+          check "$(resolve "$js")"
+          check "$(resolve "$manifest")"
+          check "${url}sw.js"

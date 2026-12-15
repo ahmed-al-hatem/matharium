@@ -269,8 +269,33 @@ describe('Factor steps', () => {
     const s = check('x^2 + 1');
     expect(s.map((x) => x.note)).toEqual(['steps.irreducibleQuad']);
   });
+  it('x⁴ + 4: complete the square, then a difference of squares', () => {
+    const s = check('x^4 + 4');
+    expect(s.map((x) => x.note)).toEqual(['steps.completeSquare', 'steps.diffSquares', 'steps.irreducibleQuad', 'steps.irreducibleQuad']);
+    expect(s[0].tex).toBe('x^{4}+4 = \\left(x^{2}+2\\right)^{2} - \\left(2x\\right)^{2}');
+    expect(formatNote(s[0], (k) => translate('en', k))).toBe('Complete the square: x⁴ + 4 = (x² + 2)² − (2x)², a difference of squares');
+    expect(s.some((x) => x.note === 'steps.irreducible')).toBe(false);
+  });
+  it('x⁴ + 64 and x⁴ + x² + 1 also complete the square', () => {
+    expect(check('x^4 + 64').map((x) => x.note).slice(0, 2)).toEqual(['steps.completeSquare', 'steps.diffSquares']);
+    const s = check('x^4 + x^2 + 1');
+    expect(s.map((x) => x.note).slice(0, 2)).toEqual(['steps.completeSquare', 'steps.diffSquares']);
+    expect(formatNote(s[0], (k) => translate('en', k))).toContain('(x² + 1)² − (x)²');
+  });
+  it('x⁴ − 5x² + 6: a quadratic in x²', () => {
+    const s = check('x^4 - 5x^2 + 6');
+    expect(s.map((x) => x.note)).toEqual(['steps.biquadratic', 'steps.irreducibleQuad', 'steps.irreducibleQuad']);
+  });
+  it('x⁵ + x + 1: a quadratic factor found by search, then an irreducible cubic', () => {
+    const s = check('x^5 + x + 1');
+    expect(s.map((x) => x.note)).toEqual(['steps.factorFound', 'steps.irreducibleQuad', 'steps.irreducibleCubic']);
+  });
+  it('x⁴ + 1 and x² + 1 are proven irreducible', () => {
+    expect(check('x^4 + 1').map((x) => x.note)).toEqual(['steps.irreducible']);
+    expect(check('x^2 + 1').map((x) => x.note)).toEqual(['steps.irreducibleQuad']);
+  });
   it.each([
-    'x^4 - 16', 'x^3 - x', '6x^2 + x - 2', 'x^4 - 5x^2 + 4', '3x^3 - 12x', 'x^5 - x', 'x^2 - 2', '4x^2 - 12x + 9', 'x^3 + 1',
+    'x^4 - 16', 'x^3 - x', 'x^6 + 1', 'x^6 - 1', '2x^4 + 8', '(x - 1)(x^4 + 4)', '4x^4 + 1', '6x^2 + x - 2', 'x^4 - 5x^2 + 4', '3x^3 - 12x', 'x^5 - x', 'x^2 - 2', '4x^2 - 12x + 9', 'x^3 + 1',
     '2x^3 - 3x^2 - 3x + 2', 'x + 1', 'x^3 - 2', 'x^2/2 - 1/2', '-x^2 + 1',
   ])('%s', (src) => { check(src); });
 });
@@ -286,7 +311,8 @@ describe('notes', () => {
     const keys = new Set<string>();
     const all = [s, solve('x^3 - 6x^2 + 11x - 6 = 0'), solve('2x^2 - 3x - 1'), solve('x^2 + 1'), d, derivativeSteps(parseExpr('x^2 sin(x) + ln(x)/x + 2^x + tan(x) + sqrt(x) + atan(x) + asin(x) + acos(x) + log10(x) + exp(x)'))!,
       systemSteps([sides('x + y = 3'), sides('x - y = 1')])!, systemSteps([sides('2x + y = 7'), sides('3x - 2y = 7')])!,
-      systemSteps([sides('2x + 3y = 12'), sides('3x + 5y = 19')])!, factorSteps(polyCoefficients(parseExpr('2x^3 - 8x'))!)!];
+      systemSteps([sides('2x + 3y = 12'), sides('3x + 5y = 19')])!, factorSteps(polyCoefficients(parseExpr('2x^3 - 8x'))!)!,
+      ...['x^4 + 4', 'x^4 - 5x^2 + 6', 'x^5 + x + 1', 'x^4 + 1'].map((f) => factorSteps(polyCoefficients(parseExpr(f))!)!)];
     for (const st of all) for (const x of st) { keys.add(x.note); for (const a of Object.values(x.args ?? {})) if (Array.isArray(a)) a.forEach((k) => keys.add(k)); }
     for (const k of keys) {
       expect(translate('en', k), k).not.toBe(k);

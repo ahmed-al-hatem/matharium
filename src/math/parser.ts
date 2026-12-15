@@ -1,14 +1,46 @@
 import type { RelOp } from './types';
-import { COMMAND_TABLE, commandCategory } from './commands';
+import { COMMAND_BY_ARABIC, COMMAND_TABLE, commandCategory } from './commands';
+import { AR_LETTER, arabicMath } from './arabic';
 
 /** Convert keyboard / pretty symbols into parser-friendly ASCII. Quoted strings are left as typed. */
 export function normalize(s: string): string {
   return s.split(/("(?:[^"\\]|\\.)*")/).map((part, i) => (i % 2 ? part : normalizeExpr(part))).join('').trim();
 }
 
+/** An Arabic command name used as a command: a whole word followed by "(", e.g. حل( → Solve(. */
+const ALIAS_RE = new RegExp(
+  `(^|[^${AR_LETTER}])(${[...COMMAND_BY_ARABIC.keys()].sort((a, b) => b.length - a.length).join('|')})(?=\\s*\\()`, 'g');
+
+/**
+ * √16, √x, √f(x) and 2√x mean √(16), √(x), √(f(x)) and 2√(x): a bare √ takes the one number, name or
+ * call that follows it (√2x is √(2)·x). √(…) is left as typed. The Scientific app reads √ the same way.
+ */
+export function rootOperands(s: string): string {
+  let out = '';
+  for (let i = 0; i < s.length; i++) {
+    out += s[i];
+    if (s[i] !== '√') continue;
+    let j = i + 1;
+    while (s[j] === ' ') j++;
+    if (s[j] === '(' || j >= s.length) continue;
+    const m = /^(?:\d+\.?\d*|\.\d+|[A-Za-zπθ]\w*)/.exec(s.slice(j));
+    if (!m) continue;
+    let end = j + m[0].length;
+    if (/[A-Za-z]/.test(m[0][0]) && s[end] === '(') {
+      for (let depth = 0; end < s.length; end++) {
+        if (s[end] === '(') depth++;
+        else if (s[end] === ')' && --depth === 0) { end++; break; }
+      }
+    }
+    out += `(${s.slice(j, end)})`;
+    i = end - 1;
+  }
+  return out;
+}
+
 function normalizeExpr(s: string): string {
-  return s
-    .replace(/[⁦-⁩]/g, '')
+  s = arabicMath(s.replace(/[⁦-⁩]/g, '')).replace(ALIAS_RE, (_m, pre: string, a: string) => pre + COMMAND_BY_ARABIC.get(a));
+  return rootOperands(s)
     .replace(/π/g, 'pi')
     .replace(/[×·⋅∙]/g, '*')
     .replace(/÷/g, '/')
