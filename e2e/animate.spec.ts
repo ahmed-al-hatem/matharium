@@ -68,6 +68,7 @@ test('a slider at ×2 animates, and stopping adds a single undo step', async ({ 
 
   await page.locator('.play-btn').click();
   await expect(page.locator('.play-btn')).toHaveAttribute('aria-label', 'Pause');
+  // kept as a fixed wait on purpose: the check below is about how far the slider moves in a given time (its speed)
   await page.waitForTimeout(600);
   const v1 = await sliderValue(page, 'a');
   // ×2: 10 units per 2 s, so about 3 units in 0.6 s
@@ -144,6 +145,7 @@ test('recording can be stopped with the button, also in 3D', async ({ page }) =>
   await addInput(page, 'P = (a, 1, 2)');
   await drawerAction(page, 'Record video (WebM)');
   await expect(page.locator('.rec-badge')).toBeVisible();
+  // kept as a fixed wait on purpose: let the recorder capture some frames before it is stopped
   await page.waitForTimeout(700);
   const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('.rec-badge button').click()]);
   expect((await downloadBytes(dl)).subarray(0, 4).toString('hex')).toBe('1a45dfa3');

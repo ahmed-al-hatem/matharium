@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, open, setMode, state, test } from './helpers';
+import { expect, open, setMode, state, test, waitForAutosave } from './helpers';
 
 const rowInput = (page: Page, i: number) => page.locator('.sci-row').nth(i).locator('input');
 const results = (page: Page) => page.locator('.sci-row .sci-value');
@@ -42,7 +42,7 @@ test('editing an earlier row updates the rows after it (ans and variables)', asy
   await expect(results(page)).toHaveText(['7', '14', '15']);
 
   // the history is the app's own data and survives a reload (autosave)
-  await page.waitForTimeout(800);
+  await waitForAutosave(page);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expect(page.locator('.sci-rows')).toBeVisible();

@@ -35,10 +35,11 @@ test('phone: a long press on the graph opens its menu', async ({ page }) => {
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await page.waitForTimeout(650);
+  // the menu opens while the finger is still down (a 500 ms timer in ContextMenu.tsx)
   await expect(page.locator('.ctx-menu')).toBeVisible();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  // lifting the finger does not pick the item under it, and a quick tap right after still works
+  // lifting the finger does not pick the item under it, and a quick tap right after still works.
+  // Kept as a short fixed wait: it gives a stray click from the lift time to land, and nothing visible changes if all is well
   await page.waitForTimeout(50);
   await expect(page.locator('.ctx-menu')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__matharium.getState().settings.axes)).toBe(true);
@@ -105,7 +106,8 @@ test('phone: a long press on an algebra row opens the object menu and its proper
   const x = row.x + row.width / 2, y = row.y + row.height / 2;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await page.waitForTimeout(650);
+  // hold until the long press has opened the menu, then lift
+  await expect(page.getByRole('menuitem', { name: 'Settings…' })).toBeVisible();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.getByRole('menuitem', { name: 'Settings…' }).tap();
   const panel = page.getByRole('dialog', { name: 'Object properties' });
