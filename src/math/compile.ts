@@ -100,6 +100,7 @@ export const H = {
   sec: (x: number) => 1 / Math.cos(x),
   csc: (x: number) => 1 / Math.sin(x),
   cot: (x: number) => 1 / Math.tan(x),
+  // natural with one argument, as in mathjs (a log the user typed is log10 by now: see userLogs)
   log: (x: number, b?: number) => (b === undefined ? Math.log(x) : Math.log(x) / Math.log(b)),
   nthRoot: (x: number, n = 2) => pow(x, 1 / n),
   mod: (a: number, b: number) => ((a % b) + b) % b,
@@ -117,7 +118,52 @@ export function isKnownName(name: string, scope: Scope) {
   return name in BUILTIN_CONST || name in MATH_FN || HELPER_FN.has(name) || name in scope;
 }
 
-/** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x). */
+/**
+ * The user's logarithms: `log(x)` is the base-10 logarithm, as in Arab school curricula; `ln(x)` is the natural one and
+ * `log(x, b)` has base b. Trees inside the app follow mathjs, where a one-argument `log` is natural, so a one-argument
+ * `log` the user typed becomes `log10` here (unless `log` is the user's own function in `scope`).
+ */
+export function userLogs(node: MathNode, scope: Scope = {}): MathNode {
+  if (typeof scope.log === 'function') return node;
+  const fix = (n: any): MathNode => {
+    if (n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log' && n.args.length === 1) {
+      return new math.FunctionNode('log10', [n.args[0].transform(fix)]) as MathNode;
+    }
+    return n;
+  };
+  return node.transform(fix);
+}
+
+/**
+ * Text typed before `log` meant base 10 (project files before version 7): each one-argument `log(…)` becomes `ln(…)`, so it
+ * keeps its natural-log meaning; `log(x, b)` and text inside double quotes are left as they are.
+ */
+export function legacyLogs(src: string): string {
+  const cuts: number[] = [];
+  for (const m of src.matchAll(/\blog\s*\(/g)) {
+    const at = m.index!;
+    if ((src.slice(0, at).match(/"/g)?.length ?? 0) % 2) continue; // inside a string
+    let depth = 0, comma = false;
+    for (let i = at + m[0].length - 1; i < src.length; i++) {
+      const ch = src[i];
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch) && --depth === 0) break;
+      else if (ch === ',' && depth === 1) comma = true;
+    }
+    if (!comma) cuts.push(at);
+  }
+  let out = src;
+  for (const at of cuts.reverse()) out = `${out.slice(0, at)}ln${out.slice(at + 3)}`;
+  return out;
+}
+
+/** Text of an app tree for the user: a natural log (mathjs `log` with one argument) reads `ln`, since `log` means base 10. */
+export function toText(node: MathNode, options: Record<string, unknown> = {}): string {
+  const handler = (n: any, o: any) => (n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log' && n.args.length === 1 ? `ln(${n.args[0].toString(o)})` : undefined);
+  return node.toString({ ...options, handler } as never);
+}
+
+/** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x), log(x) → log10(x) (see userLogs). */
 export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x', 'y', 'z', 't']): MathNode {
   const pre = src.replace(/([A-Za-z]\w*)('+)\s*\(/g, (_m, n: string, q: string) => `${n}_d${q.length}(`);
   const node = math.parse(pre);
@@ -140,7 +186,7 @@ export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x',
     }
     return n;
   };
-  return node.transform(fix);
+  return userLogs(node.transform(fix), scope);
 }
 
 function gen(node: any, params: string[], scope: Scope): string {

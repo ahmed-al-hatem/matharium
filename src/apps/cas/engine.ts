@@ -1,7 +1,7 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { math, parseExpr } from '../../math/compile';
+import { math, parseExpr, toText } from '../../math/compile';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
@@ -183,8 +183,11 @@ function numeric(src: string): number | null {
   } catch { return null; }
 }
 
-/** Round like fmt() (decimal places or significant figures), as a plain number. */
-const round = (v: number, digits: number) => (SIG ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : Number(v.toFixed(Math.min(15, digits))));
+/** Round like fmt() (decimal places or significant figures), as a plain number; like fmt(), a value that is not 0 does not round to 0. */
+const round = (v: number, digits: number) => {
+  const r = SIG ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : Number(v.toFixed(Math.min(15, digits)));
+  return r === 0 && Math.abs(v) >= 1e-12 ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : r;
+};
 
 /** The numeric (≈) form: every constant part of the expression replaced by its decimal value (e^… stays). */
 function approxOf(src: string, digits: number): Pretty | null {
@@ -194,7 +197,7 @@ function approxOf(src: string, digits: number): Pretty | null {
     const v = numeric(node.toString());
     if (v === null) return null;
     const s = fmt(v, digits, SIG);
-    return { text: s.replace(/^-/, '−'), tex: s.replace(/^−/, '-') };
+    return { text: s.replace(/^-/, '−'), tex: s.replace(/−/g, '-') };
   }
   const fold = (n: any): MathNode => {
     if (n.isConstantNode || (n.isSymbolNode && n.name === 'e')) return n;
@@ -215,18 +218,18 @@ function approxOf(src: string, digits: number): Pretty | null {
   return prettyNode(fold(node));
 }
 
-/** Can a result be drawn? A function of x (y = …) or an equation in x and y. */
+/** Can a result be drawn? A function of x (y = …) or an equation in x and y, in the user's syntax (ln for the natural log). */
 function graphOf(src: string, eq?: string): string | undefined {
   try {
     if (eq) {
       const [l, r] = eq.split('=');
       const syms = new Set([...symbolsOf(parseResult(l)), ...symbolsOf(parseResult(r))]);
-      if ([...syms].every((s) => s === 'x' || s === 'y') && syms.size) return `${parseResult(l).toString()} = ${parseResult(r).toString()}`;
+      if ([...syms].every((s) => s === 'x' || s === 'y') && syms.size) return `${toText(parseResult(l))} = ${toText(parseResult(r))}`;
       return undefined;
     }
     const node = parseResult(src);
     const syms = symbolsOf(node);
-    if (syms.size === 1 && syms.has('x') && !/\bi\b/.test(src)) return `y = ${node.toString()}`;
+    if (syms.size === 1 && syms.has('x') && !/\bi\b/.test(src)) return `y = ${toText(node)}`;
   } catch { /* not drawable */ }
   return undefined;
 }
@@ -688,6 +691,9 @@ function numDen(a: Arg): [string, string] {
 const DEF = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\(\s*([A-Za-z](?:\s*,\s*[A-Za-z])*)\s*\))?\s*:=\s*([\s\S]+)$/;
 const CMD = /^\s*([A-Za-z]+)\s*\(([\s\S]*)\)\s*$/;
 
+/** Engine syntax → the user's: the engine's one-argument log is natural, which the user writes ln (log is base 10). */
+const engineToUser = (src: string) => src.replace(/\blog\(/g, 'ln(');
+
 /** Replace $n / $ with the referenced row's result. */
 export function expandRefs(input: string, index: number, refs: (string | undefined)[], errors: boolean[]): string {
   return input.replace(/\$(\d*)/g, (_m, d: string) => {
@@ -696,7 +702,7 @@ export function expandRefs(input: string, index: number, refs: (string | undefin
     if (errors[k]) throw new CasError('ref', d ? `$${d}` : '$');
     const r = refs[k];
     if (r === undefined) throw new CasError('noRef', `$${k + 1}`);
-    return `(${r})`;
+    return `(${engineToUser(r)})`;
   });
 }
 
@@ -760,7 +766,7 @@ function run(s: Session, index: number, raw: string, digits: number): CasResult 
     if (KNOWN_FN.has(name) || ['e', 'pi', 'i', 'x', 'y'].includes(name) && !ps.length) throw new CasError('syntax');
     const inner = evaluateExpr(s, body, digits);
     if (inner.kind !== 'value' || inner.ref === undefined) return inner;
-    s.defs.set(name, { params: ps, body: parse(inner.ref) });
+    s.defs.set(name, { params: ps, body: parse(engineToUser(inner.ref)) });
     const head = ps.length ? `${name}(${ps.join(', ')})` : name;
     const graph = ps.length === 1 && ps[0] === 'x' ? inner.graph?.replace(/^y =/, `${name}(x) =`) : undefined;
     return { ...inner, kind: 'define', text: `${head} := ${inner.text}`, tex: `${head} := ${inner.tex}`,

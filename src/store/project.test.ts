@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FILE_VERSION, migrateMode, useStore, type ProjectFile } from './project';
 import { APP_IDS, APPS } from '../apps/registry';
+import { evaluateAll } from '../math/engine';
+import { evalSheet } from '../math/sheet';
 
 const st = () => useStore.getState();
 const inputs = () => st().objects.map((o) => o.input);
@@ -62,7 +64,7 @@ describe('project files', () => {
   const restore = APPS.cas.migrateData;
   afterEach(() => { APPS.cas.migrateData = restore; });
 
-  it('saves version 6 and reopens every app’s workspace and data', () => {
+  it('saves version 7 and reopens every app’s workspace and data', () => {
     // an app that keeps its own state (steps 6–8 register one like this)
     APPS.cas.migrateData = (raw) => (raw && typeof raw === 'object' && 'rows' in raw ? raw : undefined);
     st().addObject('f(x) = x^2');
@@ -71,7 +73,7 @@ describe('project files', () => {
     st().setMode('3d');
     st().addObject('z = x y');
     const file = JSON.parse(JSON.stringify(st().toFile())) as ProjectFile;
-    expect(file.version).toBe(6);
+    expect(file.version).toBe(7);
     expect(file.mode).toBe('3d');
     expect(Object.keys(file.workspaces ?? {}).sort()).toEqual(['cas', 'graphing']);
     expect(file.workspaces?.cas?.data).toEqual({ rows: ['x+x'] });
@@ -117,14 +119,50 @@ describe('project files', () => {
     expect(inputs()).toEqual(['f(x) = x^2']);
     st().setMode('3d');
     expect(inputs()).toEqual(['z = x y']);
-    expect(st().toFile().version).toBe(6);
+    expect(st().toFile().version).toBe(FILE_VERSION);
+  });
+
+  it('a file from before v7 keeps its natural logs: log(x) is rewritten to ln(x), log(x, b) is kept', () => {
+    const view = { ox: 0, oy: 0, sx: 50, sy: 50 }, table = { ids: [], start: -5, end: 5, step: 1 };
+    const old = {
+      app: 'matharium', version: 6, mode: 'graphing', view, table,
+      objects: [
+        { id: 'f', name: 'f', input: 'f(x) = log(x)', color: '#fff', visible: true, showIf: 'log(2) > 0' },
+        { id: 'a', name: 'a', input: 'a = f(e) + log(8, 2)', color: '#fff', visible: true },
+      ],
+      sheet: { A1: '=log(e)', A2: 'log(x) as text' },
+      workspaces: {
+        cas: { objects: [], sheet: {}, view, table, data: { rows: [{ id: 'c1', input: 'Derivative(log(x))' }] } },
+        scientific: { objects: [], sheet: {}, view, table, data: { rows: [{ id: 's1', input: 'log(e^2)' }], table: { fn: 'log(x)', start: 1, step: 1, count: 3 }, stats: { xs: '', ys: '' } } },
+      },
+    } as unknown as ProjectFile;
+    st().load(old, 'old.mth');
+    expect(inputs()).toEqual(['f(x) = ln(x)', 'a = f(e) + log(8, 2)']);
+    expect(st().objects[0].showIf).toBe('ln(2) > 0');
+    expect(st().sheet).toEqual({ A1: '=ln(e)', A2: 'log(x) as text' });
+    expect(evaluateAll(st().objects, 4).find((r) => r.obj.name === 'a')?.display).toBe('= 4'); // ln(e) + 3, as before
+    expect(evalSheet(st().sheet, {}).A1.v).toBe(1);
+    st().setMode('cas');
+    expect((st().data as { rows: { input: string }[] }).rows.map((r) => r.input)).toEqual(['Derivative(ln(x))']);
+    st().setMode('scientific');
+    const sci = st().data as { rows: { input: string }[]; table: { fn: string } };
+    expect(sci.rows.map((r) => r.input)).toEqual(['ln(e^2)']);
+    expect(sci.table.fn).toBe('ln(x)');
+
+    // saved again it is a v7 file, opened as it is: a log typed now stays log (base 10)
+    st().setMode('graphing');
+    st().addObject('g(x) = log(x)');
+    const saved = JSON.parse(JSON.stringify(st().toFile())) as ProjectFile;
+    expect(saved.version).toBe(7);
+    st().load(saved, 'new.mth');
+    expect(inputs()).toEqual(['f(x) = ln(x)', 'a = f(e) + log(8, 2)', 'g(x) = log(x)']);
   });
 
   it('a file naming an unknown app opens in graphing, and unknown workspaces are dropped', () => {
     expect(migrateMode('notebook')).toBe('graphing');
     expect(migrateMode('scientific')).toBe('scientific');
     st().load({
-      app: 'matharium', version: 7, mode: 'notebook', objects: [{ id: 'a', name: 'a', input: 'a = 1', color: '#fff', visible: true }],
+      app: 'matharium', version: 99, mode: 'notebook', objects: [{ id: 'a', name: 'a', input: 'a = 1', color: '#fff', visible: true }],
       workspaces: { spreadsheet: { objects: [], sheet: { A1: '9' } } },
     } as unknown as ProjectFile);
     expect(st().mode).toBe('graphing');

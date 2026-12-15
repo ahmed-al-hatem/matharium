@@ -1,5 +1,5 @@
 import type { MathNode } from 'mathjs';
-import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, UndefinedSymbolError, type AngleUnit, type Scope } from './compile';
+import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, toText, UndefinedSymbolError, type AngleUnit, type Scope } from './compile';
 import { asCommand, asList, asPolar, asPolarCurve, asTuple, normalize, splitDefinition, splitRelation } from './parser';
 import { clean, extrema, fmt, fmtPt, integrate, derivative as numDeriv, roots, solveSystem } from './solve';
 import { exactRoots, factoredTex, factoredText, factorPoly, derivativePoly, polyCoefficients, toExact, type Exact } from './exact';
@@ -564,7 +564,7 @@ export class Engine {
         const param = unk.find((u) => VARS.includes(u)) ?? 'x';
         this.nodes.set(selfName, { node: r, param });
         if (!unk.length) { const value = compileFn(r, [], this.scope)(); return { value: { type: 'number', value }, ...this.dual((m) => `= ${m(value)}`) }; }
-        return { value: { type: 'function', f: compileFn(r, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${r.toString()}` };
+        return { value: { type: 'function', f: compileFn(r, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${toText(r)}` };
       }
       case 'Factor': {
         need(1);

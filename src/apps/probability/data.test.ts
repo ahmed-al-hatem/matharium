@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_DATA, migrateProbData } from './data';
-import { useStore, type ProjectFile } from '../../store/project';
+import { FILE_VERSION, useStore, type ProjectFile } from '../../store/project';
 import { APPS } from '../registry';
 
 describe('probability app data', () => {
@@ -72,7 +72,7 @@ describe('saved with the project (file v6, no version bump)', () => {
     st.setMode('probability');
     expect(useStore.getState().data).toEqual(data);
     const out = useStore.getState().toFile();
-    expect(out.version).toBe(6);
+    expect(out.version).toBe(FILE_VERSION);
     expect(out.mode).toBe('probability');
     expect(out.data).toEqual(data);
     useStore.getState().setMode('graphing');

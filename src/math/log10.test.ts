@@ -1,0 +1,103 @@
+import { describe, expect, it } from 'vitest';
+import { evaluateAll } from './engine';
+import { legacyLogs, math, parseExpr, toText } from './compile';
+import { evalSheet } from './sheet';
+import { derivativeSteps } from './steps';
+import { evaluateRows as casRows } from '../apps/cas/engine';
+import { evaluateRows as sciRows } from '../apps/scientific/calc';
+import type { MObj } from './types';
+
+// Owner's decision (Dec 15): log is the base-10 logarithm, as in the Arab school curriculum; ln is the natural one; log(x, b) has base b.
+
+const graph = (...inputs: string[]) => evaluateAll(inputs.map((input, i): MObj => ({ id: `o${i}`, name: `o${i}`, input, color: '#fff', visible: true })), 4);
+const value = (...inputs: string[]) => { const r = graph(...inputs); return r[r.length - 1]; };
+const sci = (...inputs: string[]) => sciRows(inputs.map((input) => ({ input })), { angle: 'rad', digits: 4, sigFigs: false }).results;
+
+describe('graphing engine', () => {
+  it('log(100) = 2, ln(e) = 1, log(8, 2) = 3', () => {
+    expect(value('log(100)').display).toBe('= 2');
+    expect(value('ln(e)').display).toBe('= 1');
+    expect(value('log(8, 2)').display).toBe('= 3');
+    expect(value('log(log(10^10))').display).toBe('= 1'); // nested calls are rewritten too
+  });
+
+  it('Solve(log(x) = 2) gives x = 100, Solve(ln(x) = 2) gives e²', () => {
+    expect(value('Solve(log(x) = 2)').display).toBe('x = 100');
+    expect(value('Solve(ln(x) = 2)').display).toBe('x = 7.3891');
+  });
+
+  it('Simplify(log(100)) = 2', () => expect(value('Simplify(log(100))').display).toBe('= 2'));
+
+  it('the derivative of log(x) is 1/(x ln 10)', () => {
+    const [, d] = graph('f(x) = log(x)', "f'(1)");
+    expect(d.display).toBe('= 0.4343'); // 1/ln 10
+    const steps = derivativeSteps(parseExpr('log(x)'), 'x')!;
+    expect(steps[steps.length - 1].tex).toContain('\\ln\\left(10\\right)');
+  });
+
+  it('shows the base of log in the formula', () => {
+    expect(value('f(x) = log(x)').tex).toContain('\\log_{10}');
+  });
+
+  it('a natural log the app writes out reads ln, not log', () => {
+    expect(toText(math.parse('1 / (x * log(10))'))).toBe('1 / (x * ln(10))');
+    expect(toText(math.parse('log10(x) + log(x, 2)'))).toBe('log10(x) + log(x, 2)');
+  });
+});
+
+describe('spreadsheet and Scientific calculator', () => {
+  it('=log(100) is 2 and =ln(e) is 1 in the spreadsheet', () => {
+    const s = evalSheet({ A1: '=log(100)', A2: '=ln(e)', A3: '=log(8, 2)' }, {});
+    expect(s.A1.v).toBe(2);
+    expect(s.A2.v).toBe(1);
+    expect(s.A3.v).toBe(3);
+  });
+
+  it('log(100) = 2 and ln(e) = 1 in the Scientific calculator', () => {
+    const [a, b] = sci('log(100)', 'ln(e)');
+    expect(a.display).toBe('2');
+    expect(b.display).toBe('1');
+  });
+});
+
+describe('CAS', () => {
+  const rows = (...inputs: string[]) => casRows(inputs);
+  it('log(100) and Simplify(log(100)) are 2; ln(e) is 1', () => {
+    const [a, b, c] = rows('log(100)', 'Simplify(log(100))', 'ln(e)');
+    expect(a.text).toBe('2');
+    expect(b.text).toBe('2');
+    expect(c.text).toBe('1');
+  });
+
+  it('Solve(log(x) = 2) gives x = 100', () => expect(rows('Solve(log(x) = 2)')[0].text).toBe('x = 100'));
+
+  it('Derivative(log(x)) is 1/(x ln 10), shown with ln', () => {
+    const [r] = rows('Derivative(log(x))');
+    expect(r.text).toBe('1/(x·ln(10))');
+    expect(r.tex).toContain('\\ln\\left(10\\right)');
+  });
+
+  it('a natural log in a result keeps its meaning through $ and :=', () => {
+    const r = rows('Integral(1/x)', '$', 'f(x) := ln(x)', 'f(e)', 'g(x) := Integral(1/x)', 'g(e)');
+    expect(r[0].text).toBe('ln(|x|)');
+    expect(r[1].text).toBe('ln(|x|)');
+    expect(r[3].text).toBe('1');
+    expect(r[5].text).toBe('1');
+  });
+
+  it('a result drawn in the graph writes the natural log as ln', () => {
+    expect(rows('Integral(1/x)')[0].graph).toBe('y = ln(abs(x))');
+  });
+});
+
+describe('files from before log meant base 10', () => {
+  it('rewrites a one-argument log to ln and leaves the rest', () => {
+    expect(legacyLogs('f(x) = log(x)')).toBe('f(x) = ln(x)');
+    expect(legacyLogs('log(log(x)) + 1')).toBe('ln(ln(x)) + 1');
+    expect(legacyLogs('log (x^2)')).toBe('ln (x^2)');
+    expect(legacyLogs('log(x, 2)')).toBe('log(x, 2)');
+    expect(legacyLogs('log(max(1, x))')).toBe('ln(max(1, x))');
+    expect(legacyLogs('Text("log(x)")')).toBe('Text("log(x)")');
+    expect(legacyLogs('catalog(x) + ln(x) + log10(x)')).toBe('catalog(x) + ln(x) + log10(x)');
+  });
+});
