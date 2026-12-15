@@ -308,7 +308,7 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
           {[0, 1, 2, 3, 4, 5, 6, 8, 10].map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </Row>
-      {sel.length === 1 && sel[0].display && <div className="alg-value props-preview">{sel[0].display}</div>}
+      {sel.length === 1 && sel[0].display && <div className="alg-value props-preview">{sel[0].displayKey ? t(sel[0].displayKey) : sel[0].display}</div>}
     </>
   );
 }

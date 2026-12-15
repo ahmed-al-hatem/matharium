@@ -103,6 +103,8 @@ export interface Resolved {
   tex: string;
   /** Human readable value line (e.g. "= 2.83", "x = ±2") */
   display?: string;
+  /** i18n key that replaces `display` in the UI when the value line is a message (e.g. a divergent integral) */
+  displayKey?: string;
   /** Exact form of `display` (fractions, √, π); undefined when it would read the same */
   exact?: string;
   /** Worked solution (Solve, Derivative, Factor), built on first call; null when no steps apply */

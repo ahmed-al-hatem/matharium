@@ -99,7 +99,9 @@ export function Worksheet({ onClose }: { onClose(): void }) {
                   {r.value?.type === 'label'
                     ? <RichText className="ws-eq" text={r.value.text} />
                     : <span className="ws-eq" dir="ltr" dangerouslySetInnerHTML={{ __html: texHtml(r.tex) }} />}
-                  {r.display && <span className="ws-val" dir="ltr">{r.display}</span>}
+                  {r.display && (r.displayKey
+                    ? <span className="ws-val">{t(r.displayKey)}</span>
+                    : <span className="ws-val" dir="ltr">{r.display}</span>)}
                   {r.error && <span className="ws-val err">{r.error}</span>}
                 </li>
               ))}

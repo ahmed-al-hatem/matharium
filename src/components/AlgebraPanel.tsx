@@ -100,7 +100,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
         )}
         {r.display && !editing && (
           <div className="alg-value">
-            <span>{exact && !approx ? exact : r.display}</span>
+            <span>{r.displayKey ? t(r.displayKey) : exact && !approx ? exact : r.display}</span>
             {exact && (
               <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
                 title={approx ? t('showExact') : t('showDecimal')}

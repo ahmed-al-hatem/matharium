@@ -1,7 +1,8 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { math, parseExpr } from '../../math/compile';
+import { compileFn, math, parseExpr, setAngleUnit } from '../../math/compile';
+import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
@@ -14,7 +15,7 @@ import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toMod
  */
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
-export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
+export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
 export type StepsRef =
@@ -470,6 +471,57 @@ function absLogs(src: string, v: string): string {
   return toEngine(node);
 }
 
+/**
+ * ∫ₐᵇ: with numeric bounds and no other letters the integral is first checked numerically (poles, jumps and
+ * end singularities inside [a, b]), so a divergent integral is reported as such instead of F(b) − F(a).
+ * The exact value F(b) − F(a), or the one-sided limits of F at the ends, is shown only when it agrees with
+ * the numeric value; otherwise the numeric value is shown (≈).
+ */
+function definite(node: MathNode, v: string, a: string, b: string, digits: number): CasResult {
+  const sub = (F: string, at: string) => F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${at})`);
+  const [an, bn] = [numeric(a), numeric(b)];
+  let check: DefiniteIntegral | null = null;
+  if (an !== null && bn !== null && [...symbolsOf(node)].every((s) => s === v)) {
+    try {
+      setAngleUnit('rad');
+      const f = compileFn(node, [v], {}) as (x: number) => number;
+      check = definiteIntegral(f, an, bn);
+    } catch { check = null; }
+  }
+  // complex values, letters or infinite bounds: no numeric check
+  if (!check || check.status === 'undefined') {
+    const F = antiderivative(node, v);
+    return value(nstr(`simplify((${sub(nstr(`(${F})`), b)})-(${sub(F, a)}))`), digits);
+  }
+  if (check.status === 'diverges') throw new CasError('diverges');
+  if (check.status === 'unknown') throw new CasError('integralUnknown');
+  const want = check.value;
+  const agrees = (src: string) => {
+    const x = numeric(src);
+    return x !== null && Math.abs(x - want) <= 1e-7 * Math.max(1, Math.abs(want));
+  };
+  let F: string | null = null;
+  try { F = antiderivative(node, v); } catch { F = null; }
+  if (F !== null) {
+    const Fs = F;
+    const tries = [
+      () => nstr(`simplify((${sub(nstr(`(${Fs})`), b)})-(${sub(Fs, a)}))`),
+      // an integrable singularity at an end (1/√x at 0, ln x at 0): F is taken as a one-sided limit there
+      () => nstr(`simplify((${nstr(`limit(${Fs},${v},${b},left)`)})-(${nstr(`limit(${Fs},${v},${a},right)`)}))`),
+    ];
+    for (const t of tries) {
+      try {
+        const out = t();
+        if (!/\b(limit|integrate)\(|Infinity|NaN|undefined/.test(out) && agrees(out)) return value(out, digits);
+      } catch { /* try the next form */ }
+    }
+  }
+  // the numeric value is good to about 10 significant digits: keep 12, drop the noise after them
+  const near = Number(want.toPrecision(12));
+  const s = fmt(near, digits, SIG);
+  return { kind: 'value', text: `≈ ${s}`, tex: `\\approx ${s.replace(/^−/, '-')}`, ref: String(near) };
+}
+
 /** "(1/2)*x^2 + 3" style list of a nerdamer vector, as pretty items. */
 function listResult(vals: string[]): CasResult {
   const ps = vals.map((v) => pretty(v));
@@ -548,13 +600,8 @@ const COMMANDS: Record<string, Handler> = {
     if (args.length !== 1 && args.length !== 2 && args.length !== 4) throw new CasError('args', 'Integral');
     const node = exprOf(args[0]);
     const v = varArg(args[1], symbolsOf(node));
-    const F = antiderivative(node, v);
-    if (args.length === 4) {
-      const [a, b] = [toEngine(exprOf(args[2])), toEngine(exprOf(args[3]))];
-      const out = nstr(`simplify((${nstr(`(${F})`).replace(new RegExp(`\\b${v}\\b`, 'g'), `(${b})`)})-(${F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${a})`)}))`);
-      return value(out, digits);
-    }
-    return value(F, digits);
+    if (args.length === 4) return definite(node, v, toEngine(exprOf(args[2])), toEngine(exprOf(args[3])), digits);
+    return value(antiderivative(node, v), digits);
   },
   limit(args, { digits }) {
     argCount('Limit', args, 2, 3);

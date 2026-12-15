@@ -2,6 +2,7 @@ import type { MathNode } from 'mathjs';
 import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, UndefinedSymbolError, type AngleUnit, type Scope } from './compile';
 import { asCommand, asList, asPolar, asPolarCurve, asTuple, normalize, splitDefinition, splitRelation } from './parser';
 import { clean, extrema, fmt, fmtPt, integrate, derivative as numDeriv, roots, solveSystem } from './solve';
+import { definiteIntegral, type DefiniteIntegral } from './quad';
 import { exactRoots, factoredTex, factoredText, factorPoly, derivativePoly, polyCoefficients, toExact, type Exact } from './exact';
 import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from './steps';
 import { angle, asLine, canHostPoint, circleThrough, dist, implicitOf, intersectGeom, mid, paramRange, pointAt, polygonArea, projectOnLine, sub } from './geometry';
@@ -21,12 +22,23 @@ const DEG_SUFFIX = /^([\s\S]*)\*\(pi\/180\)\s*$/;
 
 interface Out {
   value: Value; display?: string; tex?: string;
+  /** i18n key for the value line, when it is a message rather than a value (display holds the English text) */
+  displayKey?: string;
   /** exact form of display, built only when shown */
   exact?: () => string;
   steps?: () => Step[] | null; stepsOpen?: boolean;
 }
 
 type Fmt = (v: number) => string;
+
+/** The value line of a definite integral that diverges or cannot be decided (never a number for it). */
+function improperNote(r: DefiniteIntegral): Pick<Out, 'display' | 'displayKey'> | null {
+  if (r.status === 'unknown') return { display: 'Could not determine whether the integral converges', displayKey: 'integral.unknown' };
+  if (r.status !== 'diverges') return null;
+  if (r.value === Infinity) return { display: 'The integral diverges (to +∞)', displayKey: 'integral.divergesPos' };
+  if (r.value === -Infinity) return { display: 'The integral diverges (to −∞)', displayKey: 'integral.divergesNeg' };
+  return { display: 'The integral diverges', displayKey: 'integral.diverges' };
+}
 
 class EvalError extends Error {}
 
@@ -405,8 +417,9 @@ export class Engine {
         const { f, param } = this.fn(A[0]);
         if (A.length >= 3) {
           const a = this.num(A[1]), b = this.num(A[2]);
-          const value = integrate(f, a, b);
-          return { value: { type: 'integral', f, a, b, value }, ...this.dual((n) => `= ${n(value)}`) };
+          const r = definiteIntegral(f, a, b);
+          const value = r.value;
+          return { value: { type: 'integral', f, a, b, value }, ...(improperNote(r) ?? this.dual((n) => `= ${n(value)}`)) };
         }
         const F: Fn1 = (x) => integrate(f, 0, x, 200);
         return { value: { type: 'function', f: F, param, tex: '' }, display: 'numeric antiderivative, F(0) = 0' };
@@ -415,8 +428,9 @@ export class Engine {
         need(4);
         const f = this.fn(A[0]).f, g = this.fn(A[1]).f;
         const a = this.num(A[2]), b = this.num(A[3]);
-        const value = integrate((x) => f(x) - g(x), a, b);
-        return { value: { type: 'between', f, g, a, b, value }, display: `= ${this.f(value)}` };
+        const r = definiteIntegral((x) => f(x) - g(x), a, b);
+        const value = r.value;
+        return { value: { type: 'between', f, g, a, b, value }, ...(improperNote(r) ?? { display: `= ${this.f(value)}` }) };
       }
       case 'RiemannSum': {
         need(4);
@@ -960,6 +974,7 @@ function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, o
         const out = eng.evalObject(o);
         eng.register(nameOf(o), out.value);
         const r: Resolved = { obj: o, value: out.value, display: out.display, tex: out.tex ?? tryTex(o.input) };
+        if (out.displayKey) r.displayKey = out.displayKey;
         if (out.exact) withExact(r, out.exact);
         if (out.steps) { const make = out.steps; let cached: Step[] | null | undefined; r.steps = () => (cached === undefined ? (cached = safeSteps(make)) : cached); }
         if (out.stepsOpen) r.stepsOpen = true;

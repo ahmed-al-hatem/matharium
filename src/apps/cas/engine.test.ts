@@ -190,6 +190,34 @@ describe('Integral', () => {
   it('says when it cannot integrate', () => {
     expect(run1('Integral(e^(x^2))').errCode).toBe('cantIntegrate');
   });
+  it('reports divergent integrals instead of F(b) − F(a)', () => {
+    // were −2, 0, −ln 2 and ln(−sec 3) + iπ
+    for (const input of ['Integral(1/x^2,x,-1,1)', 'Integral(1/x,x,-1,1)', 'Integral(1/(x-2),x,0,3)', 'Integral(tan(x),x,0,3)', 'Integral(1/x, x, 0, 1)']) {
+      expect(run1(input), input).toMatchObject({ kind: 'error', errCode: 'diverges' });
+    }
+  });
+  it('evaluates convergent improper integrals as limits', () => {
+    expect(run1('Integral(1/sqrt(x),x,0,1)')).toMatchObject({ kind: 'value', text: '2', ref: '2' });
+    expect(run1('Integral(ln(x), x, 0, 1)')).toMatchObject({ kind: 'value', ref: '-1' });
+    close(ev(run1('Integral(1/sqrt(1 - x^2), x, -1, 1)').ref!, {}), Math.PI);
+  });
+  it('shows a numeric value when F(b) − F(a) disagrees with the integral', () => {
+    // nerdamer's antiderivative jumps at π, so F(2π) − F(0) = 0
+    const r = run1('Integral(1/(2 + cos(x)), x, 0, 2pi)');
+    expect(r.text).toBe('≈ 3.627599');
+    close(Number(r.ref), (2 * Math.PI) / Math.sqrt(3), 1e-10);
+  });
+  it('gives a numeric value for a definite integral without an elementary antiderivative', () => {
+    const r = run1('Integral(e^(x^2), x, 0, 1)');
+    expect(r.text).toMatch(/^≈ 1\.46265/);
+  });
+  it('does not guess at the borderline', () => {
+    expect(run1('Integral(x^(-0.95), x, 0, 1)').errCode).toBe('integralUnknown');
+  });
+  it('keeps symbolic bounds and parameters', () => {
+    expect(run1('Integral(x^2, x, 0, t)').ref).toBe('(1/3)*t^3');
+    expect(run1('Integral(a x, x, 0, 1)').ref).toBe('(1/2)*a');
+  });
 });
 
 describe('Limit and Sum', () => {
