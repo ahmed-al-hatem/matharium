@@ -211,8 +211,35 @@ describe('Integral', () => {
     const r = run1('Integral(e^(x^2), x, 0, 1)');
     expect(r.text).toMatch(/^≈ 1\.46265/);
   });
-  it('does not guess at the borderline', () => {
-    expect(run1('Integral(x^(-0.95), x, 0, 1)').errCode).toBe('integralUnknown');
+  it('takes the limit of F before calling an end singularity divergent (was "diverges"; main gave 100)', () => {
+    expect(run1('Integral(x^(-0.99), x, 0, 1)')).toMatchObject({ kind: 'value', text: '100' });
+    expect(run1('Integral(x^(-0.999), x, 0, 1)')).toMatchObject({ kind: 'value', text: '1000' });
+    expect(run1('Integral(x^(-0.95), x, 0, 1)')).toMatchObject({ kind: 'value', text: '20' });
+    expect(run1('Integral(1/(1-x)^(0.99), x, 0, 1)')).toMatchObject({ kind: 'value', text: '100' });
+    // bounds in the other order, and a short interval
+    expect(run1('Integral(x^(-0.99), x, 1, 0)')).toMatchObject({ kind: 'value', text: '−100' });
+    expect(math.evaluate(run1('Integral(x^(-0.99), x, 0, 1e-6)').ref!)).toBeCloseTo(100 * 1e-6 ** 0.01, 10);
+    // F has an infinite limit: still divergent
+    expect(run1('Integral(x^(-1.02), x, 0, 1)').errCode).toBe('diverges');
+    expect(run1('Integral(1/x, x, 0, 1)').errCode).toBe('diverges');
+  });
+  it('does not call Integral(sin(1/x)/x, x, 0, 1) divergent', () => {
+    expect(run1('Integral(sin(1/x)/x, x, 0, 1)').errCode).toBe('integralUnknown');
+  });
+  it('checks integrals with an infinite bound', () => {
+    expect(run1('Integral(1/x, x, 1, infinity)').errCode).toBe('diverges');
+    expect(run1('Integral(1/x, x, 1, ∞)').errCode).toBe('diverges');
+    expect(run1('Integral(x, x, 0, infinity)').errCode).toBe('diverges');
+    // a pole inside the finite part (was −1)
+    expect(run1('Integral(1/x^2, x, -1, infinity)').errCode).toBe('diverges');
+    // no limit at infinity (or none that the engine can find): not a number
+    expect(run1('Integral(sin(x), x, 0, infinity)').errCode).toBe('integralUnknown');
+    expect(run1('Integral(e^(-x), x, 0, infinity)')).toMatchObject({ kind: 'value', ref: '1' });
+    expect(run1('Integral(1/x^2, x, 1, infinity)')).toMatchObject({ kind: 'value', ref: '1' });
+    expect(run1('Integral(1/(x^2+1), x, -infinity, infinity)').text).toBe('π');
+  });
+  it('gives Integral(x, x, 0, 1e6) without noise', () => {
+    expect(run1('Integral(x, x, 0, 1e6)')).toMatchObject({ kind: 'value', ref: '500000000000' });
   });
   it('keeps symbolic bounds and parameters', () => {
     expect(run1('Integral(x^2, x, 0, t)').ref).toBe('(1/3)*t^3');

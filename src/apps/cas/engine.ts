@@ -471,37 +471,60 @@ function absLogs(src: string, v: string): string {
   return toEngine(node);
 }
 
+/** A bound as a number, ±Infinity included (null: letters or not a real number). */
+function bound(src: string): number | null {
+  try {
+    const x = math.evaluate(src);
+    return typeof x === 'number' && !Number.isNaN(x) ? x : null;
+  } catch { return null; }
+}
+
+/** nerdamer prints ±∞ as Inf: such a result, or one it could not finish, is not a number. */
+const NOT_A_NUMBER = /\b(limit|integrate)\(|\bInf\b|Infinity|NaN|undefined/;
+
 /**
  * ∫ₐᵇ: with numeric bounds and no other letters the integral is first checked numerically (poles, jumps and
  * end singularities inside [a, b]), so a divergent integral is reported as such instead of F(b) − F(a).
  * The exact value F(b) − F(a), or the one-sided limits of F at the ends, is shown only when it agrees with
  * the numeric value; otherwise the numeric value is shown (≈).
+ * When the numeric check finds trouble only at the ends (x^(−0.99) at 0, which converges, cannot be told from
+ * 1/x by growth alone), the improper integral is taken by its definition: the one-sided limits of F there.
  */
 function definite(node: MathNode, v: string, a: string, b: string, digits: number): CasResult {
   const sub = (F: string, at: string) => F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${at})`);
-  const [an, bn] = [numeric(a), numeric(b)];
-  let check: DefiniteIntegral | null = null;
+  const [an, bn] = [bound(a), bound(b)];
+  let f: ((x: number) => number) | null = null;
   if (an !== null && bn !== null && [...symbolsOf(node)].every((s) => s === v)) {
     try {
       setAngleUnit('rad');
-      const f = compileFn(node, [v], {}) as (x: number) => number;
-      check = definiteIntegral(f, an, bn);
-    } catch { check = null; }
+      f = compileFn(node, [v], {}) as (x: number) => number;
+    } catch { f = null; }
   }
-  // complex values, letters or infinite bounds: no numeric check
+  if (f && an !== null && bn !== null && (!Number.isFinite(an) || !Number.isFinite(bn))) return toInfinity(node, f, v, a, b, an, bn, digits);
+  let check: DefiniteIntegral | null = null;
+  if (f && an !== null && bn !== null) {
+    try { check = definiteIntegral(f, an, bn); } catch { check = null; }
+  }
+  // complex values or letters: no numeric check
   if (!check || check.status === 'undefined') {
     const F = antiderivative(node, v);
     return value(nstr(`simplify((${sub(nstr(`(${F})`), b)})-(${sub(F, a)}))`), digits);
   }
-  if (check.status === 'diverges') throw new CasError('diverges');
-  if (check.status === 'unknown') throw new CasError('integralUnknown');
+  let F: string | null = null;
+  try { F = antiderivative(node, v); } catch { F = null; }
+  if (check.status !== 'ok') {
+    const at = check.at ?? [];
+    if (F !== null && f && at.length && at.every((c) => c === an || c === bn)) {
+      const out = improperAtEnds(f, F, v, a, b, an!, bn!, at);
+      if (out !== null) return value(out, digits);
+    }
+    throw new CasError(check.status === 'diverges' ? 'diverges' : 'integralUnknown');
+  }
   const want = check.value;
   const agrees = (src: string) => {
     const x = numeric(src);
     return x !== null && Math.abs(x - want) <= 1e-7 * Math.max(1, Math.abs(want));
   };
-  let F: string | null = null;
-  try { F = antiderivative(node, v); } catch { F = null; }
   if (F !== null) {
     const Fs = F;
     const tries = [
@@ -512,7 +535,7 @@ function definite(node: MathNode, v: string, a: string, b: string, digits: numbe
     for (const t of tries) {
       try {
         const out = t();
-        if (!/\b(limit|integrate)\(|Infinity|NaN|undefined/.test(out) && agrees(out)) return value(out, digits);
+        if (!NOT_A_NUMBER.test(out) && agrees(out)) return value(out, digits);
       } catch { /* try the next form */ }
     }
   }
@@ -520,6 +543,60 @@ function definite(node: MathNode, v: string, a: string, b: string, digits: numbe
   const near = Number(want.toPrecision(12));
   const s = fmt(near, digits, SIG);
   return { kind: 'value', text: `≈ ${s}`, tex: `\\approx ${s.replace(/^−/, '-')}`, ref: String(near) };
+}
+
+/**
+ * The improper integral as lim F(b⁻) − lim F(a⁺), when the only trouble is at the ends `at`. F is trusted only
+ * if it agrees with the numeric integral a little inside those ends (an antiderivative that jumps inside the
+ * interval would give a wrong limit). Returns null when a limit is infinite, does not exist or is unknown.
+ */
+function improperAtEnds(f: (x: number) => number, F: string, v: string, a: string, b: string, an: number, bn: number, at: number[]): string | null {
+  const sub = (src: string, x: string) => src.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${x})`);
+  // a number as nerdamer reads it (it would take 1e-8 as e − 8)
+  const lit = (x: number) => { const [m, e] = x.toExponential().split('e'); return `${m}*10^(${Number(e)})`; };
+  const d = (bn - an) * 1e-3;
+  const a2 = at.includes(an) ? an + d : an, b2 = at.includes(bn) ? bn - d : bn;
+  const inner = definiteIntegral(f, a2, b2);
+  if (inner.status !== 'ok') return null;
+  try {
+    const diff = numeric(nstr(`(${sub(F, lit(b2))})-(${sub(F, lit(a2))})`));
+    if (diff === null || Math.abs(diff - inner.value) > 1e-7 * Math.max(1, Math.abs(inner.value))) return null;
+    // the one-sided limit from inside the interval (bounds may be given in either order)
+    const end = (x: string, n: number, other: number) => (at.includes(n) ? nstr(`limit(${F},${v},${x},${n < other ? 'right' : 'left'})`) : sub(F, x));
+    const out = nstr(`simplify((${end(b, bn, an)})-(${end(a, an, bn)}))`);
+    return NOT_A_NUMBER.test(out) || numeric(out) === null ? null : out;
+  } catch { return null; }
+}
+
+/**
+ * ∫ with an infinite bound: lim F at ±∞ (by substitution, as nerdamer evaluates e^(−∞) = 0 and atan(∞) = π/2).
+ * A finite stretch next to the finite bound is checked numerically first, so a pole there is not missed
+ * (∫ from −1 to ∞ of 1/x² was −1). An infinite result means the integral diverges.
+ */
+function toInfinity(node: MathNode, f: (x: number) => number, v: string, a: string, b: string, an: number, bn: number, digits: number): CasResult {
+  const sub = (F: string, at: string) => F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${at})`);
+  const [lo, hi] = an <= bn ? [an, bn] : [bn, an];
+  const wlo = Number.isFinite(lo) ? lo : Math.min(Number.isFinite(hi) ? hi : 0, 0) - 100;
+  const whi = Number.isFinite(hi) ? hi : Math.max(Number.isFinite(lo) ? lo : 0, 0) + 100;
+  const window = definiteIntegral(f, wlo, whi);
+  const ends = window.at ?? [];
+  const atEnd = (c: number) => c === lo || c === hi;
+  // a pole inside: the integral diverges whatever happens at infinity
+  if (window.status === 'diverges' && !ends.every(atEnd)) throw new CasError('diverges');
+  if (window.status === 'unknown' && !(ends.length && ends.every(atEnd))) throw new CasError('integralUnknown');
+  const F = antiderivative(node, v);
+  // at a finite bound where the integrand blows up, F is taken as a one-sided limit
+  const term = (x: string, n: number) => (Number.isFinite(n) && ends.includes(n) ? nstr(`limit(${F},${v},${x},${n === lo ? 'right' : 'left'})`) : sub(F, x));
+  let out: string;
+  try {
+    out = nstr(`simplify((${term(b, bn)})-(${term(a, an)}))`);
+  } catch {
+    // e.g. cos(∞): the limit at infinity does not exist, or nerdamer cannot tell
+    throw new CasError(window.status === 'diverges' ? 'diverges' : 'integralUnknown');
+  }
+  if (/^-?Inf$/.test(out.replace(/\s/g, ''))) throw new CasError('diverges');
+  if (NOT_A_NUMBER.test(out) || numeric(out) === null) throw new CasError(window.status === 'diverges' ? 'diverges' : 'integralUnknown');
+  return value(out, digits);
 }
 
 /** "(1/2)*x^2 + 3" style list of a nerdamer vector, as pretty items. */

@@ -51,6 +51,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const editing = useStore((s) => s.editingId === obj.id);
   const mode = useStore((s) => s.mode);
   const exactDefault = useStore((s) => s.settings.exact);
+  const lang = useStore((s) => s.settings.lang);
   const [draft, setDraft] = useState(obj.input);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const showMenu = (x: number, y: number, via: 'mouse' | 'touch' | 'key') => {
@@ -99,7 +100,9 @@ function AlgebraItem({ r }: { r: Resolved }) {
           <Tex tex={r.tex} />
         )}
         {r.display && !editing && (
-          <div className="alg-value">
+          // a message (not a value) is a sentence in the UI language: lay it out in that direction, although
+          // the row itself is left-to-right for the math
+          <div className={`alg-value ${r.displayKey ? 'alg-msg' : ''}`} dir={r.displayKey ? (lang === 'ar' ? 'rtl' : 'ltr') : undefined}>
             <span>{r.displayKey ? t(r.displayKey) : exact && !approx ? exact : r.display}</span>
             {exact && (
               <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}

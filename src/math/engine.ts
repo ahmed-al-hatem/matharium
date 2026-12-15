@@ -33,6 +33,8 @@ type Fmt = (v: number) => string;
 
 /** The value line of a definite integral that diverges or cannot be decided (never a number for it). */
 function improperNote(r: DefiniteIntegral): Pick<Out, 'display' | 'displayKey'> | null {
+  if (r.status === 'undefined') return { display: 'The function is not defined on the whole interval', displayKey: 'integral.undefined' };
+  if (r.status === 'unknown' && r.reason === 'work') return { display: 'This integral needs too much computation to evaluate here', displayKey: 'integral.tooHard' };
   if (r.status === 'unknown') return { display: 'Could not determine whether the integral converges', displayKey: 'integral.unknown' };
   if (r.status !== 'diverges') return null;
   if (r.value === Infinity) return { display: 'The integral diverges (to +∞)', displayKey: 'integral.divergesPos' };
