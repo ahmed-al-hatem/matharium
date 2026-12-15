@@ -286,20 +286,195 @@ export function differenceOfSquares(ints: number[]): [number[], number[]] | null
 
 const toPoly = (ints: number[]): Poly => ints.map((c) => F(c));
 
+// ---------- factors of degree ≥ 2 (x⁴ + 4 = (x² − 2x + 2)(x² + 2x + 2)) ----------
+
+/** Exact quotient p/q of integer polynomials (ascending), or null when q does not divide p over the integers. */
+export function divideExact(p: number[], q: number[]): number[] | null {
+  const P = p.map((c) => BigInt(c)), Q = q.map((c) => BigInt(c));
+  const n = P.length - 1, m = Q.length - 1;
+  if (m > n || Q[m] === 0n) return null;
+  const out: bigint[] = new Array(n - m + 1).fill(0n);
+  for (let i = n - m; i >= 0; i--) {
+    const c = P[i + m];
+    if (c % Q[m] !== 0n) return null;
+    const k = c / Q[m];
+    out[i] = k;
+    for (let j = 0; j <= m; j++) P[i + j] -= k * Q[j];
+  }
+  return P.every((c) => c === 0n) ? out.map(Number) : null;
+}
+
+/** Same degree: x² − 2x + 2 before x² + 2x + 2, x² − 2 before x² − 3 (fixes the order of the factors shown). */
+function byShape(a: number[], b: number[]): number {
+  if (a.length !== b.length) return a.length - b.length;
+  for (let i = a.length - 2; i >= 1; i--) if (a[i] !== b[i]) return a[i] - b[i];
+  return b[0] - a[0];
+}
+
+/** How a factor of degree ≥ 2 was found, for the steps. */
+export type HigherHow =
+  /** a·x⁴ + b·x² + c as a quadratic in u = x² whose Δ = b² − 4ac is a perfect square */
+  | { kind: 'biquadratic'; D: number }
+  /** A²x⁴ + b·x² + C² = (A·x² + C)² − (k·x)² */
+  | { kind: 'squares'; A: number; C: number; k: number }
+  /** Kronecker's search over the possible integer factors */
+  | { kind: 'search' };
+
+/**
+ * A split of a primitive integer polynomial with no rational roots into two factors of degree ≥ 2:
+ * `parts` when found; `none` when it is proven irreducible over the rationals; `unknown` when the search
+ * would take too long (then nothing is claimed).
+ */
+export type HigherSplit = { parts: [number[], number[]]; how: HigherHow } | { none: true } | { unknown: true };
+
+const higherCache = new Map<string, HigherSplit>();
+
+export function higherFactor(ints: number[]): HigherSplit {
+  const key = ints.join(',');
+  let out = higherCache.get(key);
+  if (!out) {
+    out = findHigher(ints);
+    if (higherCache.size > 500) higherCache.clear();
+    higherCache.set(key, out);
+  }
+  return out;
+}
+
+function findHigher(ints: number[]): HigherSplit {
+  const n = ints.length - 1;
+  // rationalRoot only rules out linear factors when it could try every candidate
+  const noLinear = Math.abs(ints[0]) <= 1e9 && Math.abs(ints[n]) <= 1e9;
+  // a cubic (or lower) without a rational root cannot split
+  if (n <= 3) return noLinear ? { none: true } : { unknown: true };
+  const found = (q: number[], how: HigherHow): HigherSplit | null => {
+    const r = divideExact(ints, q);
+    if (!r) return null;
+    const parts = [q, r].sort(byShape) as [number[], number[]];
+    return { parts, how };
+  };
+  if (n === 4 && ints[1] === 0 && ints[3] === 0) {
+    const [c, , b, , a] = ints;
+    const D = b * b - 4 * a * c;
+    const s = D >= 0 ? isqrt(D) : null;
+    if (s !== null) {
+      // a·u² + b·u + c with rational roots in u: split it as a quadratic and put x² back for u
+      const uf = factorPoly([F(c), F(b), F(a)]).factors.flatMap((f) => Array<number[]>(f.mult).fill(f.ints));
+      if (uf.length === 2) {
+        const hit = found([uf[0][0], 0, uf[0][1]], { kind: 'biquadratic', D });
+        if (hit) return hit;
+      }
+    }
+    const A = isqrt(a), C0 = c > 0 ? isqrt(c) : null;
+    if (A && C0) {
+      for (const C of [C0, -C0]) {
+        const k = isqrt(2 * A * C - b);
+        if (k) { const hit = found([C, -k, A], { kind: 'squares', A, C, k }); if (hit) return hit; }
+      }
+    }
+  }
+  let complete = true;
+  for (let d = 2; d <= n / 2; d++) {
+    const q = kronecker(ints, d);
+    if (q === null) { complete = false; continue; }
+    if (q !== 'none') { const hit = found(q, { kind: 'search' }); if (hit) return hit; }
+  }
+  return complete && noLinear ? { none: true } : { unknown: true };
+}
+
+/** Positive divisors of a nonzero integer (n ≤ 1e9). */
+const posDivisors = (n: number): number[] => {
+  n = Math.abs(n);
+  const lo: number[] = [], hi: number[] = [];
+  for (let i = 1; i * i <= n; i++) if (n % i === 0) { lo.push(i); if (i * i !== n) hi.unshift(n / i); }
+  return [...lo, ...hi];
+};
+
+/** Combinations of values tried at most; beyond that the search gives up instead of freezing the app. */
+const MAX_TRIES = 200000;
+
+/**
+ * A factor of degree d with integer coefficients (Kronecker): its values at d + 1 integers divide the
+ * polynomial's values there, and d + 1 values fix it. 'none' when no such factor exists, null when the
+ * number of combinations is too large.
+ */
+function kronecker(ints: number[], d: number): number[] | 'none' | null {
+  // small points, values and degrees keep the interpolation exact to well under 10⁻³ (see interpolate)
+  if (d > 4) return null;
+  const n = ints.length - 1;
+  const at = (x: number) => ints.reduceRight((s, c) => s * x + c, 0);
+  const cands: { x: number; ds: number[] }[] = [];
+  for (const x of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
+    const y = at(x);
+    if (y === 0 || !Number.isSafeInteger(y) || Math.abs(y) > 1e6) continue;
+    cands.push({ x, ds: posDivisors(y) });
+  }
+  if (cands.length < d + 1) return null;
+  const pts = cands.sort((p, q) => p.ds.length - q.ds.length).slice(0, d + 1);
+  // the first value is taken positive: q and −q are the same factor
+  const choices = pts.map((p, i) => (i === 0 ? p.ds : [...p.ds, ...p.ds.map((v) => -v)]));
+  if (choices.reduce((m, c) => m * c.length, 1) > MAX_TRIES) return null;
+  const xs = pts.map((p) => p.x);
+  const an = ints[n], a0 = ints[0];
+  const idx = new Array(d + 1).fill(0);
+  for (;;) {
+    const q = interpolate(xs, idx.map((k, i) => choices[i][k]));
+    if (q && q.length === d + 1 && q[d] !== 0) {
+      const sgn = q[d] < 0 ? -1 : 1;
+      const qq = q.map((c) => c * sgn || 0);
+      if (an % qq[d] === 0 && a0 % qq[0] === 0 && divideExact(ints, qq)) return qq;
+    }
+    let i = 0;
+    while (i <= d && ++idx[i] === choices[i].length) idx[i++] = 0;
+    if (i > d) return 'none';
+  }
+}
+
+/**
+ * The integer polynomial through (xs[i], ys[i]) (Newton form), or null when a coefficient is not an integer.
+ * With |x| ≤ 6, |y| ≤ 10⁶ and at most 5 points every intermediate stays below ~10¹¹, so rounding errors are far
+ * below the 10⁻³ tolerance: a true integer factor is never missed. A wrong candidate is harmless, because
+ * every candidate is confirmed by exact division.
+ */
+function interpolate(xs: number[], ys: number[]): number[] | null {
+  const m = xs.length;
+  const c = ys.slice();
+  for (let j = 1; j < m; j++) for (let i = m - 1; i >= j; i--) c[i] = (c[i] - c[i - 1]) / (xs[i] - xs[i - j]);
+  let p = [c[m - 1]];
+  for (let k = m - 2; k >= 0; k--) {
+    // p·(x − x_k) + c_k
+    const next = new Array(p.length + 1).fill(0);
+    for (let i = 0; i < p.length; i++) { next[i + 1] += p[i]; next[i] -= xs[k] * p[i]; }
+    next[0] += c[k];
+    p = next;
+  }
+  const out: number[] = [];
+  for (const v of p) {
+    const r = Math.round(v);
+    if (Math.abs(v - r) > 1e-3) return null;
+    out.push(r);
+  }
+  while (out.length > 1 && out[out.length - 1] === 0) out.pop();
+  return out;
+}
+
 function split(ints: number[]): number[][] {
   if (ints.length <= 2) return [ints];
   const ds = differenceOfSquares(ints);
   if (ds) return [...split(ds[0]), ...split(ds[1])];
   const p = toPoly(ints);
   const r = rationalRoot(p);
-  if (!r) return [ints];
+  if (!r) {
+    const h = higherFactor(ints);
+    return 'parts' in h ? [...split(h.parts[0]), ...split(h.parts[1])] : [ints];
+  }
   const lin = [-r.s * r.n, r.d];
   return [lin, ...split(primitive(syntheticDivision(p, r).quotient).ints)];
 }
 
 /**
  * Factor over the rationals: common factor, then difference of squares, then rational roots with
- * synthetic division; what remains (e.g. an irreducible quadratic) is kept as one factor.
+ * synthetic division, then factors of degree ≥ 2 (x⁴ + 4 = (x² − 2x + 2)(x² + 2x + 2)). What remains is
+ * irreducible, unless higherFactor gave up on a large search.
  */
 export function factorPoly(p: Poly): Factorization {
   const { content, ints } = primitive(p);

@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 
-// Runs against the production build served under /matharium/ (see playwright.config.ts).
+// Runs against the production build served under the deployed base path, "/" by default (see playwright.config.ts).
 test('is installable and keeps working offline', async ({ page, context }) => {
   const errors: string[] = [];
   const external: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-  const origin = new URL(test.info().project.use.baseURL!).origin; // http://localhost:4173 (see playwright.config.ts)
+  const { origin, pathname: base } = new URL(test.info().project.use.baseURL!); // http://localhost:4173/ (see playwright.config.ts)
   page.on('request', (r) => { if (!r.url().startsWith(`${origin}/`)) external.push(r.url()); });
 
   await page.goto('./');
@@ -15,7 +15,7 @@ test('is installable and keeps working offline', async ({ page, context }) => {
   // manifest
   const href = await page.locator('link[rel=manifest]').getAttribute('href');
   const manifestUrl = new URL(href!, page.url()).href;
-  expect(manifestUrl).toBe(`${origin}/matharium/manifest.webmanifest`);
+  expect(manifestUrl).toBe(`${origin}${base}manifest.webmanifest`);
   const manifest = await (await page.request.get(manifestUrl)).json();
   expect(manifest).toMatchObject({ name: 'Matharium', display: 'standalone', start_url: '.', scope: '.' });
   expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true);
@@ -28,7 +28,7 @@ test('is installable and keeps working offline', async ({ page, context }) => {
 
   // service worker installs and takes control after a reload
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
-  expect(scope).toBe(`${origin}/matharium/`);
+  expect(scope).toBe(`${origin}${base}`);
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 
