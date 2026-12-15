@@ -4,6 +4,7 @@ import katex from 'katex';
 import { useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
 import { useT } from '../i18n/i18n';
+import { displayIn } from '../math/types';
 import { draw } from '../graph2d/renderer';
 import { SvgCtx } from '../graph2d/svgctx';
 import { TextLayer } from '../graph2d/TextLayer';
@@ -99,7 +100,7 @@ export function Worksheet({ onClose }: { onClose(): void }) {
                   {r.value?.type === 'label'
                     ? <RichText className="ws-eq" text={r.value.text} />
                     : <span className="ws-eq" dir="ltr" dangerouslySetInnerHTML={{ __html: texHtml(r.tex) }} />}
-                  {r.display && <span className="ws-val" dir="ltr">{r.display}</span>}
+                  {r.display && <span className="ws-val" dir={r.displayKey ? undefined : 'ltr'}>{displayIn(r, t)}</span>}
                   {r.error && <span className="ws-val err">{r.error}</span>}
                 </li>
               ))}

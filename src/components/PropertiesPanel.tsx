@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { beginLive, EXTRA_COLORS, labelDefault, PALETTE, useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
-import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Resolved } from '../math/types';
+import { displayIn, EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Resolved } from '../math/types';
 import { useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
@@ -308,7 +308,7 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
           {[0, 1, 2, 3, 4, 5, 6, 8, 10].map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </Row>
-      {sel.length === 1 && sel[0].display && <div className="alg-value props-preview">{sel[0].display}</div>}
+      {sel.length === 1 && sel[0].display && <div className="alg-value props-preview">{displayIn(sel[0], t)}</div>}
     </>
   );
 }

@@ -11,7 +11,8 @@ import { RIEMANN_RULES, polyAt, polyText, riemannSum, solveODE, taylorCoeffs, ty
 import { binomialPmf, fiveNumber, histogram, mean, median, normalCdf, normalPdf, sd } from './stats';
 import { evalSheet } from './sheet';
 import { parseString } from './annotate';
-import type { EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
+import type { DisplayKey, EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
+import { solveEquation, type Solution } from './equation';
 
 const VARS = ['x', 'y', 'z', 't'];
 const NUM_LITERAL = /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i;
@@ -21,6 +22,8 @@ const DEG_SUFFIX = /^([\s\S]*)\*\(pi\/180\)\s*$/;
 
 interface Out {
   value: Value; display?: string; tex?: string;
+  /** Translated form of display (the UI shows it instead; display stays the English text). */
+  displayKey?: DisplayKey;
   /** exact form of display, built only when shown */
   exact?: () => string;
   steps?: () => Step[] | null; stepsOpen?: boolean;
@@ -67,6 +70,36 @@ function piText(v: number) {
   const k = v / Math.PI;
   if (Math.abs(k - Math.round(k)) < 1e-9) return Math.round(k) === 1 ? 'π' : `${Math.round(k)}π`;
   return fmt(v, 4);
+}
+
+/** English text of the solve messages; the UI translates them through `displayKey` (i18n keys solve.*). */
+const SOLVE_EN: Record<string, string> = {
+  'solve.none': 'no real solution',
+  'solve.noneFound': 'no real solution found with |{v}| ≤ 1000000',
+  'solve.all': 'all real numbers ({v} ∈ ℝ)',
+  'solve.allExcept': 'all real numbers with {cond}',
+  'solve.allDefined': 'every {v} where both sides are defined',
+  'solve.allExceptDefined': 'every {v} with {cond} where both sides are defined',
+  'solve.intervals': 'infinitely many solutions, e.g. every {v} in {set}',
+  'solve.unknown': 'the solutions could not be determined',
+};
+
+const fillKey = (text: string, args: Record<string, string> = {}) => text.replace(/\{(\w+)\}/g, (m, k: string) => args[k] ?? m);
+
+/** The value line of a Solve without a list of roots: no solution, an identity, intervals. */
+function solveMessage(sol: Solution, v: string, f: Fmt): Pick<Out, 'display' | 'displayKey'> {
+  let key: string;
+  const args: Record<string, string> = { v };
+  switch (sol.kind) {
+    case 'roots': key = sol.certain ? 'solve.none' : 'solve.noneFound'; break;
+    case 'all':
+      if (sol.conds.length) args.cond = sol.conds.map((c) => c.text).join(', ');
+      key = sol.conds.length ? (sol.undefinedElsewhere ? 'solve.allExceptDefined' : 'solve.allExcept') : sol.undefinedElsewhere ? 'solve.allDefined' : 'solve.all';
+      break;
+    case 'intervals': key = 'solve.intervals'; args.set = sol.intervals.map(([a, b]) => `[${f(a)}, ${f(b)}]`).join(' ∪ '); break;
+    default: key = 'solve.unknown';
+  }
+  return { display: fillKey(SOLVE_EN[key], args), displayKey: { key, args } };
 }
 
 export class Engine {
@@ -316,23 +349,25 @@ export class Engine {
           return {
             steps: () => systemSteps(sys, this.scope),
             value: { type: 'text', text: '', pts: sol },
-            ...(sol.length ? this.dual((m) => sol.map((p) => `{x = ${m(p.x)}, y = ${m(p.y)}}`).join(', ')) : { display: 'no real solution' }),
+            ...(sol.length ? this.dual((m) => sol.map((p) => `{x = ${m(p.x)}, y = ${m(p.y)}}`).join(', ')) : { display: SOLVE_EN['solve.none'], displayKey: { key: 'solve.none' } }),
           };
         }
         const n = this.eqNode(eqs[0]);
         const unk = this.unknowns(n);
         const v = A.find((a) => /^[a-z]$/.test(a)) ?? (unk.includes('x') ? 'x' : unk[0] ?? 'x');
         if (unk.filter((u) => u !== v).length) throw new EvalError(`Unknown: ${unk.filter((u) => u !== v).join(', ')}`);
-        const f = compileFn(n, [v], this.scope) as Fn1;
-        // polynomials whose roots have a closed form are solved exactly; everything else numerically
-        const pr = this.polyRoots(n, v);
-        const r = pr.complete ? pr.exact!.map((e) => e.value) : roots(f, -100, 100);
         const [lhs, rhs] = this.sides(eqs[0]);
         const scope = this.scope;
+        const steps = () => solveSteps(lhs, rhs, v, scope);
+        // exact for polynomials and invertible equations, numeric otherwise; roots outside the domain are dropped
+        const sol = solveEquation(lhs, rhs, v, scope);
+        if (sol.kind !== 'roots') return { steps, value: { type: 'text', text: '' }, ...solveMessage(sol, v, this.fNow()) };
+        const r = sol.roots;
+        const pr = this.polyRoots(n, v);
         return {
-          steps: () => solveSteps(lhs, rhs, v, scope),
+          steps,
           value: { type: 'text', text: '', pts: v === 'x' ? r.map((x) => ({ x, y: 0 })) : undefined },
-          ...(r.length ? this.dual((m) => r.map((x) => `${v} = ${m(x)}`).join(', '), pr.fmt) : { display: 'no real solution' }),
+          ...(r.length ? this.dual((m) => r.map((x) => `${v} = ${m(x)}`).join(', '), pr.fmt) : solveMessage(sol, v, this.fNow())),
         };
       }
       case 'Roots': {
@@ -960,6 +995,7 @@ function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, o
         const out = eng.evalObject(o);
         eng.register(nameOf(o), out.value);
         const r: Resolved = { obj: o, value: out.value, display: out.display, tex: out.tex ?? tryTex(o.input) };
+        if (out.displayKey) r.displayKey = out.displayKey;
         if (out.exact) withExact(r, out.exact);
         if (out.steps) { const make = out.steps; let cached: Step[] | null | undefined; r.steps = () => (cached === undefined ? (cached = safeSteps(make)) : cached); }
         if (out.stepsOpen) r.stepsOpen = true;

@@ -3,7 +3,7 @@ import { beginLive, freeName, useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
 import { evaluateAll, missingSymbols } from '../math/engine';
 import { splitDefinition } from '../math/parser';
-import { is3DOnly, type Resolved } from '../math/types';
+import { displayIn, is3DOnly, type Resolved } from '../math/types';
 import { StepsList, Tex } from './StepsList';
 import { useT } from '../i18n/i18n';
 import { Icon } from './Icons';
@@ -100,7 +100,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
         )}
         {r.display && !editing && (
           <div className="alg-value">
-            <span>{exact && !approx ? exact : r.display}</span>
+            <span>{displayIn(r, t, exact && !approx ? exact : r.display)}</span>
             {exact && (
               <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
                 title={approx ? t('showExact') : t('showDecimal')}

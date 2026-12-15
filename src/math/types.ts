@@ -95,6 +95,9 @@ export type Value =
   | { type: 'sphere'; c: Vec3; r: number }
   | { type: 'vector3d'; a: Vec3; b: Vec3 };
 
+/** A value line the UI translates: an i18n key and the text for its {placeholders}. */
+export interface DisplayKey { key: string; args?: Record<string, string> }
+
 export interface Resolved {
   obj: MObj;
   value?: Value;
@@ -103,6 +106,8 @@ export interface Resolved {
   tex: string;
   /** Human readable value line (e.g. "= 2.83", "x = ±2") */
   display?: string;
+  /** When set, the UI shows this translated text instead of `display` (which keeps the English wording) */
+  displayKey?: DisplayKey;
   /** Exact form of `display` (fractions, √, π); undefined when it would read the same */
   exact?: string;
   /** Worked solution (Solve, Derivative, Factor), built on first call; null when no steps apply */
@@ -115,6 +120,13 @@ export interface Resolved {
   hidden?: boolean;
   /** obj.showIf could not be evaluated (the object stays shown) */
   showIfError?: string;
+}
+
+/** The value line in the UI language: `text` (display or its exact form) unless the row has a translated message. */
+export function displayIn(r: Pick<Resolved, 'display' | 'displayKey'>, t: (key: string) => string, text = r.display): string | undefined {
+  const k = r.displayKey;
+  if (!k) return text;
+  return t(k.key).replace(/\{(\w+)\}/g, (m, name: string) => k.args?.[name] ?? m);
 }
 
 /** Whether an object is drawn: visible and its show-if condition holds. */
