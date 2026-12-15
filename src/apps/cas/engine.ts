@@ -542,7 +542,7 @@ function definite(node: MathNode, v: string, a: string, b: string, digits: numbe
     const F = antiderivative(node, v);
     return value(nstr(`simplify((${sub(nstr(`(${F})`), b)})-(${sub(F, a)}))`), digits);
   }
-  let F: string | null = null;
+  let F: string | null;
   try { F = antiderivative(node, v); } catch { F = null; }
   if (check.status !== 'ok') {
     const at = check.at ?? [];

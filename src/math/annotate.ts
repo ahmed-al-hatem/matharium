@@ -44,7 +44,7 @@ export function simplify(pts: Vec2[], eps: number): Vec2[] {
   return pts.filter((_, k) => keep[k]);
 }
 
-const ARABIC = /[֐-ࣿיִ-﷿ﹰ-﻿]/;
+const ARABIC = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 
 /** Text outside `$…$` decides the direction, so `$x$ تساوي 2` is right-to-left. */
 export const isRtl = (text: string) => ARABIC.test(splitMath(text).filter((p) => !p.math).map((p) => p.s).join(''));

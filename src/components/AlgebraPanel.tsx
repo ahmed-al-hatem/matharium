@@ -71,13 +71,13 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const lang = useStore((s) => s.settings.lang);
   const [draft, setDraft] = useState(obj.input);
   const menuBtn = useRef<HTMLButtonElement>(null);
+  const st = useStore.getState;
   const showMenu = (x: number, y: number, via: 'mouse' | 'touch' | 'key') => {
     st().select(obj.id);
     openMenu({ x, y, via, label: obj.name, build: objectMenu(obj.id), returnFocus: menuBtn.current });
   };
   const trigger = useContextTrigger((x, y, via) => showMenu(x, y, via));
   const [stepsOpen, setStepsOpen] = useState(!!r.stepsOpen);
-  const st = useStore.getState;
   // read out the new result of a row edited and entered with Enter (not on every keystroke)
   const announceNext = useRef(false);
   useEffect(() => {
