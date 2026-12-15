@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
-import { useT } from '../i18n/i18n';
+import { useNum, useT } from '../i18n/i18n';
 import { exportCSV } from '../io/fileio';
 import { fmt } from '../math/solve';
 import { Icon } from './Icons';
 
 export function TablePanel() {
   const t = useT();
+  const num = useNum();
   const items = useResolved();
   const table = useStore((s) => s.table);
   const digits = useStore((s) => s.settings.digits);
@@ -52,10 +53,10 @@ export function TablePanel() {
           <tbody>
             {xs.map((x) => (
               <tr key={x}>
-                <td>{fmt(x, digits, sigFigs)}</td>
+                <td>{num(fmt(x, digits, sigFigs))}</td>
                 {active.map((r) => {
                   const value = r.value?.type === 'function' ? r.value.f(x) : NaN;
-                  return <td key={r.obj.id}>{Number.isFinite(value) ? fmt(value, digits, sigFigs) : t('sci.err.nan')}</td>;
+                  return <td key={r.obj.id}>{Number.isFinite(value) ? num(fmt(value, digits, sigFigs)) : t('sci.err.nan')}</td>;
                 })}
               </tr>
             ))}

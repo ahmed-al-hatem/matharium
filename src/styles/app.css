@@ -38,6 +38,11 @@
   --rail-w: 84px;
   color-scheme: dark;
 }
+/* Arabic-Indic digits (Settings → Digits, src/i18n/numerals.ts): the math and mono fonts have none, so they come from the Arabic UI font */
+html[data-numerals='arabic'] {
+  --font-math: 'STIX Two Text', 'EB Garamond', 'IBM Plex Sans Arabic', serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Sans Arabic', monospace;
+}
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
@@ -177,6 +182,7 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .steps-list { margin: 8px 0 2px; padding: 0; list-style: none; counter-reset: step; cursor: default; }
 .steps-list li { counter-increment: step; position: relative; padding-block: 6px; padding-inline: 26px 0; border-top: 1px solid var(--line); }
 .steps-list li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--line-strong); color: var(--text-highlight); font-size: 11px; line-height: 18px; text-align: center; font-family: var(--font-mono); }
+html[data-numerals='arabic'] .steps-list li::before { content: counter(step, arabic-indic); }
 .step-tex { direction: ltr; text-align: left; font-size: 15px; color: var(--text-equation); overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .step-note { color: var(--text-muted-axes); font-size: 12.5px; margin-top: 2px; }
 .alg-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; text-align: start; }

@@ -190,10 +190,13 @@ export function startAutosave() {
     }
     const lang = localStorage.getItem('matharium.lang');
     if (lang === 'ar' || lang === 'en') useStore.getState().setSettings({ lang });
+    const numerals = localStorage.getItem('matharium.numerals');
+    if (numerals === 'arabic' || numerals === 'latin') useStore.getState().setSettings({ numerals });
   } catch { /* storage unavailable */ }
   let t: number | undefined;
   useStore.subscribe((s, prev) => {
     if (s.settings.lang !== prev.settings.lang) try { localStorage.setItem('matharium.lang', s.settings.lang); } catch { /* ignore */ }
+    if (s.settings.numerals !== prev.settings.numerals) try { localStorage.setItem('matharium.numerals', s.settings.numerals); } catch { /* ignore */ }
     if (s.objects === prev.objects && s.sheet === prev.sheet && s.view === prev.view && s.mode === prev.mode && s.settings === prev.settings && s.data === prev.data) return;
     clearTimeout(t);
     t = window.setTimeout(() => {

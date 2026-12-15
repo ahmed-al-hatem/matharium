@@ -6,6 +6,7 @@ import { riemannStrip } from '../math/calculus';
 import { march } from './march';
 import { fmtTick, niceStep, Viewport } from './viewport';
 import { isoSide, POLAR_ANGLE, polarStep } from './grid';
+import { localizeNumerals, numeralsOf, type Numerals } from '../i18n/numerals';
 
 /** The subset of CanvasRenderingContext2D the renderer uses (also implemented by SvgCtx). */
 export interface Ctx {
@@ -64,10 +65,14 @@ export const C = { ...DARK };
 export let FONT_MONO = "11px 'JetBrains Mono', monospace";
 export let FONT_LABEL = "italic 16px 'STIX Two Text', 'EB Garamond', serif";
 export const FONT_TEXT = "17px 'IBM Plex Sans Arabic', 'STIX Two Text', sans-serif";
-function setFontScale(k: number) {
-  FONT_MONO = `${+(11 * k).toFixed(1)}px 'JetBrains Mono', monospace`;
-  FONT_LABEL = `italic ${+(16 * k).toFixed(1)}px 'STIX Two Text', 'EB Garamond', serif`;
+function setFontScale(k: number, numerals: Numerals) {
+  // Arabic-Indic digits: the Arabic UI font for the glyphs the first fonts lack
+  const ar = numerals === 'arabic' ? "'IBM Plex Sans Arabic', " : '';
+  FONT_MONO = `${+(11 * k).toFixed(1)}px 'JetBrains Mono', ${ar}monospace`;
+  FONT_LABEL = `italic ${+(16 * k).toFixed(1)}px 'STIX Two Text', 'EB Garamond', ${ar}serif`;
 }
+/** Digit style of the drawing in progress (draw() sets it): tick labels, object labels and the hover box follow it. */
+let NUMERALS: Numerals = 'latin';
 
 export interface Overlay {
   hover?: { p: Vec2; color: string; text: string } | null;
@@ -275,6 +280,7 @@ function isoGrid(ctx: Ctx, vp: Viewport) {
 }
 
 function halo(ctx: Ctx, t: string, x: number, y: number) {
+  t = localizeNumerals(t, NUMERALS);
   const fill = ctx.fillStyle;
   const w = ctx.measureText(t).width;
   ctx.fillStyle = C.bg;
@@ -658,7 +664,8 @@ export function draw(ctx: Ctx, items: Resolved[], o: DrawOpts) {
   ctx.direction = 'ltr';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  setFontScale((o.settings.fontSize ?? 14) / 14);
+  NUMERALS = numeralsOf(o.settings);
+  setFontScale((o.settings.fontSize ?? 14) / 14, NUMERALS);
   drawGrid(ctx, vp, o.settings);
   if (o.traces) drawTraces(ctx, vp, items, o.traces);
 
@@ -742,11 +749,12 @@ export function draw(ctx: Ctx, items: Resolved[], o: DrawOpts) {
       const x = vp.px(ov.hover.p.x), y = vp.py(ov.hover.p.y);
       dot(ctx, x, y, ov.hover.color, 5, true);
       ctx.font = FONT_MONO;
-      const w = ctx.measureText(ov.hover.text).width + 14;
+      const text = localizeNumerals(ov.hover.text, NUMERALS);
+      const w = ctx.measureText(text).width + 14;
       const bx = Math.min(x + 10, o.W - w - 4), by = Math.max(y - 32, 4);
       ctx.fillStyle = '#000'; ctx.globalAlpha = 0.85; ctx.fillRect(bx, by, w, 22); ctx.globalAlpha = 1;
       ctx.fillStyle = C.bright; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.fillText(ov.hover.text, bx + 7, by + 11);
+      ctx.fillText(text, bx + 7, by + 11);
     }
   }
 }
