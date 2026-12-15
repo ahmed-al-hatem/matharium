@@ -133,3 +133,39 @@ describe('Derivative(log(x)) keeps ln 10 exact', () => {
     expect(value('Derivative(x^3)').tex).toContain('3\\cdot{x}^{2}');
   });
 });
+
+describe('log with the other fixes merged (#20 Solve, #19 degree-mode calculus, #18 CAS integrals)', () => {
+  const graphIn = (angle: 'rad' | 'deg', ...inputs: string[]) =>
+    evaluateAll(inputs.map((input, i): MObj => ({ id: `o${i}`, name: `o${i}`, input, color: '#fff', visible: true })), 4, {}, { angle });
+
+  it('Solve(log(x) = -3) gives x = 0.001 (exact 1/1000), not 0', () => {
+    const r = value('Solve(log(x) = -3)');
+    expect(r.display).toBe('x = 0.001');
+    expect(r.exact).toBe('x = 1/1000');
+    expect(r.displayKey).toBeUndefined();
+  });
+
+  it('Derivative(log(x)) reads 1/(ln(10)·x) in degree mode too', () => {
+    const d = graphIn('deg', 'Derivative(log(x))').pop()!;
+    expect(d.tex).toBe('o_{0}(x) = \\frac{1}{\\ln\\left(10\\right)\\cdot x}');
+  });
+
+  it("f'' and TaylorPolynomial of log(x) use the base-10 log", () => {
+    expect(graphIn('rad', 'f(x) = log(x)', "f''(2)").pop()!.display).toBe('= −0.1086'); // −1/(4 ln 10)
+    const t = graphIn('rad', 'f(x) = log(x)', 'TaylorPolynomial(f, 1, 2)').pop()!;
+    expect(t.value?.type === 'function' && t.value.f(2)).toBeCloseTo(1 / Math.LN10 - 1 / (2 * Math.LN10), 6);
+  });
+
+  it('a natural log from a CAS definite integral keeps its meaning through $', () => {
+    const [a, b] = casRows(['Integral(1/x, x, 1, 2)', '$1']);
+    expect(a.text).toBe('ln(2)');
+    expect(b.text).toBe('ln(2)');
+    expect(b.approxText).toBe('0.693147');
+    // an end singularity (taken as a one-sided limit of F): 2 ln 2 − 2, not 2 log₁₀ 2 − 2
+    const [c, d] = casRows(['Integral(ln(x), x, 0, 2)', '$1']);
+    expect(Number(c.ref)).toBeCloseTo(2 * Math.log(2) - 2, 10);
+    expect(Number(d.ref)).toBeCloseTo(2 * Math.log(2) - 2, 10);
+    // the base-10 log integrates as ln(x)/ln(10)
+    expect(Number(casRows(['Integral(log(x), x, 0, 1)'])[0].ref)).toBeCloseTo(-1 / Math.LN10, 10);
+  });
+});
