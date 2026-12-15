@@ -660,6 +660,13 @@ const HANDLERS: Record<string, Handler> = {
     return res;
   },
   solve(args, { digits }) {
+    // Solve(x + y = 3, x - y = 1[, x, y]) as in Graphing: the equations without braces are Solve({…}[, {…}])
+    if (args.length >= 2 && args[1].eq) {
+      const firstVar = args.findIndex((a) => !a.eq);
+      if (firstVar !== -1 && args.slice(firstVar).some((a) => a.eq)) throw new CasError('args', 'Solve');
+      const eqArgs = args.filter((a) => a.eq), vArgs = args.filter((a) => !a.eq);
+      args = [{ src: '', list: eqArgs }, ...(vArgs.length ? [vArgs.length === 1 ? vArgs[0] : { src: '', list: vArgs }] : [])];
+    }
     argCount('Solve', args, 1, 2);
     const [eqs, vars] = args;
     if (eqs.list) {
@@ -700,8 +707,11 @@ const HANDLERS: Record<string, Handler> = {
   derivative(args, { digits }) {
     argCount('Derivative', args, 1, 3);
     const node = exprOf(args[0]);
-    const v = varArg(args[1], symbolsOf(node));
-    const n = args[2] ? Number(toEngine(exprOf(args[2]))) : 1;
+    // Derivative(f, 2) as in Graphing: a number in second place is the order
+    const orderOnly = args.length === 2 && !!(args[1].node as any)?.isConstantNode;
+    const v = varArg(orderOnly ? undefined : args[1], symbolsOf(node));
+    const order = orderOnly ? args[1] : args[2];
+    const n = order ? Number(toEngine(exprOf(order))) : 1;
     if (!Number.isInteger(n) || n < 1 || n > 20) throw new CasError('notInt');
     const out = nstr(`diff(${toEngine(node)},${v},${n})`);
     const res = value(nstr(`simplify(${out})`).length < out.length ? nstr(`simplify(${out})`) : out, digits);
@@ -709,8 +719,10 @@ const HANDLERS: Record<string, Handler> = {
     return res;
   },
   integral(args, { digits }) {
-    if (args.length !== 1 && args.length !== 2 && args.length !== 4) throw new CasError('args', 'Integral');
+    argCount('Integral', args, 1, 4);
     const node = exprOf(args[0]);
+    // Integral(f, a, b) as in Graphing: the bounds without the variable, which is the expression's own
+    if (args.length === 3) return definite(node, varArg(undefined, symbolsOf(node)), toEngine(exprOf(args[1])), toEngine(exprOf(args[2])), digits);
     const v = varArg(args[1], symbolsOf(node));
     if (args.length === 4) return definite(node, v, toEngine(exprOf(args[2])), toEngine(exprOf(args[3])), digits);
     return value(antiderivative(node, v), digits);

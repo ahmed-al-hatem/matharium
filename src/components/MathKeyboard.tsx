@@ -2,12 +2,17 @@ import { useRef, useState } from 'react';
 import { useStore } from '../store/project';
 import { useT } from '../i18n/i18n';
 import { getTarget } from './MathField';
+import { COMMAND_BY_NAME, template } from '../math/commands';
 import { Icon } from './Icons';
 import { APPS } from '../apps/registry';
 import { SCI_TABS, sciLayout } from '../apps/scientific/keyboard';
 
 export type Act = 'bs' | 'left' | 'right' | 'enter' | 'space' | 'shift';
-export interface Key { label: string; ins?: string; back?: number; cls?: string; act?: Act; span?: number; aria?: string }
+export interface Key {
+  label: string; ins?: string; back?: number; cls?: string; act?: Act; span?: number; aria?: string;
+  /** A command key: inserts the command's first syntax with <placeholders>, the first one selected (as autocomplete does). */
+  cmd?: string;
+}
 /** An empty cell, used to offset the middle letter row like a phone keyboard. */
 export interface Gap { gap: number }
 export type Cell = Key | Gap;
@@ -15,7 +20,7 @@ export interface Block { cols: number; half?: boolean; full?: boolean; cells: Ce
 
 export const k = (label: string, ins = label, cls = '', back = 0): Key => ({ label, ins, cls, back });
 export const fn = (name: string, label = name): Key => ({ label, ins: `${name}()`, back: 1, cls: 'fn' });
-const cmd = (name: string): Key => ({ label: name, ins: `${name}()`, back: 1, cls: 'fn' });
+const cmd = (name: string): Key => ({ label: name, cmd: name, cls: 'fn' });
 export const BS: Key = { label: '⌫', act: 'bs', cls: 'ctrl', aria: 'kb.backspace' };
 export const ENTER: Key = { label: '↵', act: 'enter', cls: 'ctrl enter', aria: 'kb.enter' };
 export const LEFT: Key = { label: '←', act: 'left', cls: 'ctrl', aria: 'kb.left' };
@@ -94,6 +99,7 @@ export function MathKeyboard() {
   const [shift, setShift] = useState<'off' | 'once' | 'lock'>('off');
   const lastShift = useRef(0);
   const kind = useStore((s) => APPS[s.mode].keyboard);
+  const lang = useStore((s) => s.settings.lang);
   const is3d = kind === '3d';
   const tabs: readonly string[] = kind === 'scientific' ? SCI_TABS : ['123', 'fx', 'abc', 'sym'];
   const tab = tabs.includes(chosenTab) ? chosenTab : '123';
@@ -115,7 +121,11 @@ export function MathKeyboard() {
     else if (key.act === 'right') tg.move(1);
     else if (key.act === 'enter') tg.enter();
     else if (key.act === 'space') tg.insert(' ');
-    else if (key.ins) {
+    else if (key.cmd) {
+      const sig = COMMAND_BY_NAME.get(key.cmd)?.sigs[0] ?? [];
+      const tp = template(key.cmd, sig, lang);
+      tg.insert(tp.text, 0, tp.select);
+    } else if (key.ins) {
       tg.insert(key.ins, key.back);
       if (tab === 'abc' && shift === 'once') setShift('off');
     }

@@ -395,3 +395,31 @@ describe('rows', () => {
     expect(run1('Derivative(x^3)').steps?.kind).toBe('derivative');
   });
 });
+
+describe('the Graphing syntaxes in the CAS', () => {
+  it('Integral(f, a, b) integrates over the expression\'s own variable', () => {
+    expect(run1('Integral(1/(x^2 + 1), 0, 1)').text).toBe('π/4');
+    expect(run1('Integral(t^2, 0, 3)').text).toBe('9');
+    // the same answers as the explicit variable gives, divergence included
+    for (const [f, a, b] of [['1/x^2', '-1', '1'], ['1/sqrt(x)', '0', '1'], ['e^(-x)', '0', '∞']]) {
+      const three = run1(`Integral(${f}, ${a}, ${b})`), four = run1(`Integral(${f}, x, ${a}, ${b})`);
+      expect(three, f).toEqual(four);
+    }
+  });
+  it('Solve(eq1, eq2, …) without braces solves the system', () => {
+    expect(run1('Solve(x + y = 3, x - y = 1)').text).toBe('{x = 2, y = 1}');
+    expect(run1('Solve(x + y + z = 6, x - y = 0, z = 2)').text).toBe('{x = 2, y = 2, z = 2}');
+    expect(run1('Solve(a + b = 3, a - b = 1, a, b)').text).toBe('{a = 2, b = 1}');
+    // the variables come after the equations
+    expect(run1('Solve(x = 1, y, y = 2)').errCode).toBe('args');
+    // one equation and its variable is still one equation
+    expect(run1('Solve(a x = 2, x)').text).toBe('x = 2/a');
+  });
+  it('Derivative(f, n) takes the n-th derivative', () => {
+    expect(run1('Derivative(x^5, 3)').text).toBe('60x²');
+    expect(run1('Derivative(x^5, 3)')).toEqual(run1('Derivative(x^5, x, 3)'));
+    expect(run1('Derivative(x^2, 0)').errCode).toBe('notInt');
+    // a letter in second place is still the variable
+    expect(run1('Derivative(x^2 t, t)').text).toBe('x²');
+  });
+});

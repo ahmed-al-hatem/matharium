@@ -91,6 +91,24 @@ test('≈ toggle and the quick buttons', async ({ page }) => {
   await expectResult(page, 1, '1/2');
 });
 
+test('the Graphing syntaxes work in the CAS, and the help lists every syntax', async ({ page }) => {
+  await openCas(page);
+  await enterRow(page, 0, 'Integral(1/(x^2 + 1), 0, 1)');
+  await enterRow(page, 1, 'Solve(x + y = 3, x - y = 1)');
+  await enterRow(page, 2, 'Derivative(x^5, 3)');
+  await expectResult(page, 0, 'π/4');
+  await expectResult(page, 1, '{x = 2, y = 1}');
+  await expectResult(page, 2, '60x²');
+  // the commands line opens into the syntaxes of each command
+  const help = page.locator('details.cas-sigs');
+  await expect(help.locator('summary')).toContainText('IsPrime');
+  await expect(help.getByText('Integral( <Function>, <Start>, <End> )', { exact: true })).toBeHidden();
+  await help.locator('summary').click();
+  await expect(help.getByText('Integral( <Function>, <Start>, <End> )', { exact: true })).toBeVisible();
+  await expect(help.getByText('Integral( <Function>, <Variable>, <Start>, <End> )', { exact: true })).toBeVisible();
+  await expect(help.getByText('Solve( <Equation>, <Equation 2>, … )', { exact: true })).toBeVisible();
+});
+
 test('the coloured dot shows a row in the graph beside the rows', async ({ page }) => {
   await openCas(page);
   await enterRow(page, 0, 'Expand((x - 1)^2)');

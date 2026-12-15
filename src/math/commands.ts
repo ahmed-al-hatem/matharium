@@ -59,6 +59,17 @@ const ARG = {
   prob: { en: 'Probability p', ar: 'الاحتمال p' },
   locusPoint: { en: 'Locus point', ar: 'النقطة المتتبَّعة' },
   moverPoint: { en: 'Point on object', ar: 'نقطة على كائن' },
+  // CAS
+  expression2: { en: 'Expression 2', ar: 'التعبير 2' },
+  equations: { en: '{Equations}', ar: '{المعادلات}' },
+  variables: { en: '{Variables}', ar: '{المتغيرات}' },
+  value: { en: 'Value', ar: 'القيمة' },
+  substitution: { en: 'Variable = value', ar: 'المتغير = القيمة' },
+  substitutions: { en: '{Variable = value, …}', ar: '{المتغير = القيمة، …}' },
+  digits: { en: 'Digits', ar: 'عدد الأرقام' },
+  integer: { en: 'Integer', ar: 'عدد صحيح' },
+  /** More arguments like the one before may follow: shown as "…", not as a placeholder. */
+  more: { en: '…', ar: '…' },
 } satisfies Record<string, L>;
 
 export type ArgKey = keyof typeof ARG;
@@ -185,7 +196,7 @@ export function commandCategory(name: string, args: string[]): Category | undefi
  * "<Center>"; Arabic placeholders are wrapped in Unicode isolates (FSI…PDI) so they keep their
  * place inside left-to-right math. normalize() strips the isolates again.
  */
-const placeholder = (k: ArgKey, lang: 'en' | 'ar') => (lang === 'ar' ? `⁨<${ARG[k].ar}>⁩` : `<${ARG[k].en}>`);
+const placeholder = (k: ArgKey, lang: 'en' | 'ar') => (k === 'more' ? '…' : lang === 'ar' ? `⁨<${ARG[k].ar}>⁩` : `<${ARG[k].en}>`);
 
 /** "Circle( <Center>, <Radius> )" */
 export function signature(name: string, sig: ArgKey[], lang: 'en' | 'ar' = 'en') {
@@ -194,15 +205,25 @@ export function signature(name: string, sig: ArgKey[], lang: 'en' | 'ar' = 'en')
 
 /** Text to insert for a signature, and where its first placeholder sits. */
 export function template(name: string, sig: ArgKey[], lang: 'en' | 'ar' = 'en') {
-  const args = sig.map((k) => placeholder(k, lang));
+  const args = sig.filter((k) => k !== 'more').map((k) => placeholder(k, lang));
   const text = `${name}(${args.join(', ')})`;
   const start = name.length + 1;
   return { text, select: args.length ? [start, start + args[0].length] as [number, number] : [start, start] as [number, number] };
 }
 
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/**
+ * A placeholder a template inserted, e.g. <Equation> or ⁨<معادلة>⁩: only the argument names, so x<y and y>2 is not
+ * one.
+ */
+const PLACEHOLDER = new RegExp(`⁨?<(?:${Object.values(ARG).flatMap((l) => [l.en, l.ar]).map(escapeRe).join('|')})>⁩?`);
+
+/** Is there a template placeholder left in s (the input is not finished)? */
+export const hasPlaceholder = (s: string) => PLACEHOLDER.test(s);
+
 /** The next "<…>" placeholder at or after `from`, wrapping to the start. */
 export function nextPlaceholder(s: string, from: number): [number, number] | null {
-  const re = /⁨?<[^<>]*>⁩?/g;
+  const re = new RegExp(PLACEHOLDER.source, 'g');
   let first: [number, number] | null = null;
   for (const m of s.matchAll(re)) {
     const r: [number, number] = [m.index!, m.index! + m[0].length];
