@@ -1,5 +1,6 @@
-import { useStore, type ProjectFile } from '../store/project';
+import { useStore } from '../store/project';
 import { evaluateAll } from '../math/engine';
+import { readProject, readProjectText } from './mthFile';
 
 /** Filled in by whichever graph view is mounted. */
 export const exporters: { png?: () => string; svg?: () => string | null } = {};
@@ -78,11 +79,16 @@ export async function loadFile(file: File, handle?: any) {
     st.notify('imported');
     return;
   }
+  // migrated to the current version and checked against schema/mth-v7.schema.json: a broken file says what is wrong
+  const r = readProjectText(text);
+  if (!r.ok) {
+    st.setOpenError({ source: { kind: 'file', name: file.name }, issues: r.issues });
+    st.notify('openFailed');
+    return;
+  }
   try {
-    const p = JSON.parse(text) as ProjectFile;
-    if (p.app !== 'matharium' || !Array.isArray(p.objects)) throw new Error('bad');
+    st.load(r.project, file.name);
     fileHandle = handle ?? null;
-    st.load(p, file.name);
     st.notify('opened');
   } catch {
     st.notify('openFailed');
@@ -172,9 +178,20 @@ export function shareLink() {
 export function loadFromHash(): boolean {
   const m = /#p=(.+)$/.exec(location.hash);
   if (!m) return false;
+  const st = useStore.getState();
+  let text: string;
+  try { text = decodeURIComponent(escape(atob(m[1]))); } catch { text = ''; }
+  const r = readProjectText(text);
+  if (!r.ok) {
+    // say why, and keep whatever autosave restores
+    st.setOpenError({ source: { kind: 'link' }, issues: r.issues });
+    st.notify('openFailed');
+    return false;
+  }
   try {
-    const p = JSON.parse(decodeURIComponent(escape(atob(m[1])))) as ProjectFile;
-    if (p.app === 'matharium') { useStore.getState().load(p, 'Shared'); history.replaceState(null, '', `${location.pathname}#/${useStore.getState().mode}`); return true; }
+    st.load(r.project, 'Shared');
+    history.replaceState(null, '', `${location.pathname}#/${useStore.getState().mode}`);
+    return true;
   } catch { /* ignore */ }
   return false;
 }
@@ -186,7 +203,9 @@ export function startAutosave() {
     const raw = localStorage.getItem(AUTOSAVE);
     if (raw && !fromHash) {
       const { project, fileName } = JSON.parse(raw);
-      if (project?.app === 'matharium') useStore.getState().load(project, fileName);
+      // autosave is written by the app itself, but storage can be edited or cut short: skip it rather than break the start
+      const r = readProject(project);
+      if (r.ok) useStore.getState().load(r.project, fileName);
     }
     const lang = localStorage.getItem('matharium.lang');
     if (lang === 'ar' || lang === 'en') useStore.getState().setSettings({ lang });

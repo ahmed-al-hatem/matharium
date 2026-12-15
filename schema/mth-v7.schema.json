@@ -1,0 +1,183 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://matharium.ahmadhatem.dev/schema/mth-v7.schema.json",
+  "title": "Matharium project file (.mth), version 7",
+  "description": "A Matharium project as saved by File > Save: plain UTF-8 JSON. Matharium upgrades files of versions 1 to 6 to this shape when it opens them (see docs/FILE-FORMAT.md), then checks them against this schema. Keys that this schema does not name are allowed and ignored, so an editor may add \"$schema\" and a newer release may add optional keys.",
+  "type": "object",
+  "required": ["app", "version", "objects"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional link to this schema, for editors that validate JSON. Matharium ignores it."
+    },
+    "app": {
+      "const": "matharium",
+      "description": "Marks the file as a Matharium project."
+    },
+    "version": {
+      "const": 7,
+      "description": "File format version (FILE_VERSION in src/store/project.ts). Version 7 made a one-argument log(x) the base-10 logarithm."
+    },
+    "mode": {
+      "$ref": "#/$defs/appId",
+      "default": "graphing",
+      "description": "The app that was open when the file was saved. Its workspace is stored in the top-level fields (objects, sheet, view, table, data)."
+    },
+    "view": { "$ref": "#/$defs/view" },
+    "settings": { "$ref": "#/$defs/settings" },
+    "objects": { "$ref": "#/$defs/objects" },
+    "sheet": { "$ref": "#/$defs/sheet" },
+    "table": { "$ref": "#/$defs/table" },
+    "data": { "$ref": "#/$defs/appData" },
+    "workspaces": {
+      "type": "object",
+      "description": "The workspaces of the other apps, by app id. The open app (mode) is never listed here.",
+      "properties": {
+        "graphing": { "$ref": "#/$defs/workspace" },
+        "geometry": { "$ref": "#/$defs/workspace" },
+        "3d": { "$ref": "#/$defs/workspace" },
+        "cas": { "$ref": "#/$defs/workspace" },
+        "probability": { "$ref": "#/$defs/workspace" },
+        "scientific": { "$ref": "#/$defs/workspace" }
+      }
+    },
+    "meta": { "$ref": "#/$defs/templateMeta" }
+  },
+  "$defs": {
+    "appId": {
+      "description": "An app of the suite (APP_IDS in src/apps/registry.ts).",
+      "enum": ["graphing", "geometry", "3d", "cas", "probability", "scientific"]
+    },
+    "view": {
+      "type": "object",
+      "description": "The 2D graph view: the world point at the centre (ox, oy) and the scale in pixels per unit (sx, sy).",
+      "default": { "ox": 0, "oy": 0, "sx": 50, "sy": 50 },
+      "required": ["ox", "oy", "sx", "sy"],
+      "properties": {
+        "ox": { "type": "number" },
+        "oy": { "type": "number" },
+        "sx": { "type": "number" },
+        "sy": { "type": "number" }
+      }
+    },
+    "table": {
+      "type": "object",
+      "description": "The table of values: the functions it lists (object ids) and the x values from start to end in steps of step.",
+      "default": { "ids": [], "start": -5, "end": 5, "step": 1 },
+      "required": ["ids", "start", "end", "step"],
+      "properties": {
+        "ids": { "type": "array", "items": { "type": "string" } },
+        "start": { "type": "number" },
+        "end": { "type": "number" },
+        "step": { "type": "number" }
+      }
+    },
+    "sheet": {
+      "type": "object",
+      "description": "Spreadsheet cells by reference (A1, B2, ...): the text typed in the cell; a formula starts with =.",
+      "default": {},
+      "additionalProperties": { "type": "string" }
+    },
+    "appData": {
+      "description": "The app's own state (CAS rows, scientific calculator history, probability inputs). Each app checks its own data when the file is opened (migrateData in src/apps/*/data.ts) and drops what it cannot read, so the schema does not constrain it."
+    },
+    "settings": {
+      "type": "object",
+      "description": "Project settings. Settings that are missing take their default values (DEFAULT_SETTINGS in src/store/project.ts). The interface language is a device preference and is not saved here.",
+      "properties": {
+        "grid": { "type": "boolean", "description": "Show the 2D grid." },
+        "axes": { "type": "boolean", "description": "Show the 2D axes." },
+        "snap": { "type": "boolean", "description": "Snap points to the grid." },
+        "axisLabels": {
+          "type": "object",
+          "description": "Names written at the ends of the 2D axes.",
+          "required": ["x", "y"],
+          "properties": { "x": { "type": "string" }, "y": { "type": "string" } }
+        },
+        "gridType": { "enum": ["majorMinor", "major", "polar", "isometric", "dots"] },
+        "labels": { "enum": ["auto", "points", "all", "none"], "description": "Which objects show their labels by default." },
+        "digits": { "type": "integer", "minimum": 0, "maximum": 15, "description": "Decimal places (or significant figures when sigFigs)." },
+        "sigFigs": { "type": "boolean" },
+        "angle": { "enum": ["deg", "rad"] },
+        "fontSize": { "type": "number" },
+        "exact": { "type": "boolean", "description": "Show results as fractions, roots and multiples of π where possible." },
+        "showAux": { "type": "boolean", "description": "List auxiliary objects in the algebra view." },
+        "axes3d": { "type": "boolean" },
+        "plane3d": { "type": "boolean" },
+        "grid3d": { "type": "boolean" },
+        "range3d": { "type": "number", "description": "Half the width of the 3D box." },
+        "projection": { "enum": ["perspective", "orthographic", "oblique", "anaglyph"] }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "description": "The objects of the workspace, in the order of the algebra view.",
+      "items": { "$ref": "#/$defs/object" }
+    },
+    "object": {
+      "type": "object",
+      "description": "An object (MObj in src/math/types.ts). Everything it shows is computed from input; the other keys are how it looks.",
+      "required": ["id", "name", "input", "color", "visible"],
+      "properties": {
+        "id": { "type": "string", "description": "Unique within the workspace." },
+        "name": { "type": "string", "description": "The name other objects use to refer to it, e.g. f or A." },
+        "input": { "type": "string", "description": "The definition as typed, e.g. \"f(x) = x^2\"." },
+        "color": { "type": "string", "description": "A CSS colour, usually #rrggbb." },
+        "visible": { "type": "boolean" },
+        "showLabel": { "type": "boolean" },
+        "lineWidth": { "type": "number", "minimum": 0.5, "maximum": 20 },
+        "slider": {
+          "type": "object",
+          "description": "A number shown as a slider.",
+          "required": ["min", "max", "step"],
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "step": { "type": "number" },
+            "speed": { "type": "number", "description": "Animation speed." },
+            "mode": { "enum": ["oscillate", "increase", "once"], "description": "How an animated slider moves." }
+          }
+        },
+        "fixed": { "type": "boolean", "description": "Cannot be dragged (since version 4)." },
+        "trace": { "type": "boolean", "description": "Leaves a trace of its positions while it moves." },
+        "approx": { "type": "boolean", "description": "Value shown as a decimal (true) or exact (false); unset follows settings.exact." },
+        "caption": { "type": "string" },
+        "labelMode": { "enum": ["name", "nameValue", "value", "caption"] },
+        "auxiliary": { "type": "boolean", "description": "Hidden from the algebra view unless settings.showAux." },
+        "opacity": { "type": "number", "minimum": 0, "maximum": 1, "description": "Fill opacity of shaded objects." },
+        "lineStyle": { "enum": ["solid", "dashed", "dotted"] },
+        "pointStyle": { "enum": ["dot", "ring", "cross", "square", "diamond"] },
+        "pointSize": { "type": "number", "minimum": 1, "maximum": 20, "description": "Point radius in pixels." },
+        "eqForm": { "enum": ["implicit", "explicit", "parametric"], "description": "How a line's equation is written." },
+        "digits": { "type": "integer", "minimum": 0, "maximum": 15, "description": "Rounding of this object's value; unset follows settings.digits." },
+        "showIf": { "type": "string", "description": "Condition such as a > 2; the object is drawn only while it holds." },
+        "layer": { "type": "integer", "minimum": 0, "maximum": 9, "description": "Drawing layer; higher layers are drawn on top." }
+      }
+    },
+    "workspace": {
+      "type": "object",
+      "description": "An app's workspace while another app is open. Missing parts are empty (objects, sheet) or take their defaults (view, table).",
+      "properties": {
+        "objects": { "$ref": "#/$defs/objects" },
+        "sheet": { "$ref": "#/$defs/sheet" },
+        "view": { "$ref": "#/$defs/view" },
+        "table": { "$ref": "#/$defs/table" },
+        "data": { "$ref": "#/$defs/appData" }
+      }
+    },
+    "localizedText": {
+      "type": "object",
+      "required": ["en", "ar"],
+      "properties": { "en": { "type": "string" }, "ar": { "type": "string" } }
+    },
+    "templateMeta": {
+      "type": "object",
+      "description": "Lesson templates only (src/templates): what the New from template dialog shows.",
+      "required": ["title", "description"],
+      "properties": {
+        "title": { "$ref": "#/$defs/localizedText" },
+        "description": { "$ref": "#/$defs/localizedText" }
+      }
+    }
+  }
+}

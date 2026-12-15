@@ -10,6 +10,7 @@ import { MathKeyboard } from './components/MathKeyboard';
 import { HelpDialog, SettingsDialog } from './components/Dialogs';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { TemplatesDialog } from './components/TemplatesDialog';
+import { FileErrorDialog } from './components/FileErrorDialog';
 import { Worksheet } from './components/Worksheet';
 import { ContextMenuHost } from './components/ContextMenu';
 import { Icon } from './components/Icons';
@@ -125,6 +126,7 @@ export default function App() {
       <ContextMenuHost />
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {templates && <TemplatesDialog onClose={() => setTemplates(false)} />}
+      <FileErrorDialog />
       {worksheet && <Worksheet onClose={() => setWorksheet(false)} />}
       {toast && !updateReady && <div className="toast" role="status">{t(toast)}</div>}
       {updateReady && (
