@@ -189,7 +189,7 @@ export function CasApp() {
                       onClick={() => toggleShow(row)} />
                   </div>
                   <div className="cas-body">
-                    <MathField value={row.input} autoFocus={focusId === row.id} ariaLabel={sub(t('cas.row'), String(i + 1))}
+                    <MathField value={row.input} autoFocus={focusId === row.id} ariaLabel={sub(t('cas.row'), String(i + 1))} preview
                       placeholder={i === rows.length - 1 ? t('cas.placeholder') : undefined}
                       onChange={(v) => setRow(row.id, { input: v })} onSubmit={() => next(i)} />
                     <RowOutput r={r} busy={pending[i]} approx={approx} t={t} onToggle={() => setRow(row.id, { approx: !approx })} />
