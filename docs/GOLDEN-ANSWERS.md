@@ -16,9 +16,9 @@ c('Solve', 'Solve(x^2 = 2)', { display: 'x = ±√2' }, { sig: 0 }),
 
 - `g(…)` is a Graphing case and `c(…)` a CAS case. The arguments are the command, the input as typed, what the
   answer must be, and options.
-- `sig` is the index (from 0) of the syntax the case covers. Graphing syntaxes are the `sigs` of the command in
-  `src/math/commands.ts`. CAS syntaxes are `CAS_SIGNATURES` in `src/apps/cas/data.ts`. A Graphing case without
-  `sig` covers the first syntax. The input's argument count must fit the syntax.
+- `sig` is the index (from 0) of the syntax the case covers, in the command registry (`commandCatalog()` in
+  `src/math/commands/index.ts`): Graphing syntaxes are the `sigs` of the command in `src/math/commands.ts`, CAS
+  syntaxes are in `src/math/commands/cas.ts`. A Graphing case without `sig` covers the first syntax. The input's argument count must fit the syntax.
 - `setup` lists the objects (Graphing) or rows (CAS) evaluated before the input, for example
   `['f(x) = x^3 - 3x']`.
 - `opts: { angle: 'deg' }` runs the case in degree mode, and `digits` changes the rounding (Graphing 4, CAS 6).
@@ -54,7 +54,10 @@ fails and asks you to remove the `knownBug` line, so a fixed bug is always notic
 
 ## A new command
 
-Add the command to the command table (Graphing) or to `CAS_COMMANDS` and `CAS_SIGNATURES` (CAS), then add one
-golden case for each of its syntaxes. Until then the coverage tests fail.
+A Graphing command is an entry in the command table (`src/math/commands.ts`: name, syntaxes, help, Arabic names)
+and a handler in the registry module of its area (`src/math/commands/algebra.ts`, `calculus.ts`, `geometry.ts`,
+`stats.ts`, `fit.ts`, `space.ts`, `annotate.ts`). A CAS command is an entry in `src/math/commands/cas.ts` (name and
+syntaxes) and a handler in `HANDLERS` in `src/apps/cas/engine.ts`. Then add one golden case for each of its syntaxes.
+Until then the coverage tests fail.
 
 The cases are written for Matharium. No test data is taken from other programs.

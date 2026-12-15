@@ -39,7 +39,7 @@ claude "Implement session A1 from docs/ROADMAP.md"
 
 1. **ابدأ من `main` محدَّث** وأنشئ فرع الجلسة. اقرأ `README.md` وافهم البنية الحالية قبل التعديل:
    - `src/math/parser.ts`: `splitDefinition`، `asCommand`، `COMMAND_CAT`، `categorize`.
-   - `src/math/engine.ts`: الصنف `Engine` (الدالة `command()` بها كل الأوامر في `switch`)، و`evaluateAll`، و`tryTex`.
+   - `src/math/engine.ts`: الصنف `Engine` (الدالة `command()` تجد الأمر في سجل الأوامر `src/math/commands/`، ملف لكل مجال)، و`evaluateAll`، و`tryTex`.
    - `src/math/compile.ts`: `parseExpr`، `compileFn` (يحوّل mathjs إلى JS سريع)، `toTex`، `texName`.
    - `src/math/types.ts`: نوع `Value` (أضف أنواعاً جديدة هنا).
    - `src/graph2d/renderer.ts`: `drawValue()` يرسم كل نوع، ويعمل مع `SvgCtx` أيضاً (للتصدير).
