@@ -89,12 +89,13 @@ test('undo and redo', async ({ page }) => {
 test('Arabic: errors are translated, say how to fix the input, and are announced', async ({ page }) => {
   await setLanguage(page, 'ar');
   await addInput(page, 'y = ax^2');
-  const status = page.locator('.alg-input-row [role=status]');
-  await expect(status.locator('.err-msg')).toContainText('متغير غير معرَّف');
-  await expect(status.locator('.err-hint')).toContainText('للضرب اكتب');
+  // The error box has no live role (it is read out once, through #mth-live); the input points to it instead.
   const input = page.locator('.alg-input-row input');
   await expect(input).toHaveAttribute('aria-invalid', 'true');
-  expect(await input.getAttribute('aria-describedby')).toBe(await status.getAttribute('id'));
+  const errBox = page.locator(`[id="${await input.getAttribute('aria-describedby')}"]`);
+  await expect(errBox.locator('.err-msg')).toContainText('متغير غير معرَّف');
+  await expect(errBox.locator('.err-hint')).toContainText('للضرب اكتب');
+  await expect(page.locator('#mth-live')).toContainText('متغير غير معرَّف');
   await input.fill('y = a x^2');
   await expect(input).not.toHaveAttribute('aria-invalid', 'true');
 });
