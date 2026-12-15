@@ -2,16 +2,19 @@ import type { MathNode } from 'mathjs';
 import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, toText, UndefinedSymbolError, withoutNoise, type AngleUnit, type Scope } from './compile';
 import { asCommand, asList, asPolar, asPolarCurve, asTuple, normalize, splitDefinition, splitRelation } from './parser';
 import { clean, extrema, fmt, fmtPt, integrate, derivative as numDeriv, roots, solveSystem } from './solve';
+import { definiteIntegral, type DefiniteIntegral } from './quad';
 import { exactRoots, factoredTex, factoredText, factorPoly, derivativePoly, polyCoefficients, toExact, type Exact } from './exact';
 import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from './steps';
 import { angle, asLine, canHostPoint, circleThrough, dist, implicitOf, intersectGeom, mid, paramRange, pointAt, polygonArea, projectOnLine, sub } from './geometry';
 import { FITS, fitExpr } from './fit';
 import { polarRange, polarXY } from './polar';
-import { RIEMANN_RULES, polyAt, polyText, riemannSum, solveODE, taylorCoeffs, type RiemannRule } from './calculus';
+import { RIEMANN_RULES, polyAt, riemannSum, solveODE, taylorCoeffs, taylorText, type RiemannRule } from './calculus';
+import { derivativesAt, differentiate, hasTrig } from './diff';
 import { binomialPmf, fiveNumber, histogram, mean, median, normalCdf, normalPdf, sd } from './stats';
 import { evalSheet } from './sheet';
 import { parseString } from './annotate';
-import type { EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
+import type { DisplayKey, EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
+import { INNER, OUTER, solveEquation, type IntervalEnd, type Solution } from './equation';
 
 const VARS = ['x', 'y', 'z', 't'];
 const NUM_LITERAL = /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i;
@@ -21,12 +24,25 @@ const DEG_SUFFIX = /^([\s\S]*)\*\(pi\/180\)\s*$/;
 
 interface Out {
   value: Value; display?: string; tex?: string;
+  /** Translated form of display (the UI shows it instead; display stays the English text). */
+  displayKey?: DisplayKey;
   /** exact form of display, built only when shown */
   exact?: () => string;
   steps?: () => Step[] | null; stepsOpen?: boolean;
 }
 
 type Fmt = (v: number) => string;
+
+/** The value line of a definite integral that diverges or cannot be decided (never a number for it). */
+function improperNote(r: DefiniteIntegral): Pick<Out, 'display' | 'displayKey'> | null {
+  if (r.status === 'undefined') return { display: 'The function is not defined on the whole interval', displayKey: { key: 'integral.undefined' } };
+  if (r.status === 'unknown' && r.reason === 'work') return { display: 'This integral needs too much computation to evaluate here', displayKey: { key: 'integral.tooHard' } };
+  if (r.status === 'unknown') return { display: 'Could not determine whether the integral converges', displayKey: { key: 'integral.unknown' } };
+  if (r.status !== 'diverges') return null;
+  if (r.value === Infinity) return { display: 'The integral diverges (to +∞)', displayKey: { key: 'integral.divergesPos' } };
+  if (r.value === -Infinity) return { display: 'The integral diverges (to −∞)', displayKey: { key: 'integral.divergesNeg' } };
+  return { display: 'The integral diverges', displayKey: { key: 'integral.diverges' } };
+}
 
 class EvalError extends Error {}
 
@@ -67,6 +83,64 @@ function piText(v: number) {
   const k = v / Math.PI;
   if (Math.abs(k - Math.round(k)) < 1e-9) return Math.round(k) === 1 ? 'π' : `${Math.round(k)}π`;
   return fmt(v, 4);
+}
+
+/** English text of the solve messages; the UI translates them through `displayKey` (i18n keys solve.*). */
+const SOLVE_EN: Record<string, string> = {
+  'solve.none': 'no real solution',
+  'solve.noneFound': 'no real solution found with |{v}| ≤ {r}',
+  'solve.undetermined': 'the solutions could not be determined: none found with |{v}| ≤ {r}, but the search could not be completed',
+  'solve.partial': '{list} (not a complete list: there may be more solutions)',
+  'solve.all': 'all real numbers ({v} ∈ ℝ)',
+  'solve.allExcept': 'all real numbers with {cond}',
+  'solve.allDefined': 'every {v} where both sides are defined',
+  'solve.allExceptDefined': 'every {v} with {cond} where both sides are defined',
+  'solve.intervals': 'infinitely many solutions, e.g. every {v} in {set}',
+  'solve.unknown': 'the solutions could not be determined',
+};
+
+const fillKey = (text: string, args: Record<string, string> = {}) => text.replace(/\{(\w+)\}/g, (m, k: string) => args[k] ?? m);
+
+/** A partial list shows the roots nearest 0, no more than this many (sin x = 0.5 has infinitely many). */
+const PARTIAL_MAX = 10;
+
+/** f, except that a non-zero root is never shown as 0: x² = 10⁻¹² gives x = ±0.000001, not x = 0. */
+const nonZero = (f: Fmt, digits: number): Fmt => (x) => { const s = f(x); return s === '0' && x !== 0 ? fmt(x, digits, true).replace(/-/g, '−') : s; };
+
+/** 45123.7 → 40000: a round radius that the search did cover. */
+const roundDown = (x: number) => { const p = Math.pow(10, Math.floor(Math.log10(x))); return Math.floor(x / p) * p; };
+
+/** One interval of solutions: [2, 3), with ≈ on an end that is only known to rounding. */
+const intervalText = ({ lo, hi }: { lo: IntervalEnd; hi: IntervalEnd }, f: Fmt) =>
+  `${lo.open ? '(' : '['}${lo.approx ? '≈' : ''}${f(lo.x)}, ${hi.approx ? '≈' : ''}${f(hi.x)}${hi.open ? ')' : ']'}`;
+
+/**
+ * The value line of a Solve that is not a plain list of roots: no solution, an identity, intervals, or a list
+ * from a numeric search that could not be completed (it says so instead of passing for every solution).
+ */
+function solveMessage(sol: Solution, v: string, f: Fmt): Pick<Out, 'display' | 'displayKey'> {
+  let key: string;
+  const args: Record<string, string> = { v };
+  switch (sol.kind) {
+    case 'roots':
+      if (sol.roots.length) {
+        key = 'solve.partial';
+        const near = sol.roots.slice().sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, PARTIAL_MAX).sort((a, b) => a - b);
+        args.list = near.map((x) => `${v} = ${f(x)}`).join(', ');
+      }
+      else if (sol.certain) key = 'solve.none';
+      else if (sol.complete) { key = 'solve.noneFound'; args.r = String(OUTER); }
+      else if (sol.reach >= INNER) { key = 'solve.undetermined'; args.r = String(roundDown(sol.reach)); }
+      else key = 'solve.unknown';
+      break;
+    case 'all':
+      if (sol.conds.length) args.cond = sol.conds.map((c) => c.text).join(', ');
+      key = sol.conds.length ? (sol.undefinedElsewhere ? 'solve.allExceptDefined' : 'solve.allExcept') : sol.undefinedElsewhere ? 'solve.allDefined' : 'solve.all';
+      break;
+    case 'intervals': key = 'solve.intervals'; args.set = sol.intervals.map((i) => intervalText(i, f)).join(' ∪ '); break;
+    default: key = 'solve.unknown';
+  }
+  return { display: fillKey(SOLVE_EN[key], args), displayKey: { key, args } };
 }
 
 export class Engine {
@@ -116,11 +190,12 @@ export class Engine {
         s[name] = v.f;
         // f' and f'' are built on first use: symbolic derivatives are slow and rarely needed
         const n = this.nodes.get(name);
+        const deg = this.deg;
         const deriv = (order: 1 | 2, fallback: () => Fn1): Fn1 => {
           if (n) {
             try {
-              let d = math.derivative(n.node, n.param);
-              if (order === 2) d = math.derivative(d, n.param);
+              let d = differentiate(n.node, n.param, deg);
+              if (order === 2) d = differentiate(d, n.param, deg);
               return compileFn(d, [n.param], s) as Fn1;
             } catch { /* numeric fallback */ }
           }
@@ -321,24 +396,30 @@ export class Engine {
           return {
             steps: () => systemSteps(sys, this.scope),
             value: { type: 'text', text: '', pts: sol },
-            ...(sol.length ? this.dual((m) => sol.map((p) => `{x = ${m(p.x)}, y = ${m(p.y)}}`).join(', ')) : { display: 'no real solution' }),
+            ...(sol.length ? this.dual((m) => sol.map((p) => `{x = ${m(p.x)}, y = ${m(p.y)}}`).join(', ')) : { display: SOLVE_EN['solve.none'], displayKey: { key: 'solve.none' } }),
           };
         }
         const n = this.eqNode(eqs[0]);
         const unk = this.unknowns(n);
         const v = A.find((a) => /^[a-z]$/.test(a)) ?? (unk.includes('x') ? 'x' : unk[0] ?? 'x');
         if (unk.filter((u) => u !== v).length) throw new EvalError(`Unknown: ${unk.filter((u) => u !== v).join(', ')}`);
-        const f = compileFn(n, [v], this.scope) as Fn1;
-        // polynomials whose roots have a closed form are solved exactly; everything else numerically
-        const pr = this.polyRoots(n, v);
-        const r = pr.complete ? pr.exact!.map((e) => e.value) : roots(f, -100, 100);
         const [lhs, rhs] = this.sides(eqs[0]);
         const scope = this.scope;
-        return {
-          steps: () => solveSteps(lhs, rhs, v, scope),
-          value: { type: 'text', text: '', pts: v === 'x' ? r.map((x) => ({ x, y: 0 })) : undefined },
-          ...(r.length ? this.dual((m) => r.map((x) => `${v} = ${m(x)}`).join(', '), pr.fmt) : { display: 'no real solution' }),
+        const steps = () => solveSteps(lhs, rhs, v, scope);
+        // exact for polynomials and invertible equations, numeric otherwise; roots outside the domain are dropped
+        const sol = solveEquation(lhs, rhs, v, scope);
+        if (sol.kind !== 'roots') return { steps, value: { type: 'text', text: '' }, ...solveMessage(sol, v, this.fNow()) };
+        const r = sol.roots;
+        const value: Value = { type: 'text', text: '', pts: v === 'x' ? r.map((x) => ({ x, y: 0 })) : undefined };
+        const f = nonZero(this.fNow(), this.digits);
+        if (!r.length || (!sol.certain && !sol.complete)) return { steps, value, ...solveMessage(sol, v, f) };
+        // polynomial roots keep their exact forms (√, fractions); the rest are recognised from the decimal
+        const exact = sol.certain ? sol.exact : undefined;
+        const fmtRoot: Fmt = (x) => {
+          const e = exact?.find((c) => Math.abs(c.value - x) < 1e-6 * Math.max(1, Math.abs(x))) ?? toExact(x);
+          return e && (e.value !== 0 || x === 0) ? e.text : f(x);
         };
+        return { steps, value, display: r.map((x) => `${v} = ${f(x)}`).join(', '), exact: () => r.map((x) => `${v} = ${fmtRoot(x)}`).join(', ') };
       }
       case 'Roots': {
         need(1);
@@ -390,13 +471,16 @@ export class Engine {
         const order = A.length > 1 ? Math.round(this.num(A[1])) : 1;
         if (node) {
           try {
-            const d = derivativeNode(node, param, order);
+            let d = node;
+            for (let i = 0; i < order; i++) d = differentiate(d, param, this.deg);
             this.nodes.set(selfName, { node: d, param });
             const scope = this.scope;
+            // the step-by-step rules are the radian ones (d/dx sin x = cos x)
+            const stepsOk = order === 1 && !(this.deg && hasTrig(node));
             return {
               value: { type: 'function', f: compileFn(d, [param], this.scope) as Fn1, param, tex: toTex(d) }, display: undefined,
               tex: `${texName(selfName)}(${param}) = ${toTex(d)}`,
-              steps: () => (order === 1 ? derivativeSteps(node, param, scope) : null),
+              steps: () => (stepsOk ? derivativeSteps(node, param, scope) : null),
             };
           } catch { /* fall back to numeric */ }
         }
@@ -409,8 +493,9 @@ export class Engine {
         const { f, param } = this.fn(A[0]);
         if (A.length >= 3) {
           const a = this.num(A[1]), b = this.num(A[2]);
-          const value = integrate(f, a, b);
-          return { value: { type: 'integral', f, a, b, value }, ...this.dual((n) => `= ${n(value)}`) };
+          const r = definiteIntegral(f, a, b);
+          const value = r.value;
+          return { value: { type: 'integral', f, a, b, value }, ...(improperNote(r) ?? this.dual((n) => `= ${n(value)}`)) };
         }
         const F: Fn1 = (x) => integrate(f, 0, x, 200);
         return { value: { type: 'function', f: F, param, tex: '' }, display: 'numeric antiderivative, F(0) = 0' };
@@ -419,8 +504,9 @@ export class Engine {
         need(4);
         const f = this.fn(A[0]).f, g = this.fn(A[1]).f;
         const a = this.num(A[2]), b = this.num(A[3]);
-        const value = integrate((x) => f(x) - g(x), a, b);
-        return { value: { type: 'between', f, g, a, b, value }, display: `= ${this.f(value)}` };
+        const r = definiteIntegral((x) => f(x) - g(x), a, b);
+        const value = r.value;
+        return { value: { type: 'between', f, g, a, b, value }, ...(improperNote(r) ?? { display: `= ${this.f(value)}` }) };
       }
       case 'RiemannSum': {
         need(4);
@@ -439,20 +525,23 @@ export class Engine {
         const a = this.num(A[1]);
         const n = Math.round(this.num(A[2]));
         if (n < 0 || n > 20) throw new EvalError('Degree must be between 0 and 20');
-        const derivs = [f(a)];
-        let d = node;
-        for (let k = 1; k <= n; k++) {
-          if (d) {
-            try { d = math.derivative(d, param); derivs.push(compileFn(d, [param], this.scope)(a)); continue; } catch { d = undefined; }
+        let derivs: number[] | null = null;
+        if (node) {
+          try { derivs = derivativesAt(node, param, n, a, this.deg, this.scope); derivs[0] = f(a); } catch { derivs = null; }
+        }
+        if (!derivs) {
+          if (n > 4) throw new EvalError('Cannot differentiate this function symbolically');
+          derivs = [f(a)];
+          for (let k = 1; k <= n; k++) {
+            let g = f;
+            for (let i = 0; i < k; i++) { const h = g; g = (x) => numDeriv(h, x); }
+            derivs.push(g(a));
           }
-          if (k > 4) throw new EvalError('Cannot differentiate this function symbolically');
-          let g = f;
-          for (let i = 0; i < k; i++) { const h = g; g = (x) => numDeriv(h, x); }
-          derivs.push(g(a));
         }
         if (!derivs.every(Number.isFinite)) throw new EvalError('The function is not differentiable at this point');
         const c = taylorCoeffs(derivs);
-        const pn = parseExpr(polyText(c, a));
+        // coefficients as fractions where they are rational (in degree mode: rational multiples of (π/180)^k)
+        const pn = parseExpr(taylorText(derivs, a, this.deg ? Math.PI / 180 : 1));
         this.nodes.set(selfName, { node: pn, param: 'x' });
         return { value: { type: 'function', f: polyAt(c, a), param: 'x', tex: toTex(pn) }, tex: `${texName(selfName)}(x) = ${toTex(pn)}` };
       }
@@ -918,30 +1007,6 @@ export class Engine {
   }
 }
 
-const isLog10 = (n: any) => n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log10' && n.args.length === 1;
-
-/**
- * The simplified derivative of a tree. log10(u) is differentiated as ln(u)/ln 10 with ln 10 kept as a symbol, so
- * the result reads 1/(ln(10)·x) rather than 0.43429448190325176/x.
- */
-function derivativeNode(node: MathNode, param: string, order: number): MathNode {
-  let hasLog10 = false;
-  node.traverse((n) => { if (isLog10(n)) hasLog10 = true; });
-  if (!hasLog10) {
-    let d = node;
-    for (let i = 0; i < order; i++) d = math.simplify(math.derivative(d, param));
-    return d;
-  }
-  const LN10 = '__ln10';
-  const split = (n: any): MathNode => (isLog10(n)
-    ? new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0].transform(split)]), new math.SymbolNode(LN10)]) as MathNode
-    : n);
-  const rules = [...(math.simplify as any).rules, 'n1/n2/n3 -> n1/(n2*n3)'];
-  let d = node.transform(split);
-  for (let i = 0; i < order; i++) d = math.simplify(math.derivative(d, param), rules);
-  return d.transform((n: any) => (n.isSymbolNode && n.name === LN10 ? new math.FunctionNode('log', [new math.ConstantNode(10)]) as MathNode : n));
-}
-
 /** Adds `exact`, computed on first read and left undefined when it says the same as `display`. */
 function withExact(r: Resolved, make: () => string) {
   let cached: string | undefined | null = null;
@@ -988,6 +1053,7 @@ function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, o
         const out = eng.evalObject(o);
         eng.register(nameOf(o), out.value);
         const r: Resolved = { obj: o, value: out.value, display: out.display, tex: out.tex ?? tryTex(o.input) };
+        if (out.displayKey) r.displayKey = out.displayKey;
         if (out.exact) withExact(r, out.exact);
         if (out.steps) { const make = out.steps; let cached: Step[] | null | undefined; r.steps = () => (cached === undefined ? (cached = safeSteps(make)) : cached); }
         if (out.stepsOpen) r.stepsOpen = true;

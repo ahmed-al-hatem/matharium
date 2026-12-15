@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import katex from 'katex';
 import { useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
-import { useT } from '../i18n/i18n';
+import { textDir, useT } from '../i18n/i18n';
+import { displayIn } from '../math/types';
 import { draw } from '../graph2d/renderer';
 import { SvgCtx } from '../graph2d/svgctx';
 import { TextLayer } from '../graph2d/TextLayer';
@@ -70,7 +71,7 @@ export function Worksheet({ onClose }: { onClose(): void }) {
   }, [onClose]);
 
   return createPortal(
-    <div className="ws-root" role="dialog" aria-modal="true" aria-label={t('worksheet')} dir={settings.lang === 'ar' ? 'rtl' : 'ltr'}>
+    <div className="ws-root" role="dialog" aria-modal="true" aria-label={t('worksheet')} dir={textDir(settings.lang)}>
       <div className="ws-toolbar no-print">
         <strong>{t('worksheet')}</strong>
         <label className="check"><input type="checkbox" checked={answers} onChange={(e) => setAnswers(e.target.checked)} />{t('ws.answers')}</label>
@@ -99,7 +100,7 @@ export function Worksheet({ onClose }: { onClose(): void }) {
                   {r.value?.type === 'label'
                     ? <RichText className="ws-eq" text={r.value.text} />
                     : <span className="ws-eq" dir="ltr" dangerouslySetInnerHTML={{ __html: texHtml(r.tex) }} />}
-                  {r.display && <span className="ws-val" dir="ltr">{r.display}</span>}
+                  {r.display && <span className="ws-val" dir={r.displayKey ? textDir(settings.lang) : 'ltr'}>{displayIn(r, t)}</span>}
                   {r.error && <span className="ws-val err">{r.error}</span>}
                 </li>
               ))}

@@ -35,6 +35,7 @@ export type AngleUnit = 'rad' | 'deg';
 let angleUnit: AngleUnit = 'rad';
 /** Trig functions take (and inverse trig functions return) this unit in everything compiled afterwards. */
 export function setAngleUnit(u: AngleUnit) { angleUnit = u; }
+export const getAngleUnit = (): AngleUnit => angleUnit;
 
 const RAD = Math.PI / 180;
 /** Degree versions of the trig functions; exact at multiples of 30° and 45° so sin(30) is 0.5, not 0.49999999999999994. */

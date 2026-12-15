@@ -1,5 +1,5 @@
 import type { MathNode } from 'mathjs';
-import { math } from './compile';
+import { compileFn, math, type Scope } from './compile';
 
 /** A number in exact form: plain text for the value line and LaTeX for rendering. */
 export interface Exact { value: number; text: string; tex: string }
@@ -138,10 +138,14 @@ const F = (n: number, d = 1) => math.fraction(n, d) as unknown as Fraction;
 const ZERO = F(0);
 const isZero = (f: Fraction) => f.n === 0;
 
-/** A float coefficient as an exact fraction (denominator ≤ 10⁶), or null if it does not look rational. */
+/**
+ * A float coefficient as an exact fraction (denominator ≤ 10⁶), or null if it does not look rational.
+ * The match is relative, so a small non-zero value (10⁻¹²) is never read as 0.
+ */
 export function rat(v: number): Fraction | null {
   const r = rationalApprox(v, 1e6, 1e-12);
-  return r ? F(r[0], r[1]) : null;
+  if (!r || Math.abs(v - r[0] / r[1]) > 1e-12 * Math.abs(v)) return null;
+  return F(r[0], r[1]);
 }
 
 export function trim(p: Poly): Poly {
@@ -240,14 +244,130 @@ export function exactRoots(p: Poly): { roots: Exact[]; complete: boolean } {
   return { roots: out.sort((a, b) => a.value - b.value), complete: d <= 2 };
 }
 
-const coefCache = new Map<string, Poly | null>();
+// ---------- expanding rational expressions ----------
+
+/** A rational function num(v)/den(v) with exact coefficients. */
+export interface RationalForm { num: Poly; den: Poly }
 
 /**
- * Coefficients of `node` as a polynomial in `variable` (ascending), using math.rationalize.
- * Names with numeric values in `scope` (sliders) are substituted. Null when it is not a
- * polynomial with rational coefficients.
+ * Largest degree expanded here. (x + 1)^12 has degree 12; past this bound the expression is not treated as a
+ * polynomial and callers fall back to their numeric paths, so nothing hangs (math.rationalize did, from (x + 1)^5).
  */
-export function polyCoefficients(node: MathNode, variable = 'x', scope: Record<string, unknown> = {}): Poly | null {
+const MAX_DEG = 64;
+
+class NotRational extends Error {}
+const ONE = F(1);
+
+/** Exact coefficients only: fraction.js keeps n and d as plain numbers, so past 2^53 they would round silently. */
+function safe(p: Poly): Poly {
+  for (const c of p) if (!Number.isSafeInteger(c.n) || !Number.isSafeInteger(c.d)) throw new NotRational();
+  return p;
+}
+const samePoly = (a: Poly, b: Poly) => a.length === b.length && a.every((c, i) => c.s === b[i].s && c.n === b[i].n && c.d === b[i].d);
+
+function pAdd(a: Poly, b: Poly): Poly {
+  const out: Poly = [];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) out.push((a[i] ?? ZERO).add(b[i] ?? ZERO));
+  return safe(trim(out));
+}
+
+function pMul(a: Poly, b: Poly): Poly {
+  if (!a.length || !b.length) return [];
+  if (a.length + b.length - 2 > MAX_DEG) throw new NotRational();
+  const out: Poly = new Array(a.length + b.length - 1).fill(ZERO);
+  for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) out[i + j] = out[i + j].add(a[i].mul(b[j]));
+  return safe(trim(out));
+}
+
+/** Constant denominators are folded into the numerator; a common power of v is cancelled (x²/x → x). */
+function norm(r: RationalForm): RationalForm {
+  let { num, den } = r;
+  if (!den.length) throw new NotRational(); // division by zero
+  let k = 0;
+  while (k < num.length - 1 && k < den.length - 1 && isZero(num[k]) && isZero(den[k])) k++;
+  if (k) { num = num.slice(k); den = den.slice(k); }
+  if (!num.length) return { num: [], den: [ONE] };
+  if (den.length === 1) return { num: safe(num.map((c) => c.div(den[0]))), den: [ONE] };
+  return { num, den };
+}
+
+function rAdd(a: RationalForm, b: RationalForm, sign: 1 | -1): RationalForm {
+  const bn = sign === 1 ? b.num : b.num.map((c) => c.mul(-1));
+  if (samePoly(a.den, b.den)) return norm({ num: pAdd(a.num, bn), den: a.den });
+  return norm({ num: pAdd(pMul(a.num, b.den), pMul(bn, a.den)), den: pMul(a.den, b.den) });
+}
+
+const rMul = (a: RationalForm, b: RationalForm) => norm({ num: pMul(a.num, b.num), den: pMul(a.den, b.den) });
+const rDiv = (a: RationalForm, b: RationalForm) => norm({ num: pMul(a.num, b.den), den: pMul(a.den, b.num) });
+
+function rPow(a: RationalForm, k: number): RationalForm {
+  if (k < 0) return rPow(rDiv({ num: [ONE], den: [ONE] }, a), -k);
+  if (Math.max(a.num.length - 1, a.den.length - 1) * k > MAX_DEG) throw new NotRational();
+  let out: RationalForm = { num: [ONE], den: [ONE] };
+  for (let i = 0; i < k; i++) out = rMul(out, a);
+  return out;
+}
+
+function hasVar(n: MathNode, v: string): boolean {
+  let hit = false;
+  n.traverse((c: MathNode, path: string) => { const s = c as unknown as { isSymbolNode?: boolean; name: string }; if (s.isSymbolNode && path !== 'fn' && s.name === v) hit = true; });
+  return hit;
+}
+
+/**
+ * A number that is exactly p/q (q ≤ 10⁶) as a constant form: 0.1 and a slider at 2.5 are, but π, √2 and
+ * 10⁻¹² are not (a close fraction such as 3126535/995207 is not π).
+ */
+function constant(x: unknown): RationalForm {
+  const r = typeof x === 'number' && Number.isFinite(x) ? rationalApprox(x, 1e6, 1e-12) : null;
+  if (!r || r[0] / r[1] !== x) throw new NotRational();
+  return { num: trim([F(r[0], r[1])]), den: [ONE] };
+}
+
+/** The value of a part without v (π, sqrt(4), a slider). */
+function constantPart(n: MathNode, scope: Scope): RationalForm {
+  let x: unknown;
+  try { x = compileFn(n, [], scope)(); } catch { throw new NotRational(); }
+  return constant(x);
+}
+
+function build(raw: MathNode, v: string, scope: Record<string, unknown>): RationalForm {
+  const n = raw as MathNode & Record<string, any>;
+  if (n.isParenthesisNode) return build(n.content, v, scope);
+  if (n.isSymbolNode && n.name === v) return { num: [ZERO, ONE], den: [ONE] };
+  if (n.isOperatorNode) {
+    const [a, b] = n.args as MathNode[];
+    switch (n.fn) {
+      case 'unaryPlus': return build(a, v, scope);
+      case 'unaryMinus': return rAdd({ num: [], den: [ONE] }, build(a, v, scope), -1);
+      case 'add': return rAdd(build(a, v, scope), build(b, v, scope), 1);
+      case 'subtract': return rAdd(build(a, v, scope), build(b, v, scope), -1);
+      case 'multiply': return rMul(build(a, v, scope), build(b, v, scope));
+      case 'divide': return rDiv(build(a, v, scope), build(b, v, scope));
+      case 'pow': {
+        if (hasVar(b, v)) throw new NotRational();
+        const e = build(b, v, scope);
+        const k = e.num.length ? (e.num[0].valueOf() as number) : 0;
+        if (e.num.length <= 1 && Number.isInteger(k)) return rPow(build(a, v, scope), k);
+        if (hasVar(a, v)) throw new NotRational(); // x^(1/2)
+        return constantPart(n, scope);
+      }
+    }
+  }
+  if (hasVar(n, v)) throw new NotRational();
+  // functions the user defined can change without the text changing, so they are not cached as constants
+  if (n.isFunctionNode && typeof scope[n.fn.name] === 'function') throw new NotRational();
+  return n.isConstantNode ? constant(n.value) : constantPart(n, scope);
+}
+
+const formCache = new Map<string, RationalForm | null>();
+
+/**
+ * `node` written as one fraction num(v)/den(v) with rational coefficients (common powers of v cancelled), or null
+ * when it is not one (functions of v, v in an exponent, irrational constants) or would expand past degree 64.
+ * Names with numeric values in `scope` (sliders) are substituted. Cached; the work is bounded by the degree cap.
+ */
+export function rationalForm(node: MathNode, variable = 'x', scope: Record<string, unknown> = {}): RationalForm | null {
   const sub = node.transform((n: MathNode, path: string) => {
     const s = n as unknown as { isSymbolNode?: boolean; name: string };
     if (s.isSymbolNode && path !== 'fn' && s.name !== variable && typeof scope[s.name] === 'number') {
@@ -256,19 +376,21 @@ export function polyCoefficients(node: MathNode, variable = 'x', scope: Record<s
     return n;
   });
   const key = `${variable}|${sub.toString()}`;
-  if (coefCache.has(key)) return coefCache.get(key)!;
-  let out: Poly | null = null;
-  try {
-    const r = math.rationalize(sub, {}, true) as unknown as { variables: string[]; coefficients: number[]; denominator: MathNode | null };
-    if (!r.denominator && r.variables.every((v) => v === variable)) {
-      const nums = r.variables.length ? r.coefficients : [sub.evaluate() as number];
-      const fr = nums.map(rat);
-      if (fr.every((f) => f)) out = trim(fr as Fraction[]);
-    }
-  } catch { /* not a polynomial */ }
-  if (coefCache.size > 500) coefCache.clear();
-  coefCache.set(key, out);
+  if (formCache.has(key)) return formCache.get(key)!;
+  let out: RationalForm | null = null;
+  try { out = build(sub, variable, scope); } catch (e) { if (!(e instanceof NotRational)) throw e; }
+  if (formCache.size > 500) formCache.clear();
+  formCache.set(key, out);
   return out;
+}
+
+/**
+ * Coefficients of `node` as a polynomial in `variable` (ascending). Names with numeric values in `scope`
+ * (sliders) are substituted. Null when it is not a polynomial with rational coefficients (or is too large).
+ */
+export function polyCoefficients(node: MathNode, variable = 'x', scope: Record<string, unknown> = {}): Poly | null {
+  const r = rationalForm(node, variable, scope);
+  return r && r.den.length === 1 ? r.num : null;
 }
 
 // ---------- factoring ----------
