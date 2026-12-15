@@ -2,6 +2,7 @@ import type { MathNode } from 'mathjs';
 import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, UndefinedSymbolError, type AngleUnit, type Scope } from './compile';
 import { asCommand, asList, asPolar, asPolarCurve, asTuple, normalize, splitDefinition, splitRelation } from './parser';
 import { clean, extrema, fmt, fmtPt, integrate, derivative as numDeriv, roots, solveSystem } from './solve';
+import { definiteIntegral, type DefiniteIntegral } from './quad';
 import { exactRoots, factoredTex, factoredText, factorPoly, derivativePoly, polyCoefficients, toExact, type Exact } from './exact';
 import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from './steps';
 import { angle, asLine, canHostPoint, circleThrough, dist, implicitOf, intersectGeom, mid, paramRange, pointAt, polygonArea, projectOnLine, sub } from './geometry';
@@ -30,6 +31,17 @@ interface Out {
 }
 
 type Fmt = (v: number) => string;
+
+/** The value line of a definite integral that diverges or cannot be decided (never a number for it). */
+function improperNote(r: DefiniteIntegral): Pick<Out, 'display' | 'displayKey'> | null {
+  if (r.status === 'undefined') return { display: 'The function is not defined on the whole interval', displayKey: { key: 'integral.undefined' } };
+  if (r.status === 'unknown' && r.reason === 'work') return { display: 'This integral needs too much computation to evaluate here', displayKey: { key: 'integral.tooHard' } };
+  if (r.status === 'unknown') return { display: 'Could not determine whether the integral converges', displayKey: { key: 'integral.unknown' } };
+  if (r.status !== 'diverges') return null;
+  if (r.value === Infinity) return { display: 'The integral diverges (to +∞)', displayKey: { key: 'integral.divergesPos' } };
+  if (r.value === -Infinity) return { display: 'The integral diverges (to −∞)', displayKey: { key: 'integral.divergesNeg' } };
+  return { display: 'The integral diverges', displayKey: { key: 'integral.diverges' } };
+}
 
 class EvalError extends Error {}
 
@@ -472,8 +484,9 @@ export class Engine {
         const { f, param } = this.fn(A[0]);
         if (A.length >= 3) {
           const a = this.num(A[1]), b = this.num(A[2]);
-          const value = integrate(f, a, b);
-          return { value: { type: 'integral', f, a, b, value }, ...this.dual((n) => `= ${n(value)}`) };
+          const r = definiteIntegral(f, a, b);
+          const value = r.value;
+          return { value: { type: 'integral', f, a, b, value }, ...(improperNote(r) ?? this.dual((n) => `= ${n(value)}`)) };
         }
         const F: Fn1 = (x) => integrate(f, 0, x, 200);
         return { value: { type: 'function', f: F, param, tex: '' }, display: 'numeric antiderivative, F(0) = 0' };
@@ -482,8 +495,9 @@ export class Engine {
         need(4);
         const f = this.fn(A[0]).f, g = this.fn(A[1]).f;
         const a = this.num(A[2]), b = this.num(A[3]);
-        const value = integrate((x) => f(x) - g(x), a, b);
-        return { value: { type: 'between', f, g, a, b, value }, display: `= ${this.f(value)}` };
+        const r = definiteIntegral((x) => f(x) - g(x), a, b);
+        const value = r.value;
+        return { value: { type: 'between', f, g, a, b, value }, ...(improperNote(r) ?? { display: `= ${this.f(value)}` }) };
       }
       case 'RiemannSum': {
         need(4);

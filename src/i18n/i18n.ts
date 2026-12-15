@@ -18,7 +18,9 @@ const en: Record<string, string> = {
   'cas.help.commands': 'Commands:', 'cas.help.refs': '{0} is the result of row 1, {1} the row above; {2} defines a function.',
   'cas.err.syntax': 'Check the input: it cannot be read', 'cas.err.ref': '{0} does not refer to an earlier row with a result',
   'cas.err.noRef': '{0} has no single result to use', 'cas.err.args': 'Check the arguments of {0}', 'cas.err.unknownCmd': 'Unknown command: {0}',
-  'cas.err.cantIntegrate': 'No antiderivative in elementary functions was found', 'cas.err.noLimit': 'The two-sided limit does not exist', 'cas.err.limitUnknown': 'The engine could not determine the limit',
+  'cas.err.cantIntegrate': 'No antiderivative in elementary functions was found',
+  'cas.err.diverges': 'The integral diverges', 'cas.err.integralUnknown': 'Could not determine whether the integral converges',
+  'cas.err.noLimit': 'The two-sided limit does not exist', 'cas.err.limitUnknown': 'The engine could not determine the limit',
   'cas.err.cantSum': 'No closed form was found for this sum', 'cas.err.notInt': 'This needs a whole number', 'cas.err.tooBig': 'This number is too big',
   'cas.err.timeout': 'This took too long and was stopped', 'cas.err.engine': 'This could not be computed',
   // probability calculator (step 8)
@@ -135,6 +137,10 @@ const en: Record<string, string> = {
   'steps.domain': 'Domain: the equation is defined only when', 'steps.cancel': 'Simplify the fractions (valid inside the domain)',
   'steps.reject': '{v} = {r} is rejected: it is outside the domain', 'steps.identityExcept': 'Always true inside the domain: every {v} with {cond} is a solution',
   'steps.show': 'Steps', 'steps.hide': 'Hide steps', 'steps.none': 'No step-by-step solution for this input',
+  'integral.diverges': 'The integral diverges', 'integral.divergesPos': 'The integral diverges (to +∞)', 'integral.divergesNeg': 'The integral diverges (to −∞)',
+  'integral.unknown': 'Could not determine whether the integral converges',
+  'integral.undefined': 'The function is not defined on the whole interval',
+  'integral.tooHard': 'This integral needs too much computation to evaluate here',
   'steps.expand': 'Expand the brackets', 'steps.collect': 'Collect like terms on each side',
   'steps.move': 'Move the {v} terms to the left and the numbers to the right', 'steps.combine': 'Combine like terms',
   'steps.divide': 'Divide both sides by {k}', 'steps.multiply': 'Multiply both sides by {k}',
@@ -215,8 +221,15 @@ const en: Record<string, string> = {
   'sci.stat.max': 'Maximum', 'sci.stat.r': 'Correlation r', 'sci.stat.a': 'Intercept a', 'sci.stat.b': 'Slope b',
 };
 
-/** Unicode isolates: a formula between them stays left-to-right inside an Arabic sentence. */
+/** Unicode isolates (LRI … PDI): a formula between them stays left-to-right inside an Arabic sentence. */
 const LRI = '\u2066', PDI = '\u2069';
+/** `s` isolated left-to-right, for a formula or a sign (±∞, |x| ≤ r) inside a translated sentence. */
+export const isolate = (s: string) => `${LRI}${s}${PDI}`;
+/**
+ * Writing direction of a translated sentence (a message, not a value) in the UI language. Rows of maths are
+ * left-to-right (.alg-body), so such a sentence gets this `dir` and the class `alg-msg`; formulas inside it are isolated.
+ */
+export const textDir = (lang: 'en' | 'ar'): 'rtl' | 'ltr' => (lang === 'ar' ? 'rtl' : 'ltr');
 
 const ar: Record<string, string> = {
   'app.graphing.title': 'الآلة الحاسبة البيانية', 'app.graphing.short': 'الرسم البياني', 'app.graphing.desc': 'ارسم الدوال وحُلّ المعادلات ومثّل البيانات',
@@ -235,7 +248,9 @@ const ar: Record<string, string> = {
   'cas.help.commands': 'الأوامر:', 'cas.help.refs': '{0} نتيجة الصف 1، و{1} نتيجة الصف السابق، و{2} تعرّف دالة.',
   'cas.err.syntax': 'تحقّق من الإدخال: تعذّرت قراءته', 'cas.err.ref': '{0} لا يشير إلى صف سابق له نتيجة',
   'cas.err.noRef': 'ليس لـ {0} نتيجة واحدة يمكن استخدامها', 'cas.err.args': 'تحقّق من معاملات {0}', 'cas.err.unknownCmd': 'أمر غير معروف: {0}',
-  'cas.err.cantIntegrate': 'لم يُعثر على دالة أصلية بدوال أولية', 'cas.err.noLimit': 'النهاية الثنائية غير موجودة', 'cas.err.limitUnknown': 'لم يتمكن المحرك من تحديد النهاية',
+  'cas.err.cantIntegrate': 'لم يُعثر على دالة أصلية بدوال أولية',
+  'cas.err.diverges': 'التكامل متباعد', 'cas.err.integralUnknown': 'تعذّر تحديد ما إذا كان التكامل متقاربًا',
+  'cas.err.noLimit': 'النهاية الثنائية غير موجودة', 'cas.err.limitUnknown': 'لم يتمكن المحرك من تحديد النهاية',
   'cas.err.cantSum': 'لم يُعثر على صيغة مغلقة لهذا المجموع', 'cas.err.notInt': 'هذا يحتاج إلى عدد صحيح', 'cas.err.tooBig': 'هذا العدد كبير جدًا',
   'cas.err.timeout': 'استغرق هذا وقتًا طويلًا فأُوقف', 'cas.err.engine': 'تعذّر حساب هذا',
   // حاسبة الاحتمالات (الخطوة 8)
@@ -343,18 +358,23 @@ const ar: Record<string, string> = {
   'fit.FitLine': 'خطي', 'fit.FitPoly2': 'تربيعي', 'fit.FitPoly3': 'تكعيبي', 'fit.FitExp': 'أسي', 'fit.FitLog': 'لوغاريتمي',
   'fit.FitPow': 'قوة', 'fit.FitSin': 'جيبي', 'sheet.fitNeed': 'ضع نقطتين على الأقل في العمودين A وB',
   // نتائج Solve التي ليست قائمة جذور
-  // LRI…PDI (above) keep each formula left-to-right inside the Arabic sentence
-  'solve.none': 'لا يوجد حل حقيقي', 'solve.noneFound': `لم يُعثر على حل حقيقي ضمن ${LRI}|{v}| ≤ {r}${PDI}`,
-  'solve.undetermined': `تعذّر تحديد الحلول: لم يُعثر على حل ضمن ${LRI}|{v}| ≤ {r}${PDI}، لكن تعذّر إكمال البحث`,
-  'solve.partial': `${LRI}{list}${PDI} (قائمة غير كاملة: قد توجد حلول أخرى)`,
-  'solve.all': `كل الأعداد الحقيقية (${LRI}{v} ∈ ℝ${PDI})`, 'solve.allExcept': `كل الأعداد الحقيقية التي تحقق ${LRI}{cond}${PDI}`,
-  'solve.allDefined': `كل قيمة لـ ${LRI}{v}${PDI} يكون عندها الطرفان معرَّفين`,
-  'solve.allExceptDefined': `كل قيمة لـ ${LRI}{v}${PDI} تحقق ${LRI}{cond}${PDI} ويكون عندها الطرفان معرَّفين`,
-  'solve.intervals': `عدد لا نهائي من الحلول، مثلًا كل قيمة لـ ${LRI}{v}${PDI} من ${LRI}{set}${PDI}`, 'solve.unknown': 'تعذّر تحديد الحلول',
+  // isolate() (above) keeps each formula left-to-right inside the Arabic sentence
+  'solve.none': 'لا يوجد حل حقيقي', 'solve.noneFound': `لم يُعثر على حل حقيقي ضمن ${isolate('|{v}| ≤ {r}')}`,
+  'solve.undetermined': `تعذّر تحديد الحلول: لم يُعثر على حل ضمن ${isolate('|{v}| ≤ {r}')}، لكن تعذّر إكمال البحث`,
+  'solve.partial': `${isolate('{list}')} (قائمة غير كاملة: قد توجد حلول أخرى)`,
+  'solve.all': `كل الأعداد الحقيقية (${isolate('{v} ∈ ℝ')})`, 'solve.allExcept': `كل الأعداد الحقيقية التي تحقق ${isolate('{cond}')}`,
+  'solve.allDefined': `كل قيمة لـ ${isolate('{v}')} يكون عندها الطرفان معرَّفين`,
+  'solve.allExceptDefined': `كل قيمة لـ ${isolate('{v}')} تحقق ${isolate('{cond}')} ويكون عندها الطرفان معرَّفين`,
+  'solve.intervals': `عدد لا نهائي من الحلول، مثلًا كل قيمة لـ ${isolate('{v}')} من ${isolate('{set}')}`, 'solve.unknown': 'تعذّر تحديد الحلول',
   'steps.domain': 'مجموعة التعريف (شروط الحل): المعادلة معرَّفة فقط عندما', 'steps.cancel': 'تبسيط الكسور (يصح ضمن مجموعة التعريف)',
-  'steps.reject': `نرفض ${LRI}{v} = {r}${PDI} لأنه خارج مجموعة التعريف`,
-  'steps.identityExcept': `صحيحة دائمًا ضمن مجموعة التعريف: فكل قيمة لـ ${LRI}{v}${PDI} تحقق ${LRI}{cond}${PDI} هي حلٌّ للمعادلة`,
+  'steps.reject': `نرفض ${isolate('{v} = {r}')} لأنه خارج مجموعة التعريف`,
+  'steps.identityExcept': `صحيحة دائمًا ضمن مجموعة التعريف: فكل قيمة لـ ${isolate('{v}')} تحقق ${isolate('{cond}')} هي حلٌّ للمعادلة`,
   'steps.show': 'الخطوات', 'steps.hide': 'إخفاء الخطوات', 'steps.none': 'لا يتوفر حل خطوة بخطوة لهذا الإدخال',
+  // ±∞ is isolated left-to-right, otherwise it shows as ∞+ in a right-to-left line
+  'integral.diverges': 'التكامل متباعد', 'integral.divergesPos': `التكامل متباعد (نحو ${isolate('+∞')})`, 'integral.divergesNeg': `التكامل متباعد (نحو ${isolate('−∞')})`,
+  'integral.unknown': 'تعذّر تحديد ما إذا كان التكامل متقاربًا',
+  'integral.undefined': 'الدالة غير معرّفة على كامل المجال',
+  'integral.tooHard': 'يتطلب هذا التكامل حسابات أكثر مما يمكن إجراؤه هنا',
   'steps.expand': 'فك الأقواس', 'steps.collect': 'جمع الحدود المتشابهة في كل طرف',
   'steps.move': 'نقل حدود {v} إلى اليسار والأعداد إلى اليمين', 'steps.combine': 'تجميع الحدود المتشابهة',
   'steps.divide': 'قسمة الطرفين على {k}', 'steps.multiply': 'ضرب الطرفين في {k}',
