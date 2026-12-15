@@ -7,11 +7,13 @@
   --bg-hover: #1d1e1d;
   --line: rgba(120, 121, 120, 0.22);
   --line-strong: rgba(120, 121, 120, 0.4);
+  /* borders of form fields: at least 3:1 against the field and the panel around it (WCAG 1.4.11) */
+  --line-field: #666766;
 
   /* Text & Axes */
   --text-equation: #C4C5C4;
   --text-highlight: #DCDCDC;
-  --text-muted-axes: #787978;
+  --text-muted-axes: #909190; /* at least 4.5:1 on every background it is used on, hover included */
   --text-ui-white: #F5F5F5;
 
   /* Curve Accents */
@@ -20,6 +22,10 @@
   --curve-mustard: #E1B549;
   --accent-blue: #3282F6;
   --accent-soft: rgba(50, 130, 246, 0.16);
+  /* filled buttons with white text (4.5:1); --accent-blue stays for lines, text, focus rings and graph colors */
+  --accent-blue-fill: #1A66D6;
+  /* blue text on an --accent-soft background (4.5:1 where --accent-blue is not), e.g. the active app in the app menu */
+  --accent-blue-text: #4C93F8;
 
   /* Typography */
   --font-math: 'STIX Two Text', 'EB Garamond', serif;
@@ -49,6 +55,8 @@ input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
 ::selection { background: var(--accent-soft); }
 .muted { color: var(--text-muted-axes); }
+/* read by screen readers, not shown (the live region in components/announce.ts) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 .math-equation { font-family: var(--font-math); color: var(--text-equation); font-variant-numeric: tabular-nums; line-height: 1.6; }
 .math-variable { font-style: italic; }
 .axes-label { font-family: var(--font-math); font-style: italic; color: var(--text-muted-axes); }
@@ -79,12 +87,12 @@ html[dir='rtl'] .app-title { font-family: var(--font-ui-ar); }
 .icon-btn:hover { background: var(--bg-hover); color: var(--text-ui-white); }
 .icon-btn:disabled { opacity: 0.3; cursor: default; background: none; }
 .pill-btn {
-  height: 40px; padding: 0 20px; border-radius: 999px; background: var(--accent-blue); color: #fff; font-weight: 500;
+  height: 40px; padding: 0 20px; border-radius: 999px; background: var(--accent-blue-fill); color: #fff; font-weight: 500;
   display: flex; align-items: center; gap: 8px; white-space: nowrap;
 }
 .pill-btn:hover { filter: brightness(1.1); }
 .text-btn { color: var(--accent-blue); font-weight: 500; padding: 8px 10px; border-radius: 8px; white-space: nowrap; }
-.text-btn:hover { background: var(--accent-soft); }
+.text-btn:hover { background: var(--accent-soft); color: var(--accent-blue-text); }
 .file-name { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted-axes); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* dropdown menus */
@@ -110,7 +118,7 @@ html[dir='rtl'] .app-title { font-family: var(--font-ui-ar); }
 .app-menu button.active .app-ic { color: var(--accent-blue); }
 .app-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .app-name { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--text-highlight); }
-.app-menu button.active .app-name { color: var(--accent-blue); }
+.app-menu button.active .app-name { color: var(--accent-blue-text); }
 .app-desc { font-size: 12px; line-height: 1.35; color: var(--text-muted-axes); }
 .soon-badge {
   font-size: 10px; font-weight: 500; letter-spacing: .4px; text-transform: uppercase; padding: 1px 7px; border-radius: 999px;
@@ -159,6 +167,8 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .alg-tex { font-size: calc(18px * var(--font-k, 1)); color: var(--text-highlight); overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 .alg-value { font-family: var(--font-math); color: var(--text-equation); font-size: calc(16px * var(--font-k, 1)); margin-top: 2px; overflow-wrap: anywhere; }
 .alg-value .eq { color: var(--text-muted-axes); margin-inline-end: 6px; }
+/* a translated sentence (dir from textDir) in a left-to-right row: UI font, aligned to its own start */
+.alg-value.alg-msg { font-family: inherit; text-align: start; }
 .approx-btn { margin-inline-start: 8px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-muted-axes); font-size: 14px; line-height: 20px; vertical-align: 1px; }
 .approx-btn:hover { color: var(--text-equation); }
 .approx-btn.on { color: var(--accent-blue); border-color: var(--accent-blue); }
@@ -169,7 +179,9 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .steps-list li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--line-strong); color: var(--text-highlight); font-size: 11px; line-height: 18px; text-align: center; font-family: var(--font-mono); }
 .step-tex { direction: ltr; text-align: left; font-size: 15px; color: var(--text-equation); overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .step-note { color: var(--text-muted-axes); font-size: 12.5px; margin-top: 2px; }
-.alg-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; }
+.alg-error { color: var(--curve-coral); font-size: 12.5px; font-family: var(--font-mono); margin-top: 4px; text-align: start; }
+.alg-error .err-msg, .alg-error .err-hint { font-family: var(--font-ui-en), var(--font-ui-ar); }
+.alg-error .err-hint { display: block; color: var(--text-equation); margin-top: 2px; }
 .alg-note { color: var(--text-muted-axes); font-size: 12px; margin-top: 2px; }
 .alg-actions { display: flex; align-items: flex-start; padding: 12px 4px; }
 .alg-input-row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); min-height: 58px; }
@@ -195,8 +207,9 @@ html[dir='rtl'] .math-input::placeholder { font-family: var(--font-ui-ar); text-
 .ctx-header { display: flex; flex-direction: column; gap: 1px; padding: 6px 12px 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 .ctx-header b { color: var(--text-ui-white); font-weight: 500; font-family: var(--font-math); font-size: 15px; }
 .ctx-header span { font-size: 12px; }
-.ctx-box { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border: 1.5px solid var(--line-strong); border-radius: 5px; }
-.ctx-check[aria-checked=true] .ctx-box { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; }
+/* the border is the only cue that this is a checkbox: at least 3:1 on the menu and on its focused row (WCAG 1.4.11) */
+.ctx-box { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border: 1.5px solid var(--text-muted-axes); border-radius: 5px; }
+.ctx-check[aria-checked=true] .ctx-box { background: var(--accent-blue-fill); border-color: var(--accent-blue-fill); color: #fff; }
 .ctx-box .icon { width: 16px; height: 16px; }
 .ctx-row { padding: 4px 12px 6px; }
 .ctx-row-label { font-size: 12px; color: var(--text-muted-axes); margin-bottom: 4px; }
@@ -216,11 +229,11 @@ table.sheet td.in-range { background: var(--accent-soft); }
 .range-edit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px 12px 10px; }
 .range-edit label { display: flex; flex-direction: column; font-size: 11px; color: var(--text-muted-axes); gap: 3px; }
 .range-edit label.wide { grid-column: span 2; }
-.range-edit select { background: var(--bg-canvas); border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 4px; font-size: 12px; width: 100%; color: var(--text-highlight); }
+.range-edit select { background: var(--bg-canvas); border: 1px solid var(--line-field); border-radius: 6px; padding: 5px 4px; font-size: 12px; width: 100%; color: var(--text-highlight); }
 .anim-bar { display: flex; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg-panel, var(--bg-pure-black)); z-index: 2; }
 .anim-bar .ghost-btn:disabled { opacity: .45; pointer-events: none; }
 .speed-chip { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted-axes); }
-.range-edit input, .field { background: var(--bg-canvas); border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 7px; font-family: var(--font-mono); font-size: 12px; width: 100%; color: var(--text-highlight); }
+.range-edit input, .field { background: var(--bg-canvas); border: 1px solid var(--line-field); border-radius: 6px; padding: 5px 7px; font-family: var(--font-mono); font-size: 12px; width: 100%; color: var(--text-highlight); }
 .empty-hint { padding: 22px 20px; color: var(--text-muted-axes); line-height: 1.6; }
 .empty-hint code { font-family: var(--font-math); color: var(--text-highlight); font-size: 16px; background: var(--bg-raised); padding: 1px 8px; border-radius: 6px; cursor: pointer; display: inline-block; margin: 3px 4px 3px 0; direction: ltr; }
 .empty-hint code:hover { color: var(--accent-blue); }
@@ -297,14 +310,14 @@ table.sheet td input { width: 100%; background: transparent; border: 0; outline:
 @keyframes rec-blink { 50% { opacity: .25; } }
 .rec-badge button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: var(--curve-coral); color: #000; font-weight: 500; font-family: var(--font-ui-en); }
 .update-banner { display: flex; align-items: center; gap: 14px; }
-.update-banner button { background: var(--accent-blue); color: #fff; padding: 6px 14px; border-radius: 8px; font-weight: 500; }
+.update-banner button { background: var(--accent-blue-fill); color: #fff; padding: 6px 14px; border-radius: 8px; font-weight: 500; }
 .watermark { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); font-family: var(--font-signature); font-size: 22px; color: rgba(120,121,120,.35); pointer-events: none; z-index: 2; }
 
 /* ---------- keyboard ---------- */
 .keyboard { background: var(--bg-pure-black); border-top: 1px solid var(--line); padding: 10px 16px 14px; position: relative; direction: ltr; z-index: 15; }
 .kb-tabs { display: flex; gap: 6px; align-items: center; justify-content: center; margin-bottom: 10px; }
 .kb-tabs button { padding: 6px 14px; border-radius: 999px; font-size: 18px; color: var(--text-equation); font-family: var(--font-ui-en); }
-.kb-tabs button.on { background: var(--accent-blue); color: #fff; }
+.kb-tabs button.on { background: var(--accent-blue-fill); color: #fff; }
 .kb-close { position: absolute; top: 10px; right: 16px; }
 .kb-body { display: flex; flex-wrap: wrap; gap: 6px 22px; justify-content: center; align-items: stretch; width: fit-content; margin-inline: auto; }
 /* a space bar row under the other blocks, as wide as they are together */
@@ -322,7 +335,7 @@ table.sheet td input { width: 100%; background: transparent; border: 0; outline:
 .key.fn { font-size: 16px; font-style: normal; }
 .key.it { font-style: italic; }
 .key.ctrl { background: #262726; font-family: var(--font-ui-en); font-size: 17px; }
-.key.enter { background: var(--accent-blue); color: #fff; }
+.key.enter { background: var(--accent-blue-fill); color: #fff; }
 .key.wide { grid-column: span 2; }
 .key.space { color: var(--text-muted-axes); font-size: 20px; }
 .key.shift.on { background: var(--text-highlight); color: #000; }
@@ -408,8 +421,9 @@ select.field { font-family: inherit; font-size: 13px; }
 .ws-eq { display: inline-block; font-size: 15px; }
 .ws-val { margin-inline-start: 12px; font-family: var(--font-mono); font-size: 13px; color: #333; unicode-bidi: isolate; }
 .ws-val.err { color: #b33; }
-.ws-notes { min-height: 60px; padding: 8px; border: 1px dashed #bbb; border-radius: 6px; outline: none; white-space: pre-wrap; }
-.ws-notes:empty::before { content: attr(data-placeholder); color: #999; }
+/* the notes box on the white page: border 3:1, placeholder 4.5:1 (WCAG AA) */
+.ws-notes { min-height: 60px; padding: 8px; border: 1px dashed #8a8a8a; border-radius: 6px; outline: none; white-space: pre-wrap; }
+.ws-notes:empty::before { content: attr(data-placeholder); color: #767676; }
 .ws-line { height: 32px; border-bottom: 1px solid #bbb; }
 
 /* ---------- object properties (docked at the end of the stage) ---------- */
@@ -433,7 +447,7 @@ html[dir='rtl'] .props-panel h2 { padding: 10px 16px 10px 8px; }
 .props-tab .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
 .props-tab .swatch.on { border-color: var(--text-ui-white); box-shadow: 0 0 0 2px var(--accent-blue); }
 .props-preview { padding: 6px 0; }
-.color-field { width: 56px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--bg-canvas); }
+.color-field { width: 56px; height: 32px; padding: 0; border: 1px solid var(--line-field); border-radius: 6px; background: var(--bg-canvas); }
 .range-pair { display: flex; align-items: center; gap: 8px; }
 .range-pair input[type='range'] { flex: 1; min-width: 0; accent-color: var(--accent-blue); }
 .range-pair output { font-family: var(--font-mono); font-size: 12px; min-width: 52px; color: var(--text-highlight); }

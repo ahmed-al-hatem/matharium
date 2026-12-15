@@ -19,7 +19,7 @@ describe('scientific history in project files', () => {
     st().setData(history);
     st().setMode('graphing');
     const file = JSON.parse(JSON.stringify(st().toFile())) as ProjectFile;
-    expect(file.version).toBe(6);
+    expect(file.version).toBe(FILE_VERSION);
     expect(file.workspaces?.scientific?.data).toEqual(history);
 
     st().load(file, 'x.mth');

@@ -1,10 +1,11 @@
 import type { MathNode } from 'mathjs';
 import { compileFn, math, texName } from './compile';
 import {
-  differenceOfSquares, factoredTex, factoredText, factorPoly, gcd, polyCoefficients, polyTex, primitive, quadraticRoots, rat, ratExact,
+  differenceOfSquares, factoredTex, factoredText, factorPoly, gcd, higherFactor, polyCoefficients, polyTex, primitive, quadraticRoots, rat, ratExact,
   polyText, rationalRoot, syntheticDivision, trim, type Factorization, type Fraction, type Poly,
 } from './exact';
 import { roots as numRoots } from './solve';
+import { condTexts, domainCheck, domainConds } from './domain';
 
 /**
  * Machine-readable form of a step, in mathjs syntax, so tests can check every line numerically
@@ -138,10 +139,13 @@ function texOf(node: MathNode, v: string): string {
 
 // ---------- equations in one variable ----------
 
-/** Additive terms of one side, each expanded into monomials. `expanded` when brackets were opened. */
-function sideTerms(node: N, v: string): { terms: Term[]; expanded: boolean } {
+/**
+ * Additive terms of one side, each expanded into monomials. `expanded` when brackets were opened,
+ * `cancelled` when a fraction in v was simplified (x²/x → x), which is only valid where it is defined.
+ */
+function sideTerms(node: N, v: string): { terms: Term[]; expanded: boolean; cancelled: boolean } {
   const out: Term[] = [];
-  let expanded = false;
+  let expanded = false, cancelled = false;
   const walk = (n: N, sign: number, top: boolean) => {
     if (n.isParenthesisNode) {
       const inner = unwrap(n);
@@ -153,12 +157,13 @@ function sideTerms(node: N, v: string): { terms: Term[]; expanded: boolean } {
     if (n.isOperatorNode && n.fn === 'unaryMinus') { walk(n.args[0], -sign, false); return; }
     const c = polyCoefficients(n, v);
     if (!c) throw new NoSteps();
+    if (domainConds(n, v).length) cancelled = true;
     const ts = termsOf(c, v);
     if (ts.length > 1) expanded = true;
     for (const t of ts) out.push({ ...t, c: t.c.mul(sign) });
   };
   walk(node, 1, true);
-  return { terms: out, expanded };
+  return { terms: out, expanded, cancelled };
 }
 
 /** Coefficients (ascending) of a list of terms in v. */
@@ -175,9 +180,21 @@ const intsPoly = (ints: number[]) => ints.map((c) => F(c));
 const intsExpr = (ints: number[], v: string) => termsExpr(termsOf(intsPoly(ints), v));
 const sameTerms = (a: Term[], b: Term[]) => a.length === b.length && a.every((t, i) => t.k === b[i].k && t.v === b[i].v && same(t.c, b[i].c));
 
-interface Root { value: number; tex: string; expr: string }
+interface Root { value: number; tex: string; expr: string; text?: string }
 
-const ratRoot = (f: Fraction): Root => ({ value: num(f), tex: fx(f).tex, expr: fexpr(f) });
+const ratRoot = (f: Fraction): Root => ({ value: num(f), tex: fx(f).tex, expr: fexpr(f), text: fx(f).text });
+
+/** A candidate that the domain excludes (x²/x = 0 gives x = 0, where x²/x is undefined). */
+function rejectStep(steps: Step[], v: string, r: Root) {
+  steps.push({ tex: `${texName(v)} = ${r.tex}`, note: 'steps.reject', args: { v, r: r.text ?? r.expr }, check: { kind: 'info' } });
+}
+
+/** The solutions line, after dropping (and saying so) the candidates outside the domain. */
+function finalStep(steps: Step[], v: string, rs: Root[], note: string, inDomain: (x: number) => boolean) {
+  const kept = rs.filter((r) => inDomain(r.value));
+  for (const r of rs) if (!inDomain(r.value)) rejectStep(steps, v, r);
+  solutionsStep(steps, v, kept, note);
+}
 
 /** "(3 − √17)/4" (the text of an Exact) as a mathjs expression. */
 export const exactExpr = (text: string) => text.replace(/−/g, '-').replace(/√(\d+)/g, ' sqrt($1)').replace(/π/g, ' pi');
@@ -296,12 +313,12 @@ function quadratic(ints: number[], v: string, others: number[][], steps: Step[])
     note: 'steps.formula',
     check: { kind: 'solutions', sols: ['-', '+'].map((s) => ({ [v]: `(-(${b}) ${s} sqrt(${D}))/(2*(${a}))` })), partial: others.length > 0 },
   });
-  const roots = quadraticRoots(intsPoly(ints)).map((e) => ({ value: e.value, tex: e.tex, expr: exactExpr(e.text) }));
+  const roots = quadraticRoots(intsPoly(ints)).map((e) => ({ value: e.value, tex: e.tex, expr: exactExpr(e.text), text: e.text }));
   return { roots, note: 'steps.simplifyRoots' };
 }
 
 /** Steps for a primitive integer polynomial = 0 of degree ≥ 2 (ints ascending, leading coefficient > 0). */
-function polySteps(ints: number[], v: string, steps: Step[]) {
+function polySteps(ints: number[], v: string, steps: Step[], inDomain: (x: number) => boolean = () => true) {
   const roots: Root[] = [];
   const parts: number[][] = [];
   let cur = ints;
@@ -351,10 +368,10 @@ function polySteps(ints: number[], v: string, steps: Step[]) {
     steps.push({ tex: `${polyTex(cur, texName(v))} = 0`, note: 'steps.noRational', check: { kind: 'info' } });
     const p = intsPoly(cur).map(num);
     const f = (x: number) => p.reduceRight((s, c) => s * x + c, 0);
-    for (const x of numRoots(f, -100, 100)) roots.push({ value: x, tex: `${+x.toFixed(6)}`, expr: `${x}` });
+    for (const x of numRoots(f, -100, 100)) roots.push({ value: x, tex: `${+x.toFixed(6)}`, expr: `${x}`, text: `${+x.toFixed(6)}` });
     note = 'steps.numericRoots';
   }
-  solutionsStep(steps, v, roots, note);
+  finalStep(steps, v, roots, note, inDomain);
 }
 
 /**
@@ -364,16 +381,28 @@ function polySteps(ints: number[], v: string, steps: Step[]) {
  */
 export function solveSteps(lhs: MathNode, rhs: MathNode, v = 'x', scope: Record<string, unknown> = {}): Step[] | null {
   try {
-    const Ls = sideTerms(bind(lhs, [v], scope), v), Rs = sideTerms(bind(rhs, [v], scope), v);
+    const bl = bind(lhs, [v], scope), br = bind(rhs, [v], scope);
+    const Ls = sideTerms(bl, v), Rs = sideTerms(br, v);
     const steps: Step[] = [];
+    // شروط الحل: denominators ≠ 0, stated first and checked against every candidate at the end
+    const conds = domainConds(subt(bl, new math.ParenthesisNode(br)), v);
+    const condT = condTexts(conds, v);
+    const inDomain = domainCheck(conds, v);
+    if (condT.length) steps.push({ tex: condT.map((c) => c.tex).join(',\\quad '), note: 'steps.domain', check: { kind: 'info' } });
+    const start = steps.length;
     let L = Ls.terms, R = Rs.terms;
-    if (Ls.expanded || Rs.expanded) eqStep(steps, L, R, 'steps.expand');
+    if (Ls.cancelled || Rs.cancelled) eqStep(steps, L, R, 'steps.cancel');
+    else if (Ls.expanded || Rs.expanded) eqStep(steps, L, R, 'steps.expand');
     if (hasLikeTerms(L) || hasLikeTerms(R)) { L = collect(L); R = collect(R); eqStep(steps, L, R, 'steps.collect'); }
     const p = toPoly([...L, ...R.map((t) => ({ ...t, c: neg(t.c) }))]);
     const deg = p.length - 1;
     if (deg <= 0) {
       const c = p[0] ?? F(0);
-      steps.push({ tex: `${fx(c).tex} = 0`, note: isZ(c) ? 'steps.identity' : 'steps.contradiction', args: { v }, check: { kind: 'eq', lhs: fexpr(c), rhs: '0' } });
+      const restricted = isZ(c) && condT.length > 0;
+      steps.push({
+        tex: `${fx(c).tex} = 0`, note: restricted ? 'steps.identityExcept' : isZ(c) ? 'steps.identity' : 'steps.contradiction',
+        args: restricted ? { v, cond: condT.map((t) => t.text).join(', ') } : { v }, check: { kind: 'eq', lhs: fexpr(c), rhs: '0' },
+      });
       return steps;
     }
     if (deg === 1) {
@@ -385,7 +414,9 @@ export function solveSteps(lhs: MathNode, rhs: MathNode, v = 'x', scope: Record<
       if (!sameTerms(cl, left) || !sameTerms(cr, right)) eqStep(steps, cl, cr, 'steps.combine');
       const a = p[1], b = cr.reduce((s, t) => s.add(t.c), F(0));
       if (!isOne(a)) eqStep(steps, [{ c: F(1), v, k: 1 }], [{ c: b.div(a), v, k: 0 }], 'steps.divide', { k: fx(a).text });
-      if (!steps.length) solutionsStep(steps, v, [ratRoot(b.div(a))]);
+      const root = ratRoot(b.div(a));
+      if (!inDomain(root.value)) finalStep(steps, v, [root], 'steps.solutions', inDomain);
+      else if (steps.length === start) solutionsStep(steps, v, [root]);
       return steps;
     }
     const std = termsOf(p, v);
@@ -396,7 +427,7 @@ export function solveSteps(lhs: MathNode, rhs: MathNode, v = 'x', scope: Record<
       const asDiv = content.d === 1 && !isOne(neg(content));
       eqStep(steps, termsOf(intsPoly(ints), v), [], asDiv ? 'steps.divide' : 'steps.multiply', { k: asDiv ? fx(content).text : fx(inv).text });
     }
-    polySteps(ints, v, steps);
+    polySteps(ints, v, steps, inDomain);
     return steps;
   } catch (e) {
     if (e instanceof NoSteps) return null;
@@ -595,11 +626,37 @@ export function factorSteps(p: Poly, v = 'x'): Step[] | null {
       }
       continue;
     }
+    // no rational root: look for factors of degree ≥ 2 before calling it irreducible
+    const h = cur.length >= 4 ? higherFactor(cur) : { none: true as const };
+    if ('parts' in h) {
+      const [q, r2] = h.parts;
+      if (h.how.kind === 'squares') {
+        // A²x⁴ + b·x² + C² = (A·x² + C)² − (k·x)², then the difference of squares
+        const { A, C, k } = h.how;
+        const others = [...parts, ...work.filter((w, j) => j !== i && (w.ints.length > 1 || w.ints[0] !== 1)).map((w) => w.ints)];
+        const sq = `\\left(${polyTex([C, 0, A], texName(v))}\\right)^{2} - \\left(${k === 1 ? '' : k}${texName(v)}\\right)^{2}`;
+        steps.push({
+          tex: `${polyTex(cur, texName(v))} = ${sq}`, note: 'steps.completeSquare',
+          args: { f: polyText(cur, v), s: polyText([C, 0, A], v), k: k === 1 ? '' : `${k}` },
+          check: { kind: 'expr', parts: [`${factored(content, others, v).expr} * ((${A}*${v}^2 + (${C}))^2 - (${k}*${v})^2)`] },
+        });
+        work.splice(i, 1, { ints: q, done: false }, { ints: r2, done: false });
+        push('steps.diffSquares');
+      } else {
+        work.splice(i, 1, { ints: q, done: false }, { ints: r2, done: false });
+        if (h.how.kind === 'biquadratic') push('steps.biquadratic', { D: `${h.how.D}` });
+        else push('steps.factorFound', { q: polyText(q, v) });
+      }
+      continue;
+    }
     work[i].done = true;
     if (cur.length === 3) {
       const { step, D } = discriminantStep(cur);
       steps.push({ ...step, note: 'steps.irreducibleQuad', args: { f: polyText(cur, v), D: `${D}` } });
-    } else steps.push({ tex: polyTex(cur, texName(v)), note: 'steps.irreducible', args: { f: polyText(cur, v) }, check: { kind: 'info' } });
+    } else if ('unknown' in h) {
+      // the search was cut short: say so rather than claim it cannot be factored
+      steps.push({ tex: polyTex(cur, texName(v)), note: 'steps.factorUnknown', args: { f: polyText(cur, v) }, check: { kind: 'info' } });
+    } else steps.push({ tex: polyTex(cur, texName(v)), note: cur.length === 4 ? 'steps.irreducibleCubic' : 'steps.irreducible', args: { f: polyText(cur, v) }, check: { kind: 'info' } });
   }
   if (!steps.length) steps.push({ tex: factored(content, all(), v).tex, note: 'steps.irreducible', args: { f: polyText(ints, v) }, check: { kind: 'expr', parts: [termsExpr(termsOf(p, v))] } });
   return steps;

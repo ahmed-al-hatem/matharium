@@ -498,7 +498,9 @@ function drawShape(ctx: Ctx, vp: Viewport, v: Value, st: Style, labels: Labels, 
       ctx.globalAlpha = 1;
       plotFn(ctx, v.f, vp, a, b);
       const mx = (v.a + v.b) / 2;
-      labels.push({ p: { x: mx, y: v.f(mx) / 2 }, text: `${name} = ${fmt(v.value, 3)}`, color });
+      // a divergent or undefined integral has no number to show (±∞ still reads as ∞); a pole may sit at mx
+      const ly = v.f(mx) / 2;
+      labels.push({ p: { x: mx, y: Number.isFinite(ly) ? ly : 0 }, text: Number.isNaN(v.value) ? name : `${name} = ${fmt(v.value, 3)}`, color });
       return;
     }
     case 'stroke': sketch(ctx, vp, v.pts, v.arrow, width); return;
@@ -534,7 +536,8 @@ function drawShape(ctx: Ctx, vp: Viewport, v: Value, st: Style, labels: Labels, 
       plotFn(ctx, v.f, vp, a, b);
       plotFn(ctx, v.g, vp, a, b);
       const mx = (v.a + v.b) / 2;
-      labels.push({ p: { x: mx, y: (v.f(mx) + v.g(mx)) / 2 }, text: `${name} = ${fmt(v.value, 3)}`, color });
+      const ly = (v.f(mx) + v.g(mx)) / 2;
+      labels.push({ p: { x: mx, y: Number.isFinite(ly) ? ly : 0 }, text: Number.isNaN(v.value) ? name : `${name} = ${fmt(v.value, 3)}`, color });
       return;
     }
     case 'slopefield': {

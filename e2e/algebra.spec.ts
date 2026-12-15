@@ -1,4 +1,4 @@
-import { addInput, expect, inputOf, open, state, test } from './helpers';
+import { addInput, expect, inputOf, open, setLanguage, state, test } from './helpers';
 
 test.beforeEach(async ({ page }) => open(page));
 
@@ -31,8 +31,22 @@ test('shows solver results', async ({ page }) => {
 test('rejects invalid input without adding it', async ({ page }) => {
   await addInput(page, 'Segment(A)');
   await expect(page.locator('.alg-input-row .alg-error')).toContainText('Segment needs 2 arguments');
+  await expect(page.locator('.alg-input-row .err-hint')).toHaveText('Write it like this: Segment( <Point>, <Point 2> )');
+  await expect(page.locator('.alg-input-row input')).toHaveAttribute('aria-invalid', 'true');
   expect((await state(page)).objects).toHaveLength(0);
   await expect(page.locator('.alg-input-row input')).toHaveValue('Segment(A)');
+});
+
+test('screen readers: the live region is in the page from the start and reads out results and errors on Enter', async ({ page }) => {
+  const live = page.locator('#mth-live');
+  await expect(live).toHaveAttribute('aria-live', 'polite');
+  await expect(live).toHaveText('');
+  await addInput(page, 'a = 2 + 3');
+  await expect(live).toHaveText('a = 2 + 3 = 5');
+  await addInput(page, 'Segment(A)');
+  await expect(live).toContainText('Segment(A): Segment needs 2 arguments');
+  await expect(page.locator('.alg-input-row .alg-error')).not.toHaveAttribute('role', /./);
+  await expect(page.locator('#mth-live')).toHaveCount(1);
 });
 
 test('edits in place, deletes from the menu and with the Delete key', async ({ page }) => {
@@ -70,4 +84,18 @@ test('undo and redo', async ({ page }) => {
   expect((await state(page)).objects).toHaveLength(1);
   await page.getByRole('button', { name: 'Redo' }).click();
   expect((await state(page)).objects).toHaveLength(2);
+});
+
+test('Arabic: errors are translated, say how to fix the input, and are announced', async ({ page }) => {
+  await setLanguage(page, 'ar');
+  await addInput(page, 'y = ax^2');
+  // The error box has no live role (it is read out once, through #mth-live); the input points to it instead.
+  const input = page.locator('.alg-input-row input');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  const errBox = page.locator(`[id="${await input.getAttribute('aria-describedby')}"]`);
+  await expect(errBox.locator('.err-msg')).toContainText('متغير غير معرَّف');
+  await expect(errBox.locator('.err-hint')).toContainText('للضرب اكتب');
+  await expect(page.locator('#mth-live')).toContainText('متغير غير معرَّف');
+  await input.fill('y = a x^2');
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
 });

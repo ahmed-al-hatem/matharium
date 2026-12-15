@@ -28,17 +28,20 @@ interface Props {
   ariaLabel?: string;
   /** Suggest commands (with their signatures) and object names while typing. */
   complete?: boolean;
+  /** The input does not evaluate; `describedBy` is the id of the element that says why. */
+  invalid?: boolean;
+  describedBy?: string;
 }
 
-/** The identifier that ends at the caret (and does not continue after it). */
+/** The identifier (or Arabic command name, e.g. حل) that ends at the caret (and does not continue after it). */
 function wordAt(value: string, caret: number) {
-  if (/^\w/.test(value.slice(caret))) return '';
-  return /[A-Za-z][A-Za-z0-9_]*$/.exec(value.slice(0, caret))?.[0] ?? '';
+  if (/^[\w\u0620-\u0652]/.test(value.slice(caret))) return '';
+  return /[A-Za-z][A-Za-z0-9_]*$|[\u0620-\u064A][\u0620-\u0652]*$/.exec(value.slice(0, caret))?.[0] ?? '';
 }
 
 let listSeq = 0;
 
-export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeholder, autoFocus, className = 'math-input', ariaLabel, complete }: Props) {
+export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeholder, autoFocus, className = 'math-input', ariaLabel, complete, invalid, describedBy }: Props) {
   const t = useT();
   const ref = useRef<HTMLInputElement>(null);
   const latest = useRef({ value, onChange, onSubmit });
@@ -151,6 +154,8 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel ?? placeholder}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
         spellCheck={false}
         autoComplete="off"
         autoCapitalize="off"
@@ -180,7 +185,7 @@ export function MathField({ value, onChange, onSubmit, onCancel, onBlur, placeho
                 onPointerDown={(e) => { e.preventDefault(); accept(s); }}
                 onPointerEnter={() => setActive(i)}>
                 <code dir="ltr">{s.label}</code>
-                {s.kind === 'object' && <span className="muted" dir="ltr">{s.detail}</span>}
+                {s.detail && <span className="muted" dir={s.kind === 'object' ? 'ltr' : 'rtl'}>{s.detail}</span>}
               </li>
             ))}
           </ul>

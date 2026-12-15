@@ -1,7 +1,7 @@
 import type { MathNode } from 'mathjs';
-import { compileFn, freeSymbols, math, parseExpr, setAngleUnit, UndefinedSymbolError, type AngleUnit, type Scope } from '../../math/compile';
+import { compileFn, freeSymbols, math, parseExpr, setAngleUnit, UndefinedSymbolError, withoutNoise, type AngleUnit, type Scope } from '../../math/compile';
 import { asList, normalize, splitArgs } from '../../math/parser';
-import { fmt } from '../../math/solve';
+import { fmt, NOISE } from '../../math/solve';
 import { toExact } from '../../math/exact';
 import { STAT_COMMANDS, stats1, stats2, type StatLine } from './stats2';
 
@@ -68,37 +68,13 @@ function nCr(n: number, r: number): number {
   return Math.round(out);
 }
 
-/** √16, √x and √sin(90) mean √(16), √(x) and √(sin(90)): wrap the operand that follows a bare √. */
-function rootOperands(s: string): string {
-  let out = '';
-  for (let i = 0; i < s.length; i++) {
-    out += s[i];
-    if (s[i] !== '√') continue;
-    let j = i + 1;
-    while (s[j] === ' ') j++;
-    if (s[j] === '(' || j >= s.length) continue;
-    const m = /^(?:\d+\.?\d*|\.\d+|[A-Za-zπ]\w*)/.exec(s.slice(j));
-    if (!m) continue;
-    let end = j + m[0].length;
-    if (/[A-Za-z]/.test(m[0][0]) && s[end] === '(') {
-      for (let depth = 0; end < s.length; end++) {
-        if (s[end] === '(') depth++;
-        else if (s[end] === ')' && --depth === 0) { end++; break; }
-      }
-    }
-    out += `(${s.slice(j, end)})`;
-    i = end - 1;
-  }
-  return out;
-}
-
 /** Calculator spellings that the shared normalize() does not know. */
 export function preNormalize(src: string, angle: AngleUnit): string {
   let s = src
     .replace(/log₁₀/g, 'log10')
     .replace(/⁻¹/g, '^(-1)')
     .replace(/\|([^|]+)\|/g, 'abs($1)');
-  s = rootOperands(s);
+  // normalize() also reads √16 and 2√9 as √(16) and 2√(9), as graphing does
   // in degrees a number already is in degrees: 30° means 30, not 30·π/180 degrees
   if (angle === 'deg') s = s.replace(/°/g, '');
   return normalize(s);
@@ -141,11 +117,15 @@ function baseScope(ctx: Ctx): Scope {
   };
 }
 
-const fmtOf = (o: Required<EvalOpts>) => (v: number) => fmt(v, o.digits, o.sigFigs);
+/**
+ * The value's text. An expression's value has its floating-point noise removed already (evalNumber), so any value
+ * that is not 0 shows (6.626e-34 is not 0); a statistic computed in code keeps the usual floor for noise (`noise`).
+ */
+const fmtOf = (o: Required<EvalOpts>, noise = 0) => (v: number) => fmt(v, o.digits, o.sigFigs, noise);
 
-function numberResult(value: number, o: Required<EvalOpts>, name?: string): RowResult {
+function numberResult(value: number, o: Required<EvalOpts>, name?: string, noise = 0): RowResult {
   if (Number.isNaN(value)) throw new CalcError('nan', 'Not a real number');
-  const display = fmtOf(o)(value);
+  const display = fmtOf(o, noise)(value);
   const ex = toExact(value)?.text;
   return { kind: 'number', name, value, display, exact: ex && ex !== display ? ex : undefined };
 }
@@ -168,7 +148,8 @@ function evalNumber(src: string, ctx: Ctx): number {
     if (ctx.lists.has(free[0])) throw new CalcError('list', `${free[0]} is a list`);
     throw new UndefinedSymbolError(free[0]);
   }
-  return compileFn(node, [], ctx.scope)();
+  const run = (n: MathNode) => compileFn(n, [], ctx.scope)();
+  return withoutNoise(node, run(node), run);
 }
 
 /** Numbers of a list argument: {1, 2, 3}, a list variable, or ans holding a list. */
@@ -208,7 +189,7 @@ function statCommand(body: string, ctx: Ctx): RowResult | null {
   }
   if (!A.length) throw new CalcError('args', `${m[1]} needs a list`);
   const xs = A.length > 1 ? A.map((a) => evalNumber(a, ctx)) : evalList(A[0], ctx);
-  return numberResult(def(xs), ctx.opts);
+  return numberResult(def(xs), ctx.opts, undefined, NOISE);
 }
 
 function evalRow(raw: string, ctx: Ctx): RowResult {

@@ -12,6 +12,7 @@ import type { MObj } from '../../math/types';
 import { useCasResults } from './client';
 import { CAS_COMMANDS, emptyCasData, migrateCasData, rowId, type CasData, type CasRow } from './data';
 import type { CasResult, StepsRef } from './engine';
+import { announce, resultMessage } from '../../components/announce';
 import './cas.css';
 
 type T = (key: string) => string;
@@ -46,6 +47,14 @@ function loadSteps(ref: StepsRef): Step[] | null {
   }
 }
 
+/** What a screen reader hears when row `n` is entered: "Row n: result" or "Row n: error". Nothing for an empty row (null). */
+export function casAnnouncement(r: CasResult | undefined, n: number, approx: boolean, t: T): string | null {
+  if (!r || r.kind === 'empty') return null;
+  if (r.kind === 'error') return resultMessage(sub(t('cas.row'), String(n)), errorText(r, t));
+  const text = r.kind === 'bool' ? t(r.bool ? 'cas.true' : 'cas.false') : (approx && r.approxText ? r.approxText : r.text) ?? '';
+  return text ? resultMessage(sub(t('cas.row'), String(n)), text) : null;
+}
+
 const QUICK = [
   { id: 'exact', label: '=', cmd: null },
   { id: 'approx', label: '≈', cmd: null },
@@ -66,6 +75,20 @@ export function CasApp() {
   const { results, pending } = useCasResults(inputs, digits, sigFigs);
   const [focusId, setFocusId] = useState<string | null>(null);
   const current = useRef<string | null>(null);
+  // the row entered (Enter or a quick button), read out once its result is in; ready: the result shown is for its input
+  const say = useRef<{ id: string; ready: boolean } | null>(null);
+  const trySay = () => {
+    const s = say.current;
+    if (!s) return;
+    const i = rows.findIndex((r) => r.id === s.id);
+    if (i < 0) { say.current = null; return; }
+    if (pending[i]) { s.ready = true; return; }
+    if (!s.ready || !results[i]) return;
+    say.current = null;
+    const msg = casAnnouncement(results[i], i + 1, rows[i].approx ?? !exactDefault, t);
+    if (msg) announce(msg);
+  };
+  useEffect(trySay, [results, pending, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the graph's tools would add objects the rows do not own
   useEffect(() => { useStore.getState().setTool('move'); }, []);
@@ -94,6 +117,7 @@ export function CasApp() {
     el?.setSelectionRange(el.value.length, el.value.length);
   });
   const next = (i: number) => {
+    if (rows[i].input.trim()) { say.current = { id: rows[i].id, ready: true }; trySay(); }
     if (i < rows.length - 1) { focusRow(rows[i + 1].id); return; }
     if (!rows[i].input.trim()) return;
     const id = rowId();
@@ -124,10 +148,13 @@ export function CasApp() {
       const inner = row.input.trim() || (i > 0 ? '$' : '');
       if (!inner) { focusRow(row.id); return; }
       const already = new RegExp(`^\\s*${q.cmd}\\s*\\(`, 'i').test(inner);
-      setRow(row.id, { input: already ? inner : `${q.cmd}(${inner})` });
+      const input = already ? inner : `${q.cmd}(${inner})`;
+      say.current = { id: row.id, ready: input === row.input };
+      setRow(row.id, { input });
     } else {
       const patch: Partial<CasRow> = { approx: q.id === 'approx' };
       if (!row.input.trim() && i > 0) patch.input = '$';
+      if (row.input.trim() || patch.input) say.current = { id: row.id, ready: !patch.input };
       setRow(row.id, patch);
     }
     focusRow(row.id);
@@ -209,9 +236,10 @@ function RowOutput({ r, busy, approx, t, onToggle }: { r: CasResult | undefined;
   const [stepsOpen, setStepsOpen] = useState(false);
   const steps = r?.steps;
   const load = useMemo(() => (steps ? () => loadSteps(steps) : null), [steps]);
-  if (!r) return busy ? <div className="cas-busy" role="status">{t('cas.working')}</div> : null;
+  // no live roles here: rows recompute while typing; the result or error is read out on Enter (casAnnouncement)
+  if (!r) return busy ? <div className="cas-busy">{t('cas.working')}</div> : null;
   if (r.kind === 'empty') return null;
-  if (r.kind === 'error') return <div className="cas-error" role="status">{errorText(r, t)}</div>;
+  if (r.kind === 'error') return <div className="cas-error">{errorText(r, t)}</div>;
   const hasApprox = !!r.approxTex;
   const showApprox = approx && hasApprox;
   const text = r.kind === 'bool' ? t(r.bool ? 'cas.true' : 'cas.false') : (showApprox ? r.approxText : r.text) ?? '';

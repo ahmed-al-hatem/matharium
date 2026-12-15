@@ -1,13 +1,19 @@
 import { evaluateAll } from '../math/engine';
 import { shown, type Fn1, type Value, type Vec3 } from '../math/types';
-import { migrateSettings, type ProjectFile, type Settings } from '../store/project';
+import { migrateLogs, migrateSettings, type ProjectFile, type Settings } from '../store/project';
 import { draw } from './renderer';
 
 /** The width the templates' views were laid out for. */
 const DESIGN_W = 900;
 
+/** A template's objects evaluated for its preview, migrated like an opened file so the preview shows what opening shows. */
+export function thumbItems(file: ProjectFile) {
+  const p = migrateLogs(file);
+  return { p, items: evaluateAll(p.objects ?? []) };
+}
+
 /** Small preview of a project for the template picker. */
-export function drawThumb(canvas: HTMLCanvasElement, p: ProjectFile) {
+export function drawThumb(canvas: HTMLCanvasElement, file: ProjectFile) {
   const W = canvas.clientWidth || 200, H = canvas.clientHeight || 120;
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(W * dpr);
@@ -15,7 +21,7 @@ export function drawThumb(canvas: HTMLCanvasElement, p: ProjectFile) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const items = evaluateAll(p.objects ?? []);
+  const { p, items } = thumbItems(file);
   const settings: Settings = { ...migrateSettings(p.settings as Record<string, unknown> | undefined), digits: 2, lang: 'en' };
   if (p.mode === '3d') { drawThumb3d(ctx, items.map((r) => (shown(r) ? { v: r.value, color: r.obj.color } : null)), W, H, settings.range3d); return; }
   const k = W / DESIGN_W;

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
+import { latinDigits } from '../../math/arabic';
 
 /** Arabic-Indic digits and the Arabic decimal comma are accepted too. */
 export function parseNum(text: string): number {
-  const s = text.trim()
-    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
-    .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+  const s = latinDigits(text.trim())
     .replace(/[٫,]/g, '.').replace(/−/g, '-');
   if (!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s)) return NaN;
   return Number(s);

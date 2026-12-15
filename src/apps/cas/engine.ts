@@ -1,7 +1,9 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { math, parseExpr } from '../../math/compile';
+import { compileFn, math, parseExpr, setAngleUnit, texName, toText, withoutNoise } from '../../math/compile';
+import { condTexts, domainCheck, domainConds } from '../../math/domain';
+import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
@@ -14,7 +16,7 @@ import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toMod
  */
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
-export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
+export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
 export type StepsRef =
@@ -175,16 +177,21 @@ function varArg(a: Arg | undefined, fallback: Set<string>): string {
 
 const MATH = create(all, { number: 'BigNumber', precision: 64 });
 
-/** Decimal value of a constant expression (null when it has letters or is not real). */
+/** Decimal value of a constant expression (null when it has letters or is not real), floating-point noise around 0 made 0. */
 function numeric(src: string): number | null {
   try {
-    const v = math.evaluate(src.replace(/\bInfinity\b/g, 'Infinity'));
-    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    const node = math.parse(src.replace(/\bInfinity\b/g, 'Infinity'));
+    const run = (n: MathNode) => { const r = n.evaluate(); return typeof r === 'number' ? r : NaN; };
+    const v = run(node);
+    return Number.isFinite(v) ? withoutNoise(node, v, run) : null;
   } catch { return null; }
 }
 
-/** Round like fmt() (decimal places or significant figures), as a plain number. */
-const round = (v: number, digits: number) => (SIG ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : Number(v.toFixed(Math.min(15, digits))));
+/** Round like fmt() (decimal places or significant figures), as a plain number; a value that is not 0 does not round to 0 (6.626e-34 stays). */
+const round = (v: number, digits: number) => {
+  const r = SIG ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : Number(v.toFixed(Math.min(15, digits)));
+  return r === 0 && v !== 0 ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : r;
+};
 
 /** The numeric (≈) form: every constant part of the expression replaced by its decimal value (e^… stays). */
 function approxOf(src: string, digits: number): Pretty | null {
@@ -193,8 +200,8 @@ function approxOf(src: string, digits: number): Pretty | null {
   if (symbolsOf(node).size === 0) {
     const v = numeric(node.toString());
     if (v === null) return null;
-    const s = fmt(v, digits, SIG);
-    return { text: s.replace(/^-/, '−'), tex: s.replace(/^−/, '-') };
+    const s = fmt(v, digits, SIG, 0); // numeric() removed the noise, so a value that is not 0 shows
+    return { text: s.replace(/^-/, '−'), tex: s.replace(/−/g, '-') };
   }
   const fold = (n: any): MathNode => {
     if (n.isConstantNode || (n.isSymbolNode && n.name === 'e')) return n;
@@ -215,18 +222,18 @@ function approxOf(src: string, digits: number): Pretty | null {
   return prettyNode(fold(node));
 }
 
-/** Can a result be drawn? A function of x (y = …) or an equation in x and y. */
+/** Can a result be drawn? A function of x (y = …) or an equation in x and y, in the user's syntax (ln for the natural log). */
 function graphOf(src: string, eq?: string): string | undefined {
   try {
     if (eq) {
       const [l, r] = eq.split('=');
       const syms = new Set([...symbolsOf(parseResult(l)), ...symbolsOf(parseResult(r))]);
-      if ([...syms].every((s) => s === 'x' || s === 'y') && syms.size) return `${parseResult(l).toString()} = ${parseResult(r).toString()}`;
+      if ([...syms].every((s) => s === 'x' || s === 'y') && syms.size) return `${toText(parseResult(l))} = ${toText(parseResult(r))}`;
       return undefined;
     }
     const node = parseResult(src);
     const syms = symbolsOf(node);
-    if (syms.size === 1 && syms.has('x') && !/\bi\b/.test(src)) return `y = ${node.toString()}`;
+    if (syms.size === 1 && syms.has('x') && !/\bi\b/.test(src)) return `y = ${toText(node)}`;
   } catch { /* not drawable */ }
   return undefined;
 }
@@ -292,6 +299,32 @@ function solutionsResult(v: string, roots: string[], digits: number): CasResult 
     }
   }
   return out;
+}
+
+/**
+ * Drop the roots that fall outside the equation's domain: x²/x = 0 gives x = 0 once x is cancelled, but
+ * x²/x is undefined there. A root with letters in it (or an equation with parameters) is kept unchecked.
+ */
+function inDomain(diff: MathNode, v: string, roots: string[]): string[] {
+  let f: (x: number) => number;
+  try { f = compileFn(diff, [v], {}) as typeof f; } catch { return roots; }
+  const check = domainCheck(domainConds(diff, v), v);
+  return roots.filter((r) => {
+    if (!isReal(r)) return true;
+    const x = numeric(r);
+    return x === null || (Number.isFinite(f(x)) && check(x));
+  });
+}
+
+/** An identity (the engine answers "all"): every real number, minus the points where the equation is undefined. */
+function allReal(diff: MathNode, v: string): CasResult {
+  const conds = condTexts(domainConds(diff, v), v);
+  const vt = texName(v);
+  return {
+    kind: 'solutions',
+    text: [`${v} ∈ ℝ`, ...conds.map((c) => c.text)].join(', '),
+    tex: [`${vt} \\in \\mathbb{R}`, ...conds.map((c) => c.tex)].join(',\\quad '),
+  };
 }
 
 /** Numeric roots in increasing order; symbolic ones keep the engine's order. */
@@ -470,6 +503,134 @@ function absLogs(src: string, v: string): string {
   return toEngine(node);
 }
 
+/** A bound as a number, ±Infinity included (null: letters or not a real number). */
+function bound(src: string): number | null {
+  try {
+    const x = math.evaluate(src);
+    return typeof x === 'number' && !Number.isNaN(x) ? x : null;
+  } catch { return null; }
+}
+
+/** nerdamer prints ±∞ as Inf: such a result, or one it could not finish, is not a number. */
+const NOT_A_NUMBER = /\b(limit|integrate)\(|\bInf\b|Infinity|NaN|undefined/;
+
+/**
+ * ∫ₐᵇ: with numeric bounds and no other letters the integral is first checked numerically (poles, jumps and
+ * end singularities inside [a, b]), so a divergent integral is reported as such instead of F(b) − F(a).
+ * The exact value F(b) − F(a), or the one-sided limits of F at the ends, is shown only when it agrees with
+ * the numeric value; otherwise the numeric value is shown (≈).
+ * When the numeric check finds trouble only at the ends (x^(−0.99) at 0, which converges, cannot be told from
+ * 1/x by growth alone), the improper integral is taken by its definition: the one-sided limits of F there.
+ */
+function definite(node: MathNode, v: string, a: string, b: string, digits: number): CasResult {
+  const sub = (F: string, at: string) => F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${at})`);
+  const [an, bn] = [bound(a), bound(b)];
+  let f: ((x: number) => number) | null = null;
+  if (an !== null && bn !== null && [...symbolsOf(node)].every((s) => s === v)) {
+    try {
+      setAngleUnit('rad');
+      f = compileFn(node, [v], {}) as (x: number) => number;
+    } catch { f = null; }
+  }
+  if (f && an !== null && bn !== null && (!Number.isFinite(an) || !Number.isFinite(bn))) return toInfinity(node, f, v, a, b, an, bn, digits);
+  let check: DefiniteIntegral | null = null;
+  if (f && an !== null && bn !== null) {
+    try { check = definiteIntegral(f, an, bn); } catch { check = null; }
+  }
+  // complex values or letters: no numeric check
+  if (!check || check.status === 'undefined') {
+    const F = antiderivative(node, v);
+    return value(nstr(`simplify((${sub(nstr(`(${F})`), b)})-(${sub(F, a)}))`), digits);
+  }
+  let F: string | null = null;
+  try { F = antiderivative(node, v); } catch { F = null; }
+  if (check.status !== 'ok') {
+    const at = check.at ?? [];
+    if (F !== null && f && at.length && at.every((c) => c === an || c === bn)) {
+      const out = improperAtEnds(f, F, v, a, b, an!, bn!, at);
+      if (out !== null) return value(out, digits);
+    }
+    throw new CasError(check.status === 'diverges' ? 'diverges' : 'integralUnknown');
+  }
+  const want = check.value;
+  const agrees = (src: string) => {
+    const x = numeric(src);
+    return x !== null && Math.abs(x - want) <= 1e-7 * Math.max(1, Math.abs(want));
+  };
+  if (F !== null) {
+    const Fs = F;
+    const tries = [
+      () => nstr(`simplify((${sub(nstr(`(${Fs})`), b)})-(${sub(Fs, a)}))`),
+      // an integrable singularity at an end (1/√x at 0, ln x at 0): F is taken as a one-sided limit there
+      () => nstr(`simplify((${nstr(`limit(${Fs},${v},${b},left)`)})-(${nstr(`limit(${Fs},${v},${a},right)`)}))`),
+    ];
+    for (const t of tries) {
+      try {
+        const out = t();
+        if (!NOT_A_NUMBER.test(out) && agrees(out)) return value(out, digits);
+      } catch { /* try the next form */ }
+    }
+  }
+  // the numeric value is good to about 10 significant digits: keep 12, drop the noise after them
+  const near = Number(want.toPrecision(12));
+  const s = fmt(near, digits, SIG);
+  return { kind: 'value', text: `≈ ${s}`, tex: `\\approx ${s.replace(/^−/, '-')}`, ref: String(near) };
+}
+
+/**
+ * The improper integral as lim F(b⁻) − lim F(a⁺), when the only trouble is at the ends `at`. F is trusted only
+ * if it agrees with the numeric integral a little inside those ends (an antiderivative that jumps inside the
+ * interval would give a wrong limit). Returns null when a limit is infinite, does not exist or is unknown.
+ */
+function improperAtEnds(f: (x: number) => number, F: string, v: string, a: string, b: string, an: number, bn: number, at: number[]): string | null {
+  const sub = (src: string, x: string) => src.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${x})`);
+  // a number as nerdamer reads it (it would take 1e-8 as e − 8)
+  const lit = (x: number) => { const [m, e] = x.toExponential().split('e'); return `${m}*10^(${Number(e)})`; };
+  const d = (bn - an) * 1e-3;
+  const a2 = at.includes(an) ? an + d : an, b2 = at.includes(bn) ? bn - d : bn;
+  const inner = definiteIntegral(f, a2, b2);
+  if (inner.status !== 'ok') return null;
+  try {
+    const diff = numeric(nstr(`(${sub(F, lit(b2))})-(${sub(F, lit(a2))})`));
+    if (diff === null || Math.abs(diff - inner.value) > 1e-7 * Math.max(1, Math.abs(inner.value))) return null;
+    // the one-sided limit from inside the interval (bounds may be given in either order)
+    const end = (x: string, n: number, other: number) => (at.includes(n) ? nstr(`limit(${F},${v},${x},${n < other ? 'right' : 'left'})`) : sub(F, x));
+    const out = nstr(`simplify((${end(b, bn, an)})-(${end(a, an, bn)}))`);
+    return NOT_A_NUMBER.test(out) || numeric(out) === null ? null : out;
+  } catch { return null; }
+}
+
+/**
+ * ∫ with an infinite bound: lim F at ±∞ (by substitution, as nerdamer evaluates e^(−∞) = 0 and atan(∞) = π/2).
+ * A finite stretch next to the finite bound is checked numerically first, so a pole there is not missed
+ * (∫ from −1 to ∞ of 1/x² was −1). An infinite result means the integral diverges.
+ */
+function toInfinity(node: MathNode, f: (x: number) => number, v: string, a: string, b: string, an: number, bn: number, digits: number): CasResult {
+  const sub = (F: string, at: string) => F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${at})`);
+  const [lo, hi] = an <= bn ? [an, bn] : [bn, an];
+  const wlo = Number.isFinite(lo) ? lo : Math.min(Number.isFinite(hi) ? hi : 0, 0) - 100;
+  const whi = Number.isFinite(hi) ? hi : Math.max(Number.isFinite(lo) ? lo : 0, 0) + 100;
+  const window = definiteIntegral(f, wlo, whi);
+  const ends = window.at ?? [];
+  const atEnd = (c: number) => c === lo || c === hi;
+  // a pole inside: the integral diverges whatever happens at infinity
+  if (window.status === 'diverges' && !ends.every(atEnd)) throw new CasError('diverges');
+  if (window.status === 'unknown' && !(ends.length && ends.every(atEnd))) throw new CasError('integralUnknown');
+  const F = antiderivative(node, v);
+  // at a finite bound where the integrand blows up, F is taken as a one-sided limit
+  const term = (x: string, n: number) => (Number.isFinite(n) && ends.includes(n) ? nstr(`limit(${F},${v},${x},${n === lo ? 'right' : 'left'})`) : sub(F, x));
+  let out: string;
+  try {
+    out = nstr(`simplify((${term(b, bn)})-(${term(a, an)}))`);
+  } catch {
+    // e.g. cos(∞): the limit at infinity does not exist, or nerdamer cannot tell
+    throw new CasError(window.status === 'diverges' ? 'diverges' : 'integralUnknown');
+  }
+  if (/^-?Inf$/.test(out.replace(/\s/g, ''))) throw new CasError('diverges');
+  if (NOT_A_NUMBER.test(out) || numeric(out) === null) throw new CasError(window.status === 'diverges' ? 'diverges' : 'integralUnknown');
+  return value(out, digits);
+}
+
 /** "(1/2)*x^2 + 3" style list of a nerdamer vector, as pretty items. */
 function listResult(vals: string[]): CasResult {
   const ps = vals.map((v) => pretty(v));
@@ -508,9 +669,10 @@ const COMMANDS: Record<string, Handler> = {
       return res;
     }
     const v = varArg(vars, argSymbols(eqs));
-    const roots = items(N.solve(eqOf(eqs), v).toString());
-    const res = solutionsResult(v, roots, digits);
     const [lhs, rhs] = eqs.eq ?? [exprOf(eqs), new math.ConstantNode(0) as MathNode];
+    const roots = items(N.solve(eqOf(eqs), v).toString());
+    const diff = new math.OperatorNode('-', 'subtract', [lhs, new math.ParenthesisNode(rhs)]) as MathNode;
+    const res = roots.length === 1 && roots[0] === 'all' ? allReal(diff, v) : solutionsResult(v, inDomain(diff, v, roots), digits);
     res.steps = { kind: 'solve', lhs: lhs.toString(), rhs: rhs.toString(), v };
     return res;
   },
@@ -548,13 +710,8 @@ const COMMANDS: Record<string, Handler> = {
     if (args.length !== 1 && args.length !== 2 && args.length !== 4) throw new CasError('args', 'Integral');
     const node = exprOf(args[0]);
     const v = varArg(args[1], symbolsOf(node));
-    const F = antiderivative(node, v);
-    if (args.length === 4) {
-      const [a, b] = [toEngine(exprOf(args[2])), toEngine(exprOf(args[3]))];
-      const out = nstr(`simplify((${nstr(`(${F})`).replace(new RegExp(`\\b${v}\\b`, 'g'), `(${b})`)})-(${F.replace(new RegExp(`\\b${v}\\b`, 'g'), `(${a})`)}))`);
-      return value(out, digits);
-    }
-    return value(F, digits);
+    if (args.length === 4) return definite(node, v, toEngine(exprOf(args[2])), toEngine(exprOf(args[3])), digits);
+    return value(antiderivative(node, v), digits);
   },
   limit(args, { digits }) {
     argCount('Limit', args, 2, 3);
@@ -688,6 +845,9 @@ function numDen(a: Arg): [string, string] {
 const DEF = /^\s*([A-Za-z][A-Za-z0-9_]*)\s*(?:\(\s*([A-Za-z](?:\s*,\s*[A-Za-z])*)\s*\))?\s*:=\s*([\s\S]+)$/;
 const CMD = /^\s*([A-Za-z]+)\s*\(([\s\S]*)\)\s*$/;
 
+/** Engine syntax → the user's: the engine's one-argument log is natural, which the user writes ln (log is base 10). */
+const engineToUser = (src: string) => src.replace(/\blog\(/g, 'ln(');
+
 /** Replace $n / $ with the referenced row's result. */
 export function expandRefs(input: string, index: number, refs: (string | undefined)[], errors: boolean[]): string {
   return input.replace(/\$(\d*)/g, (_m, d: string) => {
@@ -696,7 +856,7 @@ export function expandRefs(input: string, index: number, refs: (string | undefin
     if (errors[k]) throw new CasError('ref', d ? `$${d}` : '$');
     const r = refs[k];
     if (r === undefined) throw new CasError('noRef', `$${k + 1}`);
-    return `(${r})`;
+    return `(${engineToUser(r)})`;
   });
 }
 
@@ -760,7 +920,7 @@ function run(s: Session, index: number, raw: string, digits: number): CasResult 
     if (KNOWN_FN.has(name) || ['e', 'pi', 'i', 'x', 'y'].includes(name) && !ps.length) throw new CasError('syntax');
     const inner = evaluateExpr(s, body, digits);
     if (inner.kind !== 'value' || inner.ref === undefined) return inner;
-    s.defs.set(name, { params: ps, body: parse(inner.ref) });
+    s.defs.set(name, { params: ps, body: parse(engineToUser(inner.ref)) });
     const head = ps.length ? `${name}(${ps.join(', ')})` : name;
     const graph = ps.length === 1 && ps[0] === 'x' ? inner.graph?.replace(/^y =/, `${name}(x) =`) : undefined;
     return { ...inner, kind: 'define', text: `${head} := ${inner.text}`, tex: `${head} := ${inner.tex}`,
