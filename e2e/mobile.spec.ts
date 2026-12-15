@@ -97,6 +97,38 @@ test('phone keyboard: space on every tab, no arrows outside 123, normal-size Ent
   await expect(page.locator('.alg-item')).toHaveCount(1);
 });
 
+test('phone keyboard: a command key inserts its syntax, and Enter moves through the placeholders', async ({ page }) => {
+  await open(page);
+  const input = page.locator('.alg-input-row input');
+  await input.tap();
+  const kb = page.locator('.keyboard');
+  const key = (label: string) => kb.getByRole('button', { name: label, exact: true });
+  const tab = (name: string) => page.locator('.kb-tabs button', { hasText: name }).tap();
+  // each key places the caret in a requestAnimationFrame: wait for it before reading the selection
+  const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const selected = () => input.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!));
+
+  await tab('f(x)');
+  await key('Circle').tap();
+  await expect(input).toHaveValue('Circle(<Center>, <Radius>)');
+  await frame();
+  expect(await selected()).toBe('<Center>');
+  // typing replaces the selected placeholder
+  await tab('123');
+  for (const k of ['(', '0', ',', '0', ')']) await key(k).tap();
+  await expect(input).toHaveValue('Circle((0,0), <Radius>)');
+  // Enter goes to the next placeholder instead of adding an unfinished command
+  await key('Enter').tap();
+  await frame();
+  expect(await selected()).toBe('<Radius>');
+  await expect(page.locator('.alg-item')).toHaveCount(0);
+  await key('2').tap();
+  await expect(input).toHaveValue('Circle((0,0), 2)');
+  await frame();
+  await key('Enter').tap();
+  await expect(page.locator('.alg-item')).toHaveCount(1);
+});
+
 test('phone: a long press on an algebra row opens the object menu and its properties', async ({ page }) => {
   await open(page);
   await addInput(page, 'f(x) = x^2');

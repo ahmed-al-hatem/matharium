@@ -29,10 +29,10 @@ const CATALOG = commandCatalog();
 
 const sigsOf = (k: GoldenCase): unknown[][] | undefined => CATALOG.find((c) => c.name === k.command)?.sigs[k.app];
 
-/** The number of arguments a syntax takes: [min, max]; an argument ending in "…" may repeat. */
+/** The number of arguments a syntax takes: [min, max]; `more` means the argument before it may repeat. */
 function arity(sig: unknown[]): [number, number] {
-  const rest = sig.some((a) => typeof a === 'string' && a.endsWith('…'));
-  return [sig.length, rest ? Infinity : sig.length];
+  const fixed = sig.filter((a) => a !== 'more').length;
+  return [fixed, sig.includes('more') ? Infinity : fixed];
 }
 
 describe('golden coverage', () => {
