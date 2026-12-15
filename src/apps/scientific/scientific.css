@@ -8,7 +8,7 @@
 .sci-tabs { display: flex; gap: 6px; flex: 1; }
 .sci-tabs button { padding: 6px 14px; border-radius: 999px; color: var(--text-equation); font-size: 14px; }
 .sci-tabs button:hover { background: var(--bg-hover); color: var(--text-ui-white); }
-.sci-tabs button.on { background: var(--accent-blue); color: #fff; }
+.sci-tabs button.on { background: var(--accent-blue-fill); color: #fff; }
 .sci-angle {
   font-family: var(--font-mono); font-size: 12px; letter-spacing: .06em; padding: 4px 10px;
   border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-highlight);

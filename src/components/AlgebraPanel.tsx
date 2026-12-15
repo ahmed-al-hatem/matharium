@@ -11,8 +11,20 @@ import { MathField } from './MathField';
 import { RichText } from './RichText';
 import { openMenu, useContextTrigger } from './ContextMenu';
 import { objectMenu } from './contextMenus';
+import { announce, resultMessage } from './announce';
 
 const EXAMPLES = ['f(x) = sin(x)', 'y = x^2 - 3', 'x^2 + y^2 = 9', 'a x^2 + b', 'Solve(x^2 - 2x = 3)', 'A = (1, 2)'];
+/**
+ * What a screen reader hears after a row is entered: the row and the value it shows, or "Added …" for a row
+ * without a value line. Errors are left to the error text itself (null).
+ */
+export function rowAnnouncement(r: Resolved, exactDefault: boolean, t: (key: string) => string): string | null {
+  if (r.error) return null;
+  const approx = r.obj.approx ?? !exactDefault;
+  const value = r.display ? (r.exact && !approx ? r.exact : r.display) : '';
+  return value ? resultMessage(r.obj.input, value) : t('a11y.added').replace('{0}', r.obj.input);
+}
+
 const EXAMPLES_3D = ['z = sin(x) cos(y)', 'x^2 + y^2 + z^2 = 9', 'Curve(cos(t), sin(t), t/4, t, 0, 4pi)', 'P = (2, 1, 3)', 'Sphere((0,0,0), 2)'];
 
 function SliderRow({ r }: { r: Resolved }) {
@@ -60,6 +72,14 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const trigger = useContextTrigger((x, y, via) => showMenu(x, y, via));
   const [stepsOpen, setStepsOpen] = useState(!!r.stepsOpen);
   const st = useStore.getState;
+  // read out the new result of a row edited and entered with Enter (not on every keystroke)
+  const announceNext = useRef(false);
+  useEffect(() => {
+    if (!announceNext.current) return;
+    announceNext.current = false;
+    const msg = rowAnnouncement(r, exactDefault, t);
+    if (msg) announce(msg);
+  }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (editing) setDraft(obj.input); }, [editing, obj.input]);
   useEffect(() => { if (r.stepsOpen) setStepsOpen(true); }, [r.stepsOpen]);
@@ -91,7 +111,8 @@ function AlgebraItem({ r }: { r: Resolved }) {
       </div>
       <div className="alg-body">
         {editing ? (
-          <MathField value={draft} onChange={setDraft} onSubmit={submit} autoFocus complete
+          <MathField value={draft} onChange={setDraft} autoFocus complete
+            onSubmit={(v) => { if (v.trim() && v.trim() !== obj.input) announceNext.current = true; submit(v); }}
             onCancel={() => st().setEditing(null)} onBlur={() => submit(draft)} ariaLabel={obj.name} />
         ) : r.value?.type === 'label' ? (
           <RichText className="alg-tex alg-text" text={r.value.text} />
@@ -137,9 +158,19 @@ export function AlgebraPanel() {
   const anyPlaying = useStore((s) => s.playing.length > 0);
   const showAux = useStore((s) => s.settings.showAux);
   const hasSliders = items.some((r) => r.obj.slider);
+  const exactDefault = useStore((s) => s.settings.exact);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // the name of the row just entered, read out once it has been evaluated
+  const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    const r = added ? items.find((x) => x.obj.name === added) : undefined;
+    if (!r) return;
+    setAdded(null);
+    const msg = rowAnnouncement(r, exactDefault, t);
+    if (msg) announce(msg);
+  }, [items, added]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (v: string) => {
     const input = v.trim();
@@ -151,7 +182,7 @@ export function AlgebraPanel() {
       const probe = evaluateAll([...st.objects.filter((o) => o.name !== def.name), { id: '__p', name, input, color: '', visible: true }], 4, st.sheet, { angle: st.settings.angle }).find((x) => x.obj.id === '__p');
       if (probe?.error && !/dependency/i.test(probe.error)) { setErr(probe.error); return; }
     }
-    st.addObject(input);
+    setAdded(st.addObject(input));
     setDraft('');
     setErr(null);
     requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: 'nearest' }));

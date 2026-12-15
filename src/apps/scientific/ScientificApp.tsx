@@ -9,6 +9,7 @@ import { toExact } from '../../math/exact';
 import { evaluateRows, exportCsv, exportText, tableValues, type RowResult } from './calc';
 import { stats1, stats2, type StatLine } from './stats2';
 import { emptyData, migrateSciData, rowId, type SciData, type SciRow } from './data';
+import { announce, resultMessage } from '../../components/announce';
 import './scientific.css';
 
 type Tab = 'calc' | 'table' | 'stats';
@@ -43,6 +44,15 @@ function resultText(r: RowResult, approx: boolean): string {
   if (r.kind === 'number' || r.kind === 'list') return r.exact && !approx ? r.exact : r.display ?? '';
   if (r.kind === 'function') return r.display ?? '';
   return '';
+}
+
+/** What a screen reader hears when row `n` is entered: "Row n = result". Errors are left to the error text, tables are not read out (null). */
+export function sciAnnouncement(r: RowResult | undefined, n: number, approx: boolean, t: T): string | null {
+  if (!r) return null;
+  const row = sub(t('sci.row'), String(n));
+  if (r.kind === 'number' || r.kind === 'list') { const text = resultText(r, approx); return text ? resultMessage(row, `= ${text}`) : null; }
+  if (r.kind === 'function') return resultMessage(row, sub(t('sci.defined'), r.display ?? ''));
+  return null;
 }
 
 /** Lists typed in the statistics fields: "1, 2, 3", "{1, 2, 3}" or one number per line. */
@@ -113,6 +123,8 @@ function CalcPane({ t }: { t: T }) {
     el?.setSelectionRange(el.value.length, el.value.length);
   });
   const next = (i: number) => {
+    const msg = sciAnnouncement(results[i], i + 1, rows[i].approx ?? !exactDefault, t);
+    if (msg) announce(msg);
     if (i < rows.length - 1) { focusRow(rows[i + 1].id); return; }
     if (!rows[i].input.trim()) return;
     const id = rowId();
