@@ -125,7 +125,7 @@ describe('Integral(f, a, b) in the graphing engine', () => {
   });
   it('Integral(tan(x), 0, 3) diverges (was 6.2055)', () => {
     const r = one('Integral(tan(x), 0, 3)');
-    expect(r.displayKey).toBe('integral.diverges');
+    expect(r.displayKey?.key).toBe('integral.diverges');
     expect(r.display).toBe('The integral diverges');
     expect(r.exact).toBeUndefined();
     expect(r.value).toMatchObject({ type: 'integral', a: 0, b: 3 });
@@ -136,35 +136,35 @@ describe('Integral(f, a, b) in the graphing engine', () => {
     expect(one('Integral(floor(x), 0, 2.5)').display).toBe('= 2');
   });
   it('a pole of one sign diverges to ±∞', () => {
-    expect(one('Integral(1/x^2, -1, 1)').displayKey).toBe('integral.divergesPos');
-    expect(one('Integral(-1/x, 0, 1)').displayKey).toBe('integral.divergesNeg');
+    expect(one('Integral(1/x^2, -1, 1)').displayKey?.key).toBe('integral.divergesPos');
+    expect(one('Integral(-1/x, 0, 1)').displayKey?.key).toBe('integral.divergesNeg');
     expect(valueOf('Integral(1/x^2, -1, 1)')).toBe(Infinity);
   });
   it('a borderline case is not guessed', () => {
-    expect(one('Integral(x^(-0.95), 0, 1)').displayKey).toBe('integral.unknown');
+    expect(one('Integral(x^(-0.95), 0, 1)').displayKey?.key).toBe('integral.unknown');
   });
   it('keeps proper integrals and their exact form', () => {
     expect(one('Integral(x^2, 0, 1)').exact).toBe('= 1/3');
     expect(one('Integral(x^2, 0, 1)').display).toBe('= 0.3333');
   });
   it('works in degree mode: tan(x°) has its pole at 90', () => {
-    expect(one('Integral(tan(x), 0, 100)', 'deg').displayKey).toBe('integral.diverges');
+    expect(one('Integral(tan(x), 0, 100)', 'deg').displayKey?.key).toBe('integral.diverges');
     expect(valueOf('Integral(tan(x), 0, 60)', 'deg')).toBeCloseTo((180 / Math.PI) * Math.log(2), 8);
   });
   it('IntegralBetween also reports divergence', () => {
-    expect(one('IntegralBetween(1/x, 0, 0, 1)').displayKey).toBe('integral.divergesPos');
+    expect(one('IntegralBetween(1/x, 0, 0, 1)').displayKey?.key).toBe('integral.divergesPos');
     expect(valueOf('IntegralBetween(x, x^2, 0, 1)')).toBeCloseTo(1 / 6, 12);
   });
   it('Integral(x^(-0.99), 0, 1) and Integral(sin(1/x)/x, 0, 1) are not called divergent', () => {
-    expect(one('Integral(x^(-0.99), 0, 1)').displayKey).toBe('integral.unknown');
-    expect(one('Integral(sin(1/x)/x, 0, 1)').displayKey).toBe('integral.unknown');
+    expect(one('Integral(x^(-0.99), 0, 1)').displayKey?.key).toBe('integral.unknown');
+    expect(one('Integral(sin(1/x)/x, 0, 1)').displayKey?.key).toBe('integral.unknown');
   });
   it('Integral(exp(x), 0, 710) is not called divergent', () => {
-    expect(one('Integral(exp(x), 0, 710)').displayKey).toBe('integral.unknown');
+    expect(one('Integral(exp(x), 0, 710)').displayKey?.key).toBe('integral.unknown');
   });
   it('Integral(abs(sin(500x)), 0, 100) stops at the work limit', () => {
     const t = performance.now();
-    expect(one('Integral(abs(sin(500x)), 0, 100)').displayKey).toBe('integral.tooHard');
+    expect(one('Integral(abs(sin(500x)), 0, 100)').displayKey?.key).toBe('integral.tooHard');
     expect(performance.now() - t).toBeLessThan(1000);
   });
   it('Integral(abs(sin(100x)), 0, 10) is still computed', () => {
@@ -175,7 +175,7 @@ describe('Integral(f, a, b) in the graphing engine', () => {
     expect(valueOf('Integral(x, 0, 10^6)')).toBe(5e11);
   });
   it('Integral(sqrt(x), -1, 1) says the function is undefined there (was "= undefined")', () => {
-    expect(one('Integral(sqrt(x), -1, 1)').displayKey).toBe('integral.undefined');
+    expect(one('Integral(sqrt(x), -1, 1)').displayKey?.key).toBe('integral.undefined');
   });
   it('isolates ±∞ in the Arabic messages so it does not show as ∞+', () => {
     expect(translate('ar', 'integral.divergesPos')).toContain('\u2066+∞\u2069');
