@@ -1,4 +1,6 @@
 import { COMMAND_BY_NAME, COMMAND_TABLE } from './commands';
+import { normalizeTracked } from './parser';
+import { origin } from './tracked';
 
 /**
  * Error codes of the graphing / algebra engine. The UI shows `graph.err.<code>` (and `graph.hint.<hint>`)
@@ -13,15 +15,16 @@ export const ENGINE_ERR_CODES = [
   // regression and statistics helpers
   'fitFewPoints', 'fitDegenerate', 'fitNoConverge', 'fitMinPoints', 'fitDegree', 'fitPositiveX', 'fitSpanX',
   'emptyList', 'binWidth', 'tooManyBins', 'binomialN', 'binomialP',
-  // the expression parser
-  'syntax', 'syntaxEnd', 'syntaxParen', 'syntaxValue', 'syntaxOp', 'syntaxPart', 'syntaxQuote',
+  // the expression parser; the …Here codes are used when the place in the input cannot be found reliably
+  'syntax', 'syntaxEnd', 'syntaxParen', 'syntaxValue', 'syntaxOp', 'syntaxPart', 'syntaxQuote', 'pointCoords',
+  'syntaxHere', 'syntaxValueHere', 'syntaxOpHere', 'syntaxPartHere',
   // anything else: the raw message is shown inside a translated sentence
   'other',
 ] as const;
 export type EngineErrCode = (typeof ENGINE_ERR_CODES)[number];
 
 /** How to fix the input: shown under the error. */
-export const ENGINE_HINT_CODES = ['fnBrackets', 'implicitMul', 'capital', 'didYouMean', 'defineFn', 'signature', 'giveValue', 'decimalPoint', 'latinInput'] as const;
+export const ENGINE_HINT_CODES = ['fnBrackets', 'implicitMul', 'capital', 'didYouMean', 'defineFn', 'signature', 'giveValue', 'decimalPoint', 'arabicVars'] as const;
 export type EngineHintCode = (typeof ENGINE_HINT_CODES)[number];
 
 export interface EngineErr {
@@ -65,49 +68,91 @@ function closeCommand(name: string): string | undefined {
   return name.length >= 4 && bestD <= (name.length >= 7 ? 2 : 1) ? best : undefined;
 }
 
-/** "sqrtx" → √(x); "sinx" → sin(x); "sqrt" alone → √(x) with what follows it in the input. */
+/** "sqrtx" → sqrt(x); "sinx" → sin(x); "sqrt" alone → sqrt(x) with what follows it in the input. (√x itself is read as √(x).) */
 function fnHint(sym: string, input: string): EngineErr['hint'] {
   const fn = FN_NAMES.find((f) => sym.startsWith(f));
   if (!fn) return undefined;
   let rest = sym.slice(fn.length);
   if (!rest) {
     // "sqrt x": the function name stands alone, followed by its argument
-    const m = new RegExp(`(?:${fn}|${fn === 'sqrt' ? '√' : fn})\\s+([A-Za-z0-9.]+)`).exec(input);
+    const m = new RegExp(`${fn}\\s+([A-Za-z0-9.]+)`).exec(input);
     rest = m?.[1] ?? 'x';
   }
   if (!/^[A-Za-z0-9.]+$/.test(rest)) return undefined;
-  const shown = fn === 'sqrt' && input.includes('√') ? '√' : fn;
-  return { code: 'fnBrackets', args: [`${shown}(${rest})`] };
+  return { code: 'fnBrackets', args: [`${fn}(${rest})`] };
 }
 
 const ARABIC = /[؀-ۿݐ-ݿ]/;
 
-/** Where `char` (1-based, in the text mathjs parsed) falls in what the user typed. */
-function position(source: string | undefined, char: number, input: string) {
-  if (source === undefined) return char;
-  const at = input.indexOf(source);
-  return at >= 0 ? at + char : char;
+/**
+ * Where the parser stopped, as a 1-based place in what the user typed, or undefined when it cannot be
+ * found for sure. `source` is the text mathjs parsed and `char` the 1-based place in it; `source` is part of
+ * normalize(input), whose characters remember where they came from (π → pi, ٢ → 2, √x → sqrt(x) …).
+ */
+function position(source: string | undefined, char: number, input: string): number | undefined {
+  if (source === undefined || !(char >= 1) || !input) return undefined;
+  const t = normalizeTracked(input);
+  const at = t.text.indexOf(source);
+  // not found, or there twice ("x +* 2 = x +* 2"): which one the parser read is unknown, so give no number
+  if (at < 0 || t.text.indexOf(source, at + 1) >= 0) return undefined;
+  return origin(t, at + char - 1) + 1;
+}
+
+/** "(1, 2, 3, 4)": the comma the parser stopped at is inside brackets holding 4 or more comma-separated parts. */
+function tooManyCoords(source: string, char: number): boolean {
+  if (source[char - 1] !== ',') return false;
+  let depth = 0, open = -1;
+  for (let i = char - 2; i >= 0; i--) {
+    if (')]}'.includes(source[i])) depth++;
+    else if ('([{'.includes(source[i])) { if (depth === 0) { open = i; break; } depth--; }
+  }
+  if (open < 0 || source[open] !== '(') return false;
+  let parts = 1;
+  depth = 0;
+  for (let i = open + 1; i < source.length; i++) {
+    const ch = source[i];
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) { if (depth === 0) break; depth--; }
+    else if (ch === ',' && depth === 0) parts++;
+  }
+  return parts >= 4;
+}
+
+/**
+ * "1,5": a comma between digits, probably meant as a decimal point. Linear: a run of digits is tried only from
+ * its start, not from every digit. Same as /(?<!\d)(\d+),(\d+)/, without lookbehind, which Safari < 16.4 cannot parse.
+ */
+function decimalHint(input: string): EngineErr['hint'] {
+  const dec = /(?:^|\D)(\d+),(\d+)/.exec(input);
+  return dec ? { code: 'decimalPoint', args: [`${dec[1]}.${dec[2]}`] } : undefined;
 }
 
 function syntaxErr(e: Error & { char?: number; source?: string }, input: string): EngineErr {
   const msg = e.message.replace(/\s*\(char \d+\)$/, '');
   const char = typeof e.char === 'number' ? e.char : Number(/\(char (\d+)\)$/.exec(e.message)?.[1] ?? 0);
-  const pos = String(position(e.source, char, input));
+  const p = position(e.source, char, input);
+  const pos = p === undefined ? undefined : String(p);
   let m: RegExpExecArray | null;
   if (/^Unexpected end of expression/.test(msg)) return { code: 'syntaxEnd', args: [] };
+  if (/^Parenthesis \) expected/.test(msg) && e.source !== undefined && e.source[char - 1] === ',') {
+    // mathjs stops at the comma of (1, 2, 3, 4): nothing is missing, there are too many coordinates
+    if (tooManyCoords(e.source, char)) return { code: 'pointCoords', args: [], hint: decimalHint(input) };
+    return pos ? { code: 'syntaxOp', args: [',', pos], hint: decimalHint(input) } : { code: 'syntaxOpHere', args: [','], hint: decimalHint(input) };
+  }
   if ((m = /^Parenthesis ([)\]]) expected/.exec(msg)) || (m = /^End of matrix (\]) expected/.exec(msg))) return { code: 'syntaxParen', args: [m[1]] };
   if (/^End of string/.test(msg)) return { code: 'syntaxQuote', args: [] };
-  if (/^Value expected/.test(msg)) return { code: 'syntaxValue', args: [pos] };
+  if (/^Value expected/.test(msg)) return pos ? { code: 'syntaxValue', args: [pos] } : { code: 'syntaxValueHere', args: [] };
   if ((m = /^Unexpected operator (.+)$/.exec(msg))) {
     const op = m[1];
-    const dec = op === ',' ? /(\d+),(\d+)/.exec(input) : null;
-    return { code: 'syntaxOp', args: [op, pos], hint: dec ? { code: 'decimalPoint', args: [`${dec[1]}.${dec[2]}`] } : undefined };
+    const hint = op === ',' ? decimalHint(input) : undefined;
+    return pos ? { code: 'syntaxOp', args: [op, pos], hint } : { code: 'syntaxOpHere', args: [op], hint };
   }
   if ((m = /^(?:Syntax error in part|Unexpected part) "([\s\S]*)"$/.exec(msg))) {
     const part = m[1].length > 24 ? `${m[1].slice(0, 23)}…` : m[1];
-    return { code: 'syntaxPart', args: [part, pos], hint: ARABIC.test(m[1]) ? { code: 'latinInput', args: [] } : undefined };
+    const hint: EngineErr['hint'] = ARABIC.test(m[1]) ? { code: 'arabicVars', args: [] } : undefined;
+    return pos ? { code: 'syntaxPart', args: [part, pos], hint } : { code: 'syntaxPartHere', args: [part], hint };
   }
-  return { code: 'syntax', args: [pos] };
+  return pos ? { code: 'syntax', args: [pos] } : { code: 'syntaxHere', args: [] };
 }
 
 /** True for a mathjs parse error ("… (char 5)"). */
@@ -138,9 +183,7 @@ export function describeError(e: unknown, input = ''): EngineErr {
       return { code: 'unknownFn', args: [sym] };
     }
     const fh = fnHint(sym, input);
-    // √x is read as the name "sqrtx": show it as typed
-    const typed = sym.length > 4 && sym.startsWith('sqrt') && input.includes(`√${sym.slice(4)}`) ? `√${sym.slice(4)}` : sym;
-    if (fh) return { code: 'undefinedVar', args: [typed], hint: fh };
+    if (fh) return { code: 'undefinedVar', args: [sym], hint: fh };
     // "ax", "mx": letters written together are one name, not a product
     if (/^[A-Za-z]{2,3}$/.test(sym)) {
       const letters = [...sym];

@@ -1,4 +1,4 @@
-import { addInput, downloadBytes, drawerAction, expect, open, setMode, state, test } from './helpers';
+import { addInput, downloadBytes, drawerAction, expect, open, setLanguage, setMode, state, test } from './helpers';
 
 test('3D view renders surfaces, implicit surfaces and curves, and exports PNG', async ({ page }) => {
   await open(page);
@@ -35,4 +35,11 @@ test('help dialog inserts examples', async ({ page }) => {
   expect((await state(page)).objects.map((o) => o.input)).toEqual(['Derivative(f)']);
   await expect(page.locator('.alg-error .err-msg')).toHaveText('Unknown function: f');
   await expect(page.locator('.alg-error .err-hint')).toHaveText('Define it first, e.g. f(x) = x^2');
+  // in Arabic the row error is an RTL sentence inside the LTR row body
+  await setLanguage(page, 'ar');
+  const err = page.locator('.alg-body .alg-error');
+  await expect(err).toHaveAttribute('dir', 'rtl');
+  await expect(err.locator('.err-msg')).toContainText('دالة غير معروفة');
+  expect(await err.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
+  expect(await err.evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(start|right)$/);
 });

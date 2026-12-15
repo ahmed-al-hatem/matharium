@@ -1,4 +1,5 @@
 import { create, all, type MathNode } from 'mathjs';
+import { origin, replace, track } from './tracked';
 
 export const math = create(all, {});
 math.import(
@@ -117,15 +118,22 @@ export function isKnownName(name: string, scope: Scope) {
   return name in BUILTIN_CONST || name in MATH_FN || HELPER_FN.has(name) || name in scope;
 }
 
+const PRIME_CALL = /([A-Za-z]\w*)('+)\s*\(/g;
+const primeName = (_m: string, n: string, q: string) => `${n}_d${q.length}(`;
+
 /** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x). */
 export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x', 'y', 'z', 't']): MathNode {
-  const pre = src.replace(/([A-Za-z]\w*)('+)\s*\(/g, (_m, n: string, q: string) => `${n}_d${q.length}(`);
+  const pre = src.replace(PRIME_CALL, primeName);
   let node: MathNode;
   try {
     node = math.parse(pre);
   } catch (e) {
-    // keep the parsed text, so the error can point at the place in what the user typed
-    if (e instanceof Error) (e as Error & { source?: string }).source = pre;
+    // keep the text before f'( → f_d1(, with the place of the error in it, so it can be found in what the user typed
+    const err = e as Error & { source?: string; char?: number };
+    if (e instanceof Error) {
+      err.source = src;
+      if (pre !== src && typeof err.char === 'number') err.char = origin(replace(track(src), PRIME_CALL, primeName), err.char - 1) + 1;
+    }
     throw e;
   }
   const fix = (n: MathNode, path: string): MathNode => {

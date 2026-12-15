@@ -53,6 +53,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const editing = useStore((s) => s.editingId === obj.id);
   const mode = useStore((s) => s.mode);
   const exactDefault = useStore((s) => s.settings.exact);
+  const lang = useStore((s) => s.settings.lang);
   const [draft, setDraft] = useState(obj.input);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const showMenu = (x: number, y: number, via: 'mouse' | 'touch' | 'key') => {
@@ -119,7 +120,12 @@ function AlgebraItem({ r }: { r: Resolved }) {
           </button>
         )}
         {r.steps && stepsOpen && !editing && <StepsList load={r.steps} />}
-        {r.error && <div className="alg-error" id={errId}><EngineErrorText err={r.err} raw={r.error} /></div>}
+        {/* .alg-body is left-to-right for the math; a translated sentence takes the language's direction (its math is isolated) */}
+        {r.error && (
+          <div className="alg-error" id={errId} dir={r.err ? (lang === 'ar' ? 'rtl' : 'ltr') : 'auto'}>
+            <EngineErrorText err={r.err} raw={r.error} />
+          </div>
+        )}
         {only3d && <div className="alg-note">◇ {t('onlyIn3d')}</div>}
         {isSlider && !editing && <SliderRow r={r} />}
       </div>

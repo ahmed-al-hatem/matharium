@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateAll } from './engine';
-import { ENGINE_ERR_CODES, ENGINE_HINT_CODES, type EngineErr } from './errors';
+import { describeError, ENGINE_ERR_CODES, ENGINE_HINT_CODES, type EngineErr } from './errors';
+import { normalize, normalizeTracked } from './parser';
 import { translate } from '../i18n/i18n';
 import { engineErrorText } from '../i18n/engineErrors';
 import type { MObj } from './types';
@@ -24,14 +25,16 @@ describe('engine error texts', () => {
 });
 
 describe('engine errors are structured and translated', () => {
-  it('√x and 2√x: undefined name, with a hint to use brackets', () => {
-    for (const input of ['y = √x', 'y = 2√x']) {
-      const r = run1(input);
-      expect(r.error).toBe('Undefined variable: sqrtx');
-      expect(r.err).toMatchObject({ code: 'undefinedVar', args: ['√x'], hint: { code: 'fnBrackets', args: ['√(x)'] } });
-      expect(text(r, 'en')).toEqual({ message: 'Undefined variable: √x', hint: 'Did you mean √(x)? Put brackets around what the function acts on' });
-      expect(text(r, 'ar')).toEqual({ message: 'متغير غير معرَّف: √x', hint: 'هل تقصد √(x)؟ ضع ما تعمل عليه الدالة بين قوسين' });
-    }
+  it('√x and 2√x are read as √(x) (Arabic input, #25): no error', () => {
+    for (const input of ['y = √x', 'y = 2√x']) expect(run1(input).error, input).toBeUndefined();
+  });
+
+  it('sqrtx: undefined name, with a hint to use brackets', () => {
+    const r = run1('y = sqrtx');
+    expect(r.error).toBe('Undefined variable: sqrtx');
+    expect(r.err).toMatchObject({ code: 'undefinedVar', args: ['sqrtx'], hint: { code: 'fnBrackets', args: ['sqrt(x)'] } });
+    expect(text(r, 'en')).toEqual({ message: 'Undefined variable: sqrtx', hint: 'Did you mean sqrt(x)? Put brackets around what the function acts on' });
+    expect(text(r, 'ar')).toEqual({ message: 'متغير غير معرَّف: sqrtx', hint: 'هل تقصد sqrt(x)؟ ضع ما تعمل عليه الدالة بين قوسين' });
   });
 
   it('sinx and sqrt x suggest brackets', () => {
@@ -47,13 +50,20 @@ describe('engine errors are structured and translated', () => {
     expect(text(r, 'ar')).toEqual({ message: 'متغير غير معرَّف: ax', hint: 'للضرب اكتب a*x أو a x' });
   });
 
+  it('Arabic digits are accepted (#25): no error', () => {
+    expect(run1('y = ٢x + ٣').error).toBeUndefined();
+  });
+
   it('a parse error is localized with its place in the input', () => {
-    const r = run1('y = ٢x + ٣');
-    expect(r.err).toMatchObject({ code: 'syntaxPart', args: ['٢x + ٣', '5'], hint: { code: 'latinInput' } });
-    expect(text(r, 'en').message).toBe('Cannot read “٢x + ٣” (character 5)');
-    expect(text(r, 'ar').message).toBe('تعذّرت قراءة «٢x + ٣» (الحرف 5)');
+    const r = run1('y = جيب(x)');
+    expect(r.err).toMatchObject({ code: 'syntaxPart', args: ['جيب(x)', '5'], hint: { code: 'arabicVars' } });
+    expect(text(r, 'en').message).toBe('Cannot read “جيب(x)” (character 5)');
+    expect(text(r, 'ar')).toEqual({
+      message: 'تعذّرت قراءة «جيب(x)» (الموضع 5)',
+      hint: 'اكتب المتغيرات x وy (أو س وص) والأرقام 0–9 أو ٠–٩، وضع مسافة أو * بين الرموز المضروبة',
+    });
     expect(text(run1('y = 3 * * 2'), 'en').message).toBe('A number or variable is missing at character 9');
-    expect(text(run1('y = 3 * * 2'), 'ar').message).toBe('ينقص عدد أو متغير عند الحرف 9');
+    expect(text(run1('y = 3 * * 2'), 'ar').message).toBe('ينقص عدد أو متغير عند الموضع 9');
     expect(text(run1('y = (x+1'), 'ar').message).toBe('ينقص قوس الإغلاق )');
     expect(text(run1('y = 2+'), 'en').message).toBe('The input is incomplete: something is missing at the end');
     expect(run1('y = "hi').err?.code).toBe('syntaxQuote');
@@ -62,8 +72,55 @@ describe('engine errors are structured and translated', () => {
   it('1,5x: a comma between digits suggests a decimal point', () => {
     const r = run1('y = 1,5x');
     expect(r.err).toMatchObject({ code: 'syntaxOp', args: [',', '6'] });
-    expect(text(r, 'en')).toEqual({ message: 'Unexpected , at character 6', hint: 'For decimals use a point: 1.5' });
-    expect(text(r, 'ar').hint).toBe('للكسور العشرية استخدم النقطة: 1.5');
+    expect(text(r, 'en')).toEqual({ message: 'Unexpected “,” at character 6', hint: 'For decimals use a point (or ٫): 1.5' });
+    expect(text(r, 'ar').hint).toBe('للأعداد العشرية استخدم النقطة (أو الفاصلة العشرية ٫): 1.5');
+  });
+
+  // review of #24: the place was counted in the rewritten text (π → pi, ² → ^2, ٢ → 2, √x → sqrt(x) …)
+  it.each([
+    ['y = π +* 2', '8'], ['y = x² +* 2', '9'], ['y = 2 × x +* 2', '12'], ['y = √(x) +* 2', '11'], ['y = √x +* 2', '9'],
+    ['y = ٢x +* ٣', '9'], ['حل(س +* ٢)', '7'], ["f'(x) +* 2", '8'], ['y = sin(30°) +* 2', '15'], ['   y = π +* 2', '11'],
+    ['x^2 + y^2 = 1 +* 2', '16'], ['Text("π +*", (1, 2 +* 3))', '21'], ['y = (1,5)*x', '7'],
+  ])('%s: the error points at character %s of what was typed', (input, at) => {
+    const r = run1(input);
+    expect(r.err?.args[r.err.args.length - 1], input).toBe(at);
+    expect(text(r, 'en').message).toMatch(new RegExp(`at character ${at}$`));
+  });
+
+  it('when the place is not certain, no number is given', () => {
+    const r = run1('x +* 2 = x +* 2');
+    expect(r.err).toEqual({ code: 'syntaxValueHere', args: [] });
+    expect(text(r, 'en').message).toBe('A number or variable is missing');
+    expect(text(r, 'ar').message).toBe('ينقص عدد أو متغير');
+  });
+
+  it('(1, 2, 3, 4): too many coordinates, not a missing bracket', () => {
+    const r = run1('A = (1, 2, 3, 4)');
+    expect(r.err).toEqual({ code: 'pointCoords', args: [] });
+    expect(text(r, 'en').message).toBe('A point has 2 or 3 coordinates');
+    expect(text(r, 'ar').message).toBe('النقطة لها إحداثيان أو ثلاثة إحداثيات فقط');
+    expect(run1('A = (1,5, 2,5, 3)').err).toMatchObject({ code: 'pointCoords', hint: { code: 'decimalPoint', args: ['1.5'] } });
+    // a bracket that really is missing is still reported as one
+    expect(run1('y = (x+1').err?.code).toBe('syntaxParen');
+  });
+
+  it('a long run of digits is described in linear time', () => {
+    const input = `y = ${'1'.repeat(100000)}x ,5`;
+    const e = Object.assign(new SyntaxError('Unexpected operator , (char 3)'), { char: 3 });
+    const t = performance.now();
+    expect(describeError(e, input)).toMatchObject({ code: 'syntaxOpHere', args: [','] });
+    // the old /(\d+),(\d+)/ took seconds here
+    expect(performance.now() - t).toBeLessThan(500);
+    expect(describeError(e, 'y = 12,5x')).toMatchObject({ hint: { code: 'decimalPoint', args: ['12.5'] } });
+  });
+
+  it('normalize remembers where each character came from', () => {
+    const input = 'y = ٢√x + π²';
+    const t = normalizeTracked(input);
+    expect(t.text).toBe(normalize(input));
+    expect(t.text).toBe('y = 2sqrt(x) + pi^2');
+    // sqrt comes from √; the added brackets point at the operand x and at the space after it
+    expect([...t.text].map((_c, i) => input[t.at[i]]).join('')).toBe('y = ٢√√√√xx  + ππ²²');
   });
 
   it('missing arguments show the command signature', () => {

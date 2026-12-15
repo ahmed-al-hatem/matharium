@@ -322,7 +322,7 @@ export class Engine {
         const unk = this.unknowns(n);
         const v = A.find((a) => /^[a-z]$/.test(a)) ?? (unk.includes('x') ? 'x' : unk[0] ?? 'x');
         const extra = unk.filter((u) => u !== v).join(', ');
-        if (extra) throw new MathError('unknownVars', [extra], `Unknown: ${extra}`);
+        if (extra) throw new MathError('unknownVars', [extra], `Unknown values: ${extra}`);
         const f = compileFn(n, [v], this.scope) as Fn1;
         // polynomials whose roots have a closed form are solved exactly; everything else numerically
         const pr = this.polyRoots(n, v);
@@ -376,7 +376,7 @@ export class Engine {
           else if (isFn(vb, A[1]) && ga) { const f = this.fn(A[1]).f; pts = roots((x) => ga(x, f(x))).map((x) => ({ x, y: clean(f(x)) })); }
           else if (ga && gb) pts = solveSystem(ga, gb, 20);
         }
-        if (!pts) throw new MathError('cantIntersect', [], 'Cannot intersect these objects');
+        if (!pts) throw new MathError('cantIntersect', [], 'Could not find where these objects intersect');
         return { value: { type: 'points', pts }, ...this.ptsDisplay(pts, xFmt) };
       }
       case 'Derivative': {
