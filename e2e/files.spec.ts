@@ -87,7 +87,7 @@ test('in Arabic, a file from a newer Matharium is refused with its version', asy
 
 test('a broken share link says what is wrong instead of opening', async ({ page }) => {
   const data = Buffer.from(JSON.stringify({ app: 'matharium', version: 7, objects: 5 })).toString('base64');
-  await page.goto(`/#p=${data}`);
+  await page.goto(`/?shared#p=${data}`); // a new path or query loads the page again; a hash alone would not
   await page.waitForFunction(() => !!(window as any).__matharium);
   const dialog = page.getByRole('dialog', { name: 'Could not open the file' });
   await expect(dialog.locator('.file-error-intro')).toHaveText('Matharium cannot open the shared link:');
