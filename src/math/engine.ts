@@ -1,5 +1,5 @@
 import type { MathNode } from 'mathjs';
-import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, toText, UndefinedSymbolError, type AngleUnit, type Scope } from './compile';
+import { compileFn, freeSymbols, isKnownName, math, parseExpr, setAngleUnit, texName, toTex, toText, UndefinedSymbolError, withoutNoise, type AngleUnit, type Scope } from './compile';
 import { asCommand, asList, asPolar, asPolarCurve, asTuple, normalize, splitDefinition, splitRelation } from './parser';
 import { clean, extrema, fmt, fmtPt, integrate, derivative as numDeriv, roots, solveSystem } from './solve';
 import { exactRoots, factoredTex, factoredText, factorPoly, derivativePoly, polyCoefficients, toExact, type Exact } from './exact';
@@ -82,13 +82,12 @@ export class Engine {
 
   private f(v: number) { return fmt(v, this.digits, this.opts.sigFigs); }
   /** f with the current object's rounding fixed, for text built later (exact forms are built on first read). */
-  private fNow(): Fmt { const d = this.digits; return (v) => fmt(v, d, this.opts.sigFigs); }
+  private fNow(noise?: number): Fmt { const d = this.digits; return (v) => fmt(v, d, this.opts.sigFigs, noise); }
   private fp(p: Vec2) { return fmtPt(p, this.digits, this.opts.sigFigs); }
   private get deg() { return this.opts.angle === 'deg'; }
 
   /** Decimal display plus a lazily built exact one (fractions, √, π) from the same template. */
-  private dual(make: (n: Fmt) => string, exactFmt?: Fmt): Pick<Out, 'display' | 'exact'> {
-    const f = this.fNow();
+  private dual(make: (n: Fmt) => string, exactFmt?: Fmt, f: Fmt = this.fNow()): Pick<Out, 'display' | 'exact'> {
     const ex = exactFmt ?? ((v: number) => toExact(v)?.text ?? f(v));
     return { display: make(f), exact: () => make(ex) };
   }
@@ -146,6 +145,12 @@ export class Engine {
 
   // ---------- argument helpers ----------
   node(src: string) { return parseExpr(normalize(src), this.scope); }
+
+  /** A constant tree's value, with floating-point noise around 0 made 0 (sin(π) is 0; 6.626e-34 stays). */
+  private value(n: MathNode): number {
+    const run = (m: MathNode) => compileFn(m, [], this.scope)();
+    return withoutNoise(n, run(n), run);
+  }
 
   num(src: string): number {
     const n = this.node(src);
@@ -385,8 +390,7 @@ export class Engine {
         const order = A.length > 1 ? Math.round(this.num(A[1])) : 1;
         if (node) {
           try {
-            let d = node;
-            for (let i = 0; i < order; i++) d = math.simplify(math.derivative(d, param));
+            const d = derivativeNode(node, param, order);
             this.nodes.set(selfName, { node: d, param });
             const scope = this.scope;
             return {
@@ -563,7 +567,7 @@ export class Engine {
         const unk = this.unknowns(r);
         const param = unk.find((u) => VARS.includes(u)) ?? 'x';
         this.nodes.set(selfName, { node: r, param });
-        if (!unk.length) { const value = compileFn(r, [], this.scope)(); return { value: { type: 'number', value }, ...this.dual((m) => `= ${m(value)}`) }; }
+        if (!unk.length) { const value = this.value(r); return { value: { type: 'number', value }, ...this.dual((m) => `= ${m(value)}`, undefined, this.fNow(0)) }; }
         return { value: { type: 'function', f: compileFn(r, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${toText(r)}` };
       }
       case 'Factor': {
@@ -893,12 +897,12 @@ export class Engine {
     const bad = unk.filter((s) => !VARS.includes(s));
     if (bad.length) throw new UndefinedSymbolError(bad[0]);
     if (unk.length === 0) {
-      const value = compileFn(n, [], this.scope)();
+      const value = this.value(n);
       const isSlider = !!obj.slider && NUM_LITERAL.test(body);
       return {
         value: { type: 'number', value, slider: isSlider },
         tex: `${texName(name)} = ${toTex(n)}`,
-        ...(isSlider || NUM_LITERAL.test(body) ? {} : this.dual((m) => `= ${m(value)}`)),
+        ...(isSlider || NUM_LITERAL.test(body) ? {} : this.dual((m) => `= ${m(value)}`, undefined, this.fNow(0))),
       };
     }
     if (unk.includes('z')) throw new EvalError('Use an equation, e.g. z = …');
@@ -912,6 +916,30 @@ export class Engine {
     this.nodes.set(name, { node: n, param });
     return { value: { type: 'function', f: compileFn(n, [param], this.scope) as Fn1, param, tex: toTex(n) }, tex: `${texName(name)}(${param}) = ${toTex(n)}` };
   }
+}
+
+const isLog10 = (n: any) => n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log10' && n.args.length === 1;
+
+/**
+ * The simplified derivative of a tree. log10(u) is differentiated as ln(u)/ln 10 with ln 10 kept as a symbol, so
+ * the result reads 1/(ln(10)·x) rather than 0.43429448190325176/x.
+ */
+function derivativeNode(node: MathNode, param: string, order: number): MathNode {
+  let hasLog10 = false;
+  node.traverse((n) => { if (isLog10(n)) hasLog10 = true; });
+  if (!hasLog10) {
+    let d = node;
+    for (let i = 0; i < order; i++) d = math.simplify(math.derivative(d, param));
+    return d;
+  }
+  const LN10 = '__ln10';
+  const split = (n: any): MathNode => (isLog10(n)
+    ? new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0].transform(split)]), new math.SymbolNode(LN10)]) as MathNode
+    : n);
+  const rules = [...(math.simplify as any).rules, 'n1/n2/n3 -> n1/(n2*n3)'];
+  let d = node.transform(split);
+  for (let i = 0; i < order; i++) d = math.simplify(math.derivative(d, param), rules);
+  return d.transform((n: any) => (n.isSymbolNode && n.name === LN10 ? new math.FunctionNode('log', [new math.ConstantNode(10)]) as MathNode : n));
 }
 
 /** Adds `exact`, computed on first read and left undefined when it says the same as `display`. */

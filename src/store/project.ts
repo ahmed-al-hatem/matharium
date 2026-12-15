@@ -104,15 +104,31 @@ function legacyData(d: unknown): unknown {
   return out;
 }
 
+/** A row of the CAS (log(x) := …) or the Scientific calculator (log = …, log(x) = …) that defines log itself. */
+const LOG_DEF = /^\s*log\s*(?:\([^)]*\))?\s*:?=(?!=)/;
+const objectDefinesLog = (o: unknown) => isRec(o) && (o.name === 'log' || (typeof o.input === 'string' && splitDefinition(o.input).name === 'log'));
+
+/**
+ * Does a workspace define its own `log` (a function or a variable)? Then each log in it is the user's own, as at run
+ * time (userLogs), and it is not rewritten: log(x) = x^2 must not become ln(x) = x^2.
+ */
+function definesLog(objects: unknown, data: unknown): boolean {
+  if (Array.isArray(objects) && objects.some(objectDefinesLog)) return true;
+  return isRec(data) && Array.isArray(data.rows) && data.rows.some((r) => isRec(r) && typeof r.input === 'string' && LOG_DEF.test(r.input));
+}
+
 /** A file from before v7, where log(x) was the natural logarithm, with every log(x) the user typed rewritten to ln(x). */
 export function migrateLogs(p: ProjectFile): ProjectFile {
   if (typeof p.version === 'number' && p.version >= 7) return p;
-  const ws = (w: Workspace): Workspace => ({ ...w, objects: (w.objects ?? []).map(legacyObject), sheet: legacySheet(w.sheet) ?? {}, data: legacyData(w.data) });
+  const ws = (w: Workspace): Workspace => (definesLog(w.objects, w.data) ? w
+    : { ...w, objects: (w.objects ?? []).map(legacyObject), sheet: legacySheet(w.sheet) ?? {}, data: legacyData(w.data) });
   return {
     ...p,
-    objects: (p.objects ?? []).map(legacyObject),
-    sheet: legacySheet(p.sheet) ?? {},
-    data: legacyData(p.data),
+    ...(definesLog(p.objects, p.data) ? {} : {
+      objects: (p.objects ?? []).map(legacyObject),
+      sheet: legacySheet(p.sheet) ?? {},
+      data: legacyData(p.data),
+    }),
     ...(p.workspaces ? { workspaces: Object.fromEntries(Object.entries(p.workspaces).map(([m, w]) => [m, isRec(w) ? ws(w as Workspace) : w])) } : {}),
   };
 }

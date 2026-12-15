@@ -109,8 +109,11 @@ export function clean(v: number) {
   return Math.abs(v - r) < 1e-9 ? r : v;
 }
 
-/** Below this a value is floating-point noise around 0 (sin(π), 0.1 + 0.2 − 0.3) and shows as 0. */
-const NOISE = 1e-12;
+/**
+ * By default a value below this shows as 0: results of numeric methods (integrals, derivatives, roots) are only that
+ * accurate. A value whose noise was already removed (withoutNoise) passes `noise = 0`, so 6.626e-34 shows as it is.
+ */
+export const NOISE = 1e-12;
 /** From 2⁵³ on a double no longer holds every whole number, so digits past the 15th or 16th would be made up. */
 const EXACT_LIMIT = 2 ** 53;
 
@@ -122,16 +125,16 @@ function sci(v: number, p: number): string {
 
 /**
  * Round to `digits` decimal places, or to `digits` significant figures when `sig` is set.
- * A value that is not 0 never shows as 0: when it rounds to 0 at that many places it shows `digits` significant
- * figures instead (3e-5 → 0.00003, not 0). From 2⁵³ on, numbers show in scientific notation with at most 15
+ * A value that is not 0 (and not below `noise`) never shows as 0: when it rounds to 0 at that many places it shows
+ * `digits` significant figures instead (3e-5 → 0.00003, not 0). From 2⁵³ on, numbers show in scientific notation with at most 15
  * significant figures, so no made-up trailing digits read as exact (2^60 → 1.15292150460685e+18).
  */
-export function fmt(v: number, digits = 4, sig = false): string {
+export function fmt(v: number, digits = 4, sig = false, noise = NOISE): string {
   if (!Number.isFinite(v)) return Number.isNaN(v) ? 'undefined' : v > 0 ? '∞' : '−∞';
   const figures = Math.min(Math.max(digits, 1), 15);
   if (Math.abs(v) >= EXACT_LIMIT) return sci(v, sig ? figures : 15).replace(/-/g, '−');
   let r = sig ? Number(v.toPrecision(Math.min(Math.max(digits, 1), 21))) : Number(v.toFixed(digits));
-  if (r === 0 && Math.abs(v) >= NOISE) r = Number(v.toPrecision(figures));
+  if (r === 0 && v !== 0 && Math.abs(v) >= noise) r = Number(v.toPrecision(figures));
   return (Object.is(r, -0) ? 0 : r).toString().replace(/-/g, '−');
 }
 

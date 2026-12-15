@@ -203,7 +203,7 @@ const FN_NAME: Record<string, string> = { log: 'ln', asin: 'arcsin', acos: 'arcc
 function coefOut(c: Coef): Out {
   if (c.d !== 1) return { text: `${c.n}/${c.d}`, tex: `\\frac{${c.n}}{${c.d}}` };
   if (Number.isInteger(c.n)) return { text: String(c.n), tex: String(c.n) };
-  const s = fmt(c.n, 12);
+  const s = fmt(c.n, 12, false, 0);
   return { text: s, tex: s.replace(/−/g, '-') };
 }
 

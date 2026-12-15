@@ -3,6 +3,7 @@ import { FILE_VERSION, migrateMode, useStore, type ProjectFile } from './project
 import { APP_IDS, APPS } from '../apps/registry';
 import { evaluateAll } from '../math/engine';
 import { evalSheet } from '../math/sheet';
+import { thumbItems } from '../graph2d/thumb';
 
 const st = () => useStore.getState();
 const inputs = () => st().objects.map((o) => o.input);
@@ -156,6 +157,52 @@ describe('project files', () => {
     expect(saved.version).toBe(7);
     st().load(saved, 'new.mth');
     expect(inputs()).toEqual(['f(x) = ln(x)', 'a = f(e) + log(8, 2)', 'g(x) = log(x)']);
+  });
+
+  it('a file before v7 that defines its own log keeps it: log(x) = x^2 is not rewritten to ln', () => {
+    const view = { ox: 0, oy: 0, sx: 50, sy: 50 }, table = { ids: [], start: -5, end: 5, step: 1 };
+    const old = {
+      app: 'matharium', version: 6, mode: 'graphing', view, table,
+      objects: [
+        { id: 'l', name: 'log', input: 'log(x) = x^2', color: '#fff', visible: true },
+        { id: 'a', name: 'a', input: 'a = log(3)', color: '#fff', visible: true },
+      ],
+      sheet: {},
+      workspaces: {
+        // its own log only in the Scientific calculator: graphing's log(e) is still the natural log
+        scientific: { objects: [], sheet: {}, view, table, data: { rows: [{ id: 's1', input: 'log = 2' }, { id: 's2', input: 'log(5)' }], table: { fn: 'log(x)', start: 1, step: 1, count: 3 }, stats: { xs: '', ys: '' } } },
+        cas: { objects: [], sheet: {}, view, table, data: { rows: [{ id: 'c1', input: 'log(x) := x + 1' }, { id: 'c2', input: 'log(2)' }] } },
+        geometry: { objects: [{ id: 'b', name: 'b', input: 'b = log(e)', color: '#fff', visible: true }], sheet: {}, view, table },
+      },
+    } as unknown as ProjectFile;
+    st().load(old, 'old.mth');
+    expect(inputs()).toEqual(['log(x) = x^2', 'a = log(3)']);
+    expect(evaluateAll(st().objects, 4).find((r) => r.obj.name === 'a')?.display).toBe('= 9'); // the user's log, as before
+    st().setMode('scientific');
+    expect((st().data as { rows: { input: string }[] }).rows.map((r) => r.input)).toEqual(['log = 2', 'log(5)']);
+    st().setMode('cas');
+    expect((st().data as { rows: { input: string }[] }).rows.map((r) => r.input)).toEqual(['log(x) := x + 1', 'log(2)']);
+    st().setMode('geometry');
+    expect(inputs()).toEqual(['b = ln(e)']);
+  });
+
+  it('a file before v7 with an escaped quote in a Text still migrates the log after it', () => {
+    const old = {
+      app: 'matharium', version: 6, mode: 'graphing', view: { ox: 0, oy: 0, sx: 50, sy: 50 }, table: { ids: [], start: -5, end: 5, step: 1 },
+      objects: [{ id: 't', name: 't', input: 'Text("a\\"b") + log(x)', color: '#fff', visible: true }], sheet: {},
+    } as unknown as ProjectFile;
+    st().load(old, 'old.mth');
+    expect(inputs()).toEqual(['Text("a\\"b") + ln(x)']);
+  });
+
+  it('template previews are migrated like opened files: a v6 log(x) previews as ln(x)', () => {
+    const tpl = {
+      app: 'matharium', version: 6, mode: 'graphing', view: { ox: 0, oy: 0, sx: 50, sy: 50 }, table: { ids: [], start: -5, end: 5, step: 1 },
+      objects: [{ id: 'a', name: 'a', input: 'a = log(e^2)', color: '#fff', visible: true }], sheet: {},
+    } as unknown as ProjectFile;
+    expect(thumbItems(tpl).items[0].display).toBe('= 2'); // natural log, as when the template is opened
+    st().load(tpl, 'tpl');
+    expect(evaluateAll(st().objects, 4)[0].display).toBe('= 2');
   });
 
   it('a file naming an unknown app opens in graphing, and unknown workspaces are dropped', () => {

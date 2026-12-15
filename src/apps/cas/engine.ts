@@ -1,7 +1,7 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { math, parseExpr, toText } from '../../math/compile';
+import { math, parseExpr, toText, withoutNoise } from '../../math/compile';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
@@ -175,18 +175,20 @@ function varArg(a: Arg | undefined, fallback: Set<string>): string {
 
 const MATH = create(all, { number: 'BigNumber', precision: 64 });
 
-/** Decimal value of a constant expression (null when it has letters or is not real). */
+/** Decimal value of a constant expression (null when it has letters or is not real), floating-point noise around 0 made 0. */
 function numeric(src: string): number | null {
   try {
-    const v = math.evaluate(src.replace(/\bInfinity\b/g, 'Infinity'));
-    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    const node = math.parse(src.replace(/\bInfinity\b/g, 'Infinity'));
+    const run = (n: MathNode) => { const r = n.evaluate(); return typeof r === 'number' ? r : NaN; };
+    const v = run(node);
+    return Number.isFinite(v) ? withoutNoise(node, v, run) : null;
   } catch { return null; }
 }
 
-/** Round like fmt() (decimal places or significant figures), as a plain number; like fmt(), a value that is not 0 does not round to 0. */
+/** Round like fmt() (decimal places or significant figures), as a plain number; a value that is not 0 does not round to 0 (6.626e-34 stays). */
 const round = (v: number, digits: number) => {
   const r = SIG ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : Number(v.toFixed(Math.min(15, digits)));
-  return r === 0 && Math.abs(v) >= 1e-12 ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : r;
+  return r === 0 && v !== 0 ? Number(v.toPrecision(Math.max(1, Math.min(15, digits)))) : r;
 };
 
 /** The numeric (≈) form: every constant part of the expression replaced by its decimal value (e^… stays). */
@@ -196,7 +198,7 @@ function approxOf(src: string, digits: number): Pretty | null {
   if (symbolsOf(node).size === 0) {
     const v = numeric(node.toString());
     if (v === null) return null;
-    const s = fmt(v, digits, SIG);
+    const s = fmt(v, digits, SIG, 0); // numeric() removed the noise, so a value that is not 0 shows
     return { text: s.replace(/^-/, '−'), tex: s.replace(/−/g, '-') };
   }
   const fold = (n: any): MathNode => {

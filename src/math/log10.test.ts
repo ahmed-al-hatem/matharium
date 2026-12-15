@@ -100,4 +100,36 @@ describe('files from before log meant base 10', () => {
     expect(legacyLogs('Text("log(x)")')).toBe('Text("log(x)")');
     expect(legacyLogs('catalog(x) + ln(x) + log10(x)')).toBe('catalog(x) + ln(x) + log10(x)');
   });
+
+  it('an escaped quote inside text does not stop the rewrite: Text("a\\"b") + log(x)', () => {
+    expect(legacyLogs('Text("a\\"b") + log(x)')).toBe('Text("a\\"b") + ln(x)');
+    expect(legacyLogs('Text("a\\"log(x)") + log(x)')).toBe('Text("a\\"log(x)") + ln(x)');
+    expect(legacyLogs('Text("x\\\\") + log(x)')).toBe('Text("x\\\\") + ln(x)'); // an escaped backslash ends no string
+    expect(legacyLogs('log(Text("a,b"))')).toBe('ln(Text("a,b"))'); // a comma in text is not a second argument
+  });
+});
+
+describe('Derivative(log(x)) keeps ln 10 exact', () => {
+  it('shows 1/(ln(10)·x), not 0.43429448190325176/x', () => {
+    const d = value('Derivative(log(x))');
+    expect(d.tex).toContain('\\ln\\left(10\\right)');
+    expect(d.tex).not.toMatch(/0\.434/);
+    expect(d.tex).toBe('o_{0}(x) = \\frac{1}{\\ln\\left(10\\right)\\cdot x}'); // \\cdot x, not \\cdotx (KaTeX could not read it)
+    expect(d.value?.type === 'function' && d.value.f(2)).toBeCloseTo(1 / (2 * Math.LN10), 12);
+  });
+
+  it('works inside other functions and for the second derivative', () => {
+    const d = value('Derivative(log(x^2 + 1))');
+    expect(d.tex).toContain('\\ln\\left(10\\right)');
+    expect(d.value?.type === 'function' && d.value.f(1)).toBeCloseTo(1 / Math.LN10, 12);
+    const d2 = value('Derivative(log(x), 2)');
+    expect(d2.tex).not.toMatch(/0\.434/);
+    expect(d2.value?.type === 'function' && d2.value.f(2)).toBeCloseTo(-1 / (4 * Math.LN10), 12);
+    const nested = value('Derivative(log(log(x)))');
+    expect(nested.value?.type === 'function' && nested.value.f(100)).toBeCloseTo(1 / (Math.LN10 * Math.log(100) * 100), 12);
+  });
+
+  it('derivatives without log10 are unchanged', () => {
+    expect(value('Derivative(x^3)').tex).toContain('3\\cdot{x}^{2}');
+  });
 });
