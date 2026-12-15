@@ -73,25 +73,27 @@ export interface CommandDef {
   sigs: ArgKey[][];
   /** Examples shown in the Help dialog (clicking one adds it). */
   examples: { code: string; en: string; ar: string }[];
+  /** Arabic names that may be typed instead, e.g. حل(…) for Solve(…). */
+  ar?: string[];
 }
 
 const ex = (code: string, en: string, ar: string) => ({ code, en, ar });
 
 export const COMMAND_TABLE: CommandDef[] = [
   // ---- algebra ----
-  { name: 'Solve', cat: 'text', group: 'commands', sigs: [['equation'], ['equation', 'variable'], ['equation', 'equation2']], examples: [
+  { name: 'Solve', ar: ['حل'], cat: 'text', group: 'commands', sigs: [['equation'], ['equation', 'variable'], ['equation', 'equation2']], examples: [
     ex('Solve(x^2 - 2x = 3)', 'solve equation', 'حل معادلة'), ex('Solve(x + y = 3, x - y = 1)', 'solve system', 'حل نظام معادلات'),
     ex('Solve(2x^2 - 3x - 1 = 0)', 'exact roots (≈ for decimals)', 'جذور دقيقة (≈ للقيم العشرية)')] },
   { name: 'NSolve', cat: 'text', group: 'commands', sigs: [['equation'], ['equation', 'variable']], examples: [] },
-  { name: 'Roots', cat: 'list', group: 'commands', sigs: [['function'], ['function', 'from', 'to']], examples: [ex('Roots(f)', 'zeros', 'الأصفار')] },
+  { name: 'Roots', ar: ['جذور'], cat: 'list', group: 'commands', sigs: [['function'], ['function', 'from', 'to']], examples: [ex('Roots(f)', 'zeros', 'الأصفار')] },
   { name: 'Extremum', cat: 'list', group: 'commands', sigs: [['function'], ['function', 'from', 'to']], examples: [ex('Extremum(f)', 'max / min', 'القيم العظمى والصغرى')] },
-  { name: 'Intersect', cat: 'list', group: 'commands', sigs: [['object', 'object2']], examples: [ex('Intersect(f, g)', 'intersection points', 'نقاط التقاطع')] },
-  { name: 'Simplify', cat: 'function', group: 'commands', sigs: [['expression']], examples: [ex('Simplify(x(x+1) - x)', 'simplify', 'تبسيط')] },
-  { name: 'Expand', cat: 'function', group: 'commands', sigs: [['expression']], examples: [ex('Expand((x+1)^3)', 'expand', 'فك الأقواس')] },
-  { name: 'Factor', cat: 'function', group: 'commands', sigs: [['expression']], examples: [
+  { name: 'Intersect', ar: ['تقاطع'], cat: 'list', group: 'commands', sigs: [['object', 'object2']], examples: [ex('Intersect(f, g)', 'intersection points', 'نقاط التقاطع')] },
+  { name: 'Simplify', ar: ['بسط', 'تبسيط'], cat: 'function', group: 'commands', sigs: [['expression']], examples: [ex('Simplify(x(x+1) - x)', 'simplify', 'تبسيط')] },
+  { name: 'Expand', ar: ['فك'], cat: 'function', group: 'commands', sigs: [['expression']], examples: [ex('Expand((x+1)^3)', 'expand', 'فك الأقواس')] },
+  { name: 'Factor', ar: ['حلل', 'تحليل'], cat: 'function', group: 'commands', sigs: [['expression']], examples: [
     ex('Factor(x^3 - 6x^2 + 11x - 6)', 'factor a polynomial', 'تحليل كثيرة حدود'),
     ex('Factor(2x^2 - 8)', 'common factor & difference of squares', 'عامل مشترك وفرق بين مربعين')] },
-  { name: 'Steps', cat: 'text', group: 'commands', sigs: [['equation'], ['equation', 'equation2'], ['expression']], examples: [
+  { name: 'Steps', ar: ['خطوات'], cat: 'text', group: 'commands', sigs: [['equation'], ['equation', 'equation2'], ['expression']], examples: [
     ex('Steps(3(x - 2) = x + 4)', 'step-by-step solution', 'حل خطوة بخطوة'),
     ex('Steps(Derivative(sin(x^2)))', 'derivative with named rules', 'مشتقة مع ذكر القواعد'),
     ex('Steps(Factor(x^3 - 6x^2 + 11x - 6))', 'factoring steps', 'خطوات التحليل'),
@@ -106,14 +108,14 @@ export const COMMAND_TABLE: CommandDef[] = [
   { name: 'FitSin', cat: 'function', group: 'fit', sigs: [['points']], examples: [ex('FitSin({(0,0), (1,0.84), (2,0.91), (3,0.14), (4,-0.76), (5,-0.96)})', 'a·sin(bx + c) + d', 'a·sin(bx + c) + d')] },
 
   // ---- calculus ----
-  { name: 'Derivative', cat: 'function', group: 'calculus', sigs: [['function'], ['function', 'order']], examples: [ex('Derivative(f)', 'symbolic derivative', 'المشتقة الرمزية')] },
-  { name: 'Integral', cat: (a) => (a.length >= 3 ? 'number' : 'function'), group: 'calculus', sigs: [['function'], ['function', 'from', 'to']], examples: [
+  { name: 'Derivative', ar: ['مشتق', 'مشتقة'], cat: 'function', group: 'calculus', sigs: [['function'], ['function', 'order']], examples: [ex('Derivative(f)', 'symbolic derivative', 'المشتقة الرمزية')] },
+  { name: 'Integral', ar: ['تكامل'], cat: (a) => (a.length >= 3 ? 'number' : 'function'), group: 'calculus', sigs: [['function'], ['function', 'from', 'to']], examples: [
     ex('Integral(f, 0, 2)', 'definite integral (shaded)', 'تكامل محدد (مظلل)')] },
   { name: 'IntegralBetween', cat: 'number', group: 'calculus', sigs: [['function', 'function2', 'from', 'to']], examples: [
     ex('IntegralBetween(x, x^2, 0, 1)', 'area between two curves', 'المساحة بين منحنيين')] },
   { name: 'RiemannSum', cat: 'number', group: 'calculus', sigs: [['function', 'from', 'to', 'n', 'rule']], examples: [
     ex('RiemannSum(x^2, 0, 2, 8, "mid")', 'Riemann sum with rectangles', 'مجموع ريمان بالمستطيلات')] },
-  { name: 'Tangent', cat: 'path', group: 'calculus', sigs: [['x', 'function'], ['point', 'function']], examples: [ex('Tangent(1, f)', 'tangent line at x = 1', 'المماس عند x = 1')] },
+  { name: 'Tangent', ar: ['مماس'], cat: 'path', group: 'calculus', sigs: [['x', 'function'], ['point', 'function']], examples: [ex('Tangent(1, f)', 'tangent line at x = 1', 'المماس عند x = 1')] },
   { name: 'TaylorPolynomial', cat: 'function', group: 'calculus', sigs: [['function', 'at', 'degree']], examples: [
     ex('TaylorPolynomial(sin(x), 0, 5)', 'Taylor polynomial', 'كثيرة حدود تايلور')] },
   { name: 'SlopeField', cat: 'path', group: 'calculus', sigs: [['fxy']], examples: [ex('SlopeField(x - y)', "slope field of y' = f(x, y)", "حقل الميل للمعادلة y' = f(x, y)")] },
@@ -121,8 +123,8 @@ export const COMMAND_TABLE: CommandDef[] = [
     ex('SolveODE(x - y, (0, 1))', "solution of y' = f(x, y) through a point", "حل y' = f(x, y) المار بنقطة")] },
 
   // ---- statistics ----
-  { name: 'Mean', cat: 'number', group: 'stats', sigs: [['list']], examples: [ex('Mean({2, 4, 4, 5, 7})', 'mean (also A1:A20)', 'المتوسط (أو A1:A20)')] },
-  { name: 'Median', cat: 'number', group: 'stats', sigs: [['list']], examples: [ex('Median({2, 4, 4, 5, 7})', 'median', 'الوسيط')] },
+  { name: 'Mean', ar: ['متوسط'], cat: 'number', group: 'stats', sigs: [['list']], examples: [ex('Mean({2, 4, 4, 5, 7})', 'mean (also A1:A20)', 'المتوسط (أو A1:A20)')] },
+  { name: 'Median', ar: ['وسيط'], cat: 'number', group: 'stats', sigs: [['list']], examples: [ex('Median({2, 4, 4, 5, 7})', 'median', 'الوسيط')] },
   { name: 'SD', cat: 'number', group: 'stats', sigs: [['list']], examples: [ex('SD({2, 4, 4, 5, 7})', 'standard deviation (population)', 'الانحراف المعياري (للمجتمع)')] },
   { name: 'Histogram', cat: 'list', group: 'stats', sigs: [['list', 'width']], examples: [ex('Histogram({1, 2, 2, 3, 3, 3, 4}, 1)', 'histogram', 'مدرج تكراري')] },
   { name: 'BoxPlot', cat: 'list', group: 'stats', sigs: [['list'], ['list', 'yPos']], examples: [ex('BoxPlot({1, 3, 4, 6, 9, 12})', 'box plot', 'مخطط الصندوق')] },
@@ -132,15 +134,15 @@ export const COMMAND_TABLE: CommandDef[] = [
     ex('Binomial(10, 0.5, 3, 6)', 'binomial P(a ≤ X ≤ b)', 'ذات الحدين P(a ≤ X ≤ b)')] },
 
   // ---- geometry ----
-  { name: 'Point', cat: 'point', group: 'geometry', sigs: [['object'], ['object', 'param']], examples: [
+  { name: 'Point', ar: ['نقطة'], cat: 'point', group: 'geometry', sigs: [['object'], ['object', 'param']], examples: [
     ex('Point(Circle((0, 0), 2))', 'point on an object (drag it)', 'نقطة على كائن (اسحبها)')] },
-  { name: 'Segment', cat: 'path', group: 'geometry', sigs: [['point', 'point2']], examples: [ex('Segment(A, B)', 'segment', 'قطعة مستقيمة')] },
-  { name: 'Line', cat: 'path', group: 'geometry', sigs: [['point', 'point2'], ['point', 'line']], examples: [] },
+  { name: 'Segment', ar: ['قطعة'], cat: 'path', group: 'geometry', sigs: [['point', 'point2']], examples: [ex('Segment(A, B)', 'segment', 'قطعة مستقيمة')] },
+  { name: 'Line', ar: ['مستقيم'], cat: 'path', group: 'geometry', sigs: [['point', 'point2'], ['point', 'line']], examples: [] },
   { name: 'Ray', cat: 'path', group: 'geometry', sigs: [['point', 'point2']], examples: [] },
   { name: 'Vector', cat: 'path', group: 'geometry', sigs: [['point'], ['point', 'point2']], examples: [] },
-  { name: 'Circle', cat: 'path', group: 'geometry', sigs: [['center', 'radius'], ['center', 'point'], ['point', 'point2', 'point3']], examples: [ex('Circle(A, 3)', 'circle', 'دائرة')] },
-  { name: 'Polygon', cat: 'path', group: 'geometry', sigs: [['point', 'point2', 'point3']], examples: [ex('Polygon(A, B, C)', 'polygon & area', 'مضلع ومساحته')] },
-  { name: 'Midpoint', cat: 'point', group: 'geometry', sigs: [['point', 'point2'], ['segment']], examples: [ex('Midpoint(A, B)', 'midpoint', 'منتصف')] },
+  { name: 'Circle', ar: ['دائرة'], cat: 'path', group: 'geometry', sigs: [['center', 'radius'], ['center', 'point'], ['point', 'point2', 'point3']], examples: [ex('Circle(A, 3)', 'circle', 'دائرة')] },
+  { name: 'Polygon', ar: ['مضلع'], cat: 'path', group: 'geometry', sigs: [['point', 'point2', 'point3']], examples: [ex('Polygon(A, B, C)', 'polygon & area', 'مضلع ومساحته')] },
+  { name: 'Midpoint', ar: ['منتصف'], cat: 'point', group: 'geometry', sigs: [['point', 'point2'], ['segment']], examples: [ex('Midpoint(A, B)', 'midpoint', 'منتصف')] },
   { name: 'Reflect', cat: 'point', group: 'geometry', sigs: [['point', 'line'], ['point', 'point2']], examples: [] },
   { name: 'Rotate', cat: 'point', group: 'geometry', sigs: [['point', 'angle'], ['point', 'angle', 'center']], examples: [ex('Rotate(A, 90°, B)', 'rotation', 'دوران')] },
   { name: 'Translate', cat: 'point', group: 'geometry', sigs: [['point', 'vector']], examples: [] },
@@ -149,7 +151,7 @@ export const COMMAND_TABLE: CommandDef[] = [
   { name: 'PerpendicularBisector', cat: 'path', group: 'geometry', sigs: [['point', 'point2']], examples: [] },
   { name: 'Distance', cat: 'number', group: 'geometry', sigs: [['point', 'point2'], ['point', 'line']], examples: [] },
   { name: 'Angle', cat: 'number', group: 'geometry', sigs: [['point', 'vertex', 'point3']], examples: [ex('Angle(A, B, C)', 'angle at B', 'الزاوية عند B')] },
-  { name: 'Area', cat: 'number', group: 'geometry', sigs: [['polygon'], ['object']], examples: [] },
+  { name: 'Area', ar: ['مساحة'], cat: 'number', group: 'geometry', sigs: [['polygon'], ['object']], examples: [] },
   { name: 'Length', cat: 'number', group: 'geometry', sigs: [['object']], examples: [] },
   { name: 'Slope', cat: 'number', group: 'geometry', sigs: [['line']], examples: [] },
   { name: 'Locus', cat: 'path', group: 'geometry', sigs: [['locusPoint', 'moverPoint']], examples: [ex('Locus(Q, P)', 'path of Q while P moves', 'مسار Q أثناء حركة P')] },
@@ -162,7 +164,7 @@ export const COMMAND_TABLE: CommandDef[] = [
   { name: 'Sphere', cat: 'surface', group: '3d', sigs: [['center', 'radius']], examples: [ex('Sphere((0,0,0), 2)', 'sphere', 'كرة')] },
 
   // ---- text & drawing ----
-  { name: 'Text', cat: 'label', group: 'annotate', sigs: [['text', 'position'], ['text', 'position', 'screen']], examples: [
+  { name: 'Text', ar: ['نص'], cat: 'label', group: 'annotate', sigs: [['text', 'position'], ['text', 'position', 'screen']], examples: [
     ex('Text("Hello", (1, 2))', 'text on the graph', 'نص على الرسم'), ex('Text("$\\frac{a}{b}$ نص عربي", (1, 2))', 'LaTeX between $…$, Arabic', 'LaTeX بين $…$، ونص عربي'),
     ex('Text("Title", (20, 20), "screen")', 'fixed on screen', 'مثبت على الشاشة'), ex('Text("A", A)', 'text that follows point A', 'نص يتبع النقطة A')] },
   { name: 'Arrow', cat: 'arrow', group: 'annotate', sigs: [['point', 'tip']], examples: [ex('Arrow((0, 0), (2, 1))', 'arrow', 'سهم')] },
@@ -170,6 +172,9 @@ export const COMMAND_TABLE: CommandDef[] = [
 ];
 
 export const COMMAND_BY_NAME = new Map(COMMAND_TABLE.map((c) => [c.name, c]));
+
+/** Arabic command name → command, e.g. حل → Solve. */
+export const COMMAND_BY_ARABIC = new Map(COMMAND_TABLE.flatMap((c) => (c.ar ?? []).map((a) => [a, c.name] as const)));
 
 export function commandCategory(name: string, args: string[]): Category | undefined {
   const c = COMMAND_BY_NAME.get(name)?.cat;
@@ -209,17 +214,21 @@ export function nextPlaceholder(s: string, from: number): [number, number] | nul
 
 export interface Suggestion { kind: 'command' | 'object'; label: string; insert: string; select: [number, number]; detail?: string }
 
-/** Suggestions for the word that ends at the caret. Commands match case-insensitively from two letters (or an initial capital). */
+/**
+ * Suggestions for the word that ends at the caret. Commands match case-insensitively from two letters (or an initial capital),
+ * and by their Arabic names (حل → Solve); the command is inserted under its own name, with the Arabic name as detail.
+ */
 export function suggest(word: string, objects: { name: string; input: string }[], lang: 'en' | 'ar' = 'en', limit = 8): Suggestion[] {
   if (!word) return [];
   const w = word.toLowerCase();
   const out: Suggestion[] = [];
   if (/^[A-Z]/.test(word) || word.length >= 2) {
     for (const c of COMMAND_TABLE) {
-      if (!c.name.toLowerCase().startsWith(w)) continue;
+      const alias = c.ar?.find((a) => a.startsWith(word));
+      if (!c.name.toLowerCase().startsWith(w) && !alias) continue;
       for (const sig of c.sigs) {
         const t = template(c.name, sig, lang);
-        out.push({ kind: 'command', label: signature(c.name, sig, lang), insert: t.text, select: t.select });
+        out.push({ kind: 'command', label: signature(c.name, sig, lang), insert: t.text, select: t.select, detail: alias });
       }
     }
   }
@@ -231,8 +240,15 @@ export function suggest(word: string, objects: { name: string; input: string }[]
   return out.slice(0, limit);
 }
 
+const ALSO_AR = 'ويُكتب أيضًا:';
+
 /** Help dialog groups, generated from the table. */
 export function helpRows(group: HelpGroup, lang: 'en' | 'ar') {
   return COMMAND_TABLE.filter((c) => c.group === group).flatMap((c) =>
-    c.examples.map((e) => ({ code: e.code, desc: e[lang], sig: c.sigs.map((s) => signature(c.name, s, lang)).join('\n') })));
+    c.examples.map((e, i) => ({
+      code: e.code,
+      // the Arabic names are listed once, on the command's first example
+      desc: lang === 'ar' && c.ar && i === 0 ? `${e.ar} — ${ALSO_AR} ${c.ar.map((a) => `${a}(…)`).join('، ')}` : e[lang],
+      sig: c.sigs.map((s) => signature(c.name, s, lang)).join('\n'),
+    })));
 }
