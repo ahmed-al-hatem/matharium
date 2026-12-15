@@ -123,7 +123,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
         {r.steps && stepsOpen && !editing && <StepsList load={r.steps} />}
         {/* .alg-body is left-to-right for the math; a translated sentence takes the language's direction (its math is isolated) */}
         {r.error && (
-          <div className="alg-error" id={errId} dir={r.err ? (lang === 'ar' ? 'rtl' : 'ltr') : 'auto'}>
+          <div className="alg-error" id={errId} dir={r.err ? textDir(lang) : 'auto'}>
             <EngineErrorText err={r.err} raw={r.error} />
           </div>
         )}

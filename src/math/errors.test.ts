@@ -156,11 +156,42 @@ describe('engine errors are structured and translated', () => {
     'Stroke({(0, 0)})', 'RiemannSum(x^2, 0, 1, 4, "middle")', 'Solve(a x = 1)', 'Steps(Circle((0, 0), 1))', 'Factor(sin(x))',
     'Foo(x)', 'Derivative(f)', 'y = ax', 'Circle((0, 0), (1, 1), (2, 2))', 'Normal(0, -1)', 'Area((1, 2))', 'Length(5)',
     'f(x, y, z) = x', 'x^2 + z', 'Midpoint((1, 2))', 'TaylorPolynomial(x, 0, 30)', 'Binomial(10, 2)',
+    'TaylorPolynomial(floor(x), 0.5, 6)', 'TaylorPolynomial(abs(x), 0, 2)',
   ])('%s: English text equals the engine message', (input) => {
     const r = run1(input);
     expect(r.err, input).toBeDefined();
     expect(r.err!.code).not.toBe('other');
     expect(engineErrorText(r.err!, 'en').message).toBe(r.error);
     expect(text(r, 'ar').message).toMatch(/[؀-ۿ]/);
+  });
+});
+
+describe('errors from the calculus and Solve code merged with #24 (#19, #20, #18)', () => {
+  const inMode = (input: string, angle: 'rad' | 'deg') => evaluateAll([o(input)], 4, {}, { angle })[0];
+
+  it.each(['rad', 'deg'] as const)('TaylorPolynomial errors are coded in %s mode (degree range, cannot differentiate, not differentiable)', (angle) => {
+    const deg = inMode('TaylorPolynomial(sin(x), 0, 21)', angle);
+    expect(deg.err).toEqual({ code: 'taylorDegree', args: [] });
+    expect(text(deg, 'ar').message).toBe('الدرجة يجب أن تكون بين 0 و20');
+    // floor has no symbolic derivative, and above degree 4 numeric derivatives are not trusted
+    const cant = inMode('TaylorPolynomial(floor(x), 0.5, 6)', angle);
+    expect(cant.err).toEqual({ code: 'cantDiff', args: [] });
+    expect(cant.error).toBe('Cannot differentiate this function symbolically');
+    expect(text(cant, 'ar').message).toBe('تعذّر اشتقاق هذه الدالة رمزيًا');
+    const at = inMode('TaylorPolynomial(abs(x), 0, 2)', angle);
+    expect(at.err).toEqual({ code: 'notDiffAt', args: [] });
+    expect(text(at, 'ar').message).toBe('الدالة غير قابلة للاشتقاق عند هذه النقطة');
+  });
+
+  it('Solve with an unknown letter keeps the coded error with #20 solver', () => {
+    expect(run1('Solve(a x = 1)').err).toMatchObject({ code: 'unknownVars', args: ['a'] });
+  });
+
+  it('a divergent integral or an identity is a translated value line, not an error', () => {
+    for (const input of ['Integral(1/x, -1, 1)', 'Solve(x + 1 = x + 1)']) {
+      const r = run1(input);
+      expect(r.error, input).toBeUndefined();
+      expect(r.displayKey, input).toBeDefined();
+    }
   });
 });

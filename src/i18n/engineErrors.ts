@@ -1,14 +1,12 @@
 import { COMMAND_BY_NAME, signature } from '../math/commands';
 import type { EngineErr } from '../math/errors';
-import { translate } from './i18n';
-
-/** Left-to-right isolate, so code such as √(x) or a*x keeps its order inside an Arabic sentence. */
-const ltr = (s: string) => `⁦${s}⁩`;
+import { isolate, translate } from './i18n';
 
 function fill(template: string, args: string[], lang: 'en' | 'ar') {
   return template.replace(/\{(\d)\}/g, (_m, i: string) => {
     const v = args[+i] ?? '';
-    return lang === 'ar' ? ltr(v) : v;
+    // code such as √(x) or a*x keeps its order inside an Arabic sentence
+    return lang === 'ar' ? isolate(v) : v;
   });
 }
 
@@ -29,7 +27,7 @@ export function engineErrorText(err: EngineErr, lang: 'en' | 'ar'): { message: s
   if (h.code === 'signature') {
     const sig = signatureText(h.args[0], Number(h.args[1]) || 0, lang);
     // Arabic signatures already isolate their placeholders
-    return sig ? { message, hint: translate(lang, 'graph.hint.signature').replace('{0}', lang === 'ar' ? ltr(sig) : sig) } : { message };
+    return sig ? { message, hint: translate(lang, 'graph.hint.signature').replace('{0}', lang === 'ar' ? isolate(sig) : sig) } : { message };
   }
   return { message, hint: fill(translate(lang, `graph.hint.${h.code}`), h.args, lang) };
 }
