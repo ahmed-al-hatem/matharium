@@ -4,6 +4,8 @@ import { missingSymbols } from '../math/engine';
 import { legacyLogs } from '../math/compile';
 import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Vec3 } from '../math/types';
 import { APPS, isAppId, panelFor, type AppId } from '../apps/registry';
+import type { FileIssue } from '../io/mthFile';
+import type { Numerals } from '../i18n/numerals';
 
 export const PALETTE = ['#E45B45', '#6DC4AA', '#E1B549', '#3282F6'];
 export const EXTRA_COLORS = ['#DCDCDC', '#B07CE8', '#E87CB0', '#8FCB5A'];
@@ -36,7 +38,11 @@ export interface Settings {
   axes3d: boolean; plane3d: boolean; grid3d: boolean; range3d: number; projection: Projection;
   /** A device preference (localStorage), not saved with the project. */
   lang: 'en' | 'ar';
+  /** Digits of displayed numbers in the Arabic interface (src/i18n/numerals.ts); a device preference like lang. */
+  numerals: Numerals;
 }
+/** Settings of the device, not of the project: kept in localStorage, never written to a file. */
+export type DevicePref = 'lang' | 'numerals';
 
 interface Snapshot { objects: MObj[]; sheet: Record<string, string> }
 
@@ -48,7 +54,7 @@ export interface Workspace {
 }
 
 export interface ProjectFile {
-  app: 'matharium'; version: 7; mode: Mode; view: View; settings: Omit<Settings, 'lang'>;
+  app: 'matharium'; version: 7; mode: Mode; view: View; settings: Omit<Settings, DevicePref>;
   objects: MObj[]; sheet: Record<string, string>; table: TableCfg;
   /** The current app's own state (see Workspace.data). */
   data?: unknown;
@@ -64,6 +70,9 @@ export interface PwaState { canInstall: boolean; installed: boolean; ios: boolea
 
 export interface TableCfg { ids: string[]; start: number; end: number; step: number }
 
+/** A file (or shared link) that could not be opened, and why (shown by FileErrorDialog). */
+export interface OpenError { source: { kind: 'file'; name: string } | { kind: 'link' }; issues: FileIssue[] }
+
 export const DEFAULT_VIEW: View = { ox: 0, oy: 0, sx: 50, sy: 50 };
 const DEFAULT_TABLE: TableCfg = { ids: [], start: -5, end: 5, step: 1 };
 
@@ -71,7 +80,7 @@ interface ParkedWorkspace extends Workspace { past: Snapshot[]; future: Snapshot
 export const DEFAULT_SETTINGS: Settings = {
   grid: true, axes: true, snap: true, axisLabels: { x: 'x', y: 'y' }, gridType: 'majorMinor',
   labels: 'auto', digits: 4, sigFigs: false, angle: 'rad', fontSize: 14, exact: true, showAux: false,
-  axes3d: true, plane3d: true, grid3d: true, range3d: 6, projection: 'perspective', lang: 'en',
+  axes3d: true, plane3d: true, grid3d: true, range3d: 6, projection: 'perspective', lang: 'en', numerals: 'latin',
 };
 
 /**
@@ -88,13 +97,15 @@ export const FILE_VERSION = 7;
 const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** An object's expressions with log(x) of a file before v7 rewritten to ln(x) (see legacyLogs). */
-const legacyObject = (o: MObj): MObj => ({
+const legacyObject = (o: MObj): MObj => (!isRec(o) ? o : {
   ...o, input: typeof o.input === 'string' ? legacyLogs(o.input) : o.input,
   ...(typeof o.showIf === 'string' ? { showIf: legacyLogs(o.showIf) } : {}),
 });
-/** Spreadsheet formulas (cells starting with =). */
-const legacySheet = (sheet: Record<string, string> | undefined) => sheet && Object.fromEntries(Object.entries(sheet)
-  .map(([k, v]) => [k, typeof v === 'string' && v.startsWith('=') ? legacyLogs(v) : v]));
+/** Spreadsheet formulas (cells starting with =). Anything that is not a sheet is left for the file check to report. */
+const legacySheet = (sheet: Record<string, string> | undefined) => (!isRec(sheet) ? sheet : Object.fromEntries(Object.entries(sheet)
+  .map(([k, v]) => [k, typeof v === 'string' && v.startsWith('=') ? legacyLogs(v) : v])));
+/** An object list's objects, rewritten; anything that is not a list is kept for the file check to report. */
+const legacyObjects = (objs: MObj[] | undefined) => (Array.isArray(objs) ? objs.map(legacyObject) : objs);
 /** An app's data: the rows of the CAS and Scientific calculators and the Scientific table's f(x). */
 function legacyData(d: unknown): unknown {
   if (!isRec(d)) return d;
@@ -121,15 +132,15 @@ function definesLog(objects: unknown, data: unknown): boolean {
 export function migrateLogs(p: ProjectFile): ProjectFile {
   if (typeof p.version === 'number' && p.version >= 7) return p;
   const ws = (w: Workspace): Workspace => (definesLog(w.objects, w.data) ? w
-    : { ...w, objects: (w.objects ?? []).map(legacyObject), sheet: legacySheet(w.sheet) ?? {}, data: legacyData(w.data) });
+    : { ...w, objects: legacyObjects(w.objects) ?? [], sheet: legacySheet(w.sheet) ?? {}, data: legacyData(w.data) });
   return {
     ...p,
     ...(definesLog(p.objects, p.data) ? {} : {
-      objects: (p.objects ?? []).map(legacyObject),
+      objects: legacyObjects(p.objects) as MObj[],
       sheet: legacySheet(p.sheet) ?? {},
       data: legacyData(p.data),
     }),
-    ...(p.workspaces ? { workspaces: Object.fromEntries(Object.entries(p.workspaces).map(([m, w]) => [m, isRec(w) ? ws(w as Workspace) : w])) } : {}),
+    ...(isRec(p.workspaces) ? { workspaces: Object.fromEntries(Object.entries(p.workspaces).map(([m, w]) => [m, isRec(w) ? ws(w as Workspace) : w])) } : {}),
   };
 }
 
@@ -140,7 +151,7 @@ export const migrateMode = (m: unknown): Mode => (isAppId(m) ? m : 'graphing');
 export const migrateData = (mode: Mode, raw: unknown): unknown => (raw === undefined ? undefined : APPS[mode].migrateData?.(raw));
 
 /** Bring settings from any file version up to the current one. */
-export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<Settings, 'lang'> {
+export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<Settings, DevicePref> {
   const r = { ...(raw ?? {}) } as Record<string, unknown>;
   if (typeof r.labels === 'boolean') r.labels = r.labels ? 'all' : 'none';
   if (r.axes3d === undefined && typeof r.axes === 'boolean') r.axes3d = r.axes;
@@ -150,7 +161,7 @@ export function migrateSettings(raw: Record<string, unknown> | undefined): Omit<
   delete r.polarGrid;
   if (!GRID_TYPES.includes(r.gridType as GridType)) delete r.gridType;
   if (!PROJECTIONS.includes(r.projection as Projection)) delete r.projection;
-  const { lang: _lang, ...rest } = { ...DEFAULT_SETTINGS, ...r } as Settings;
+  const { lang: _lang, numerals: _numerals, ...rest } = { ...DEFAULT_SETTINGS, ...r } as Settings;
   return rest;
 }
 
@@ -172,12 +183,61 @@ const OPTIONAL_CHECKS: [keyof MObj, (v: unknown) => boolean][] = [
 /** Objects from any file version: optional properties with values this version does not know are dropped. */
 export function migrateObjects(objs: MObj[] | undefined): MObj[] {
   return (objs ?? []).map((o) => {
+    if (!isRec(o)) return o; // not an object: left for the file check (src/io/mthFile.ts) to report
     const bad = OPTIONAL_CHECKS.filter(([k, ok]) => o[k] !== undefined && !ok(o[k]));
     if (!bad.length) return o;
     const out = { ...o };
     for (const [k] of bad) delete out[k];
     return out;
   });
+}
+
+const DEFAULT_TABLE_CFG = (): TableCfg => ({ ...DEFAULT_TABLE, ids: [] });
+
+/** A workspace of the file with every migration applied and the parts it lacks filled in. */
+function migrateWorkspace(mode: Mode, w: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    ...w,
+    objects: w.objects == null ? [] : Array.isArray(w.objects) ? migrateObjects(w.objects as MObj[]) : w.objects,
+    sheet: w.sheet ?? {},
+    view: w.view ?? { ...DEFAULT_VIEW },
+    table: w.table ?? DEFAULT_TABLE_CFG(),
+  };
+  const data = migrateData(mode, w.data);
+  if (data === undefined) delete out.data; else out.data = data;
+  return out;
+}
+
+/**
+ * A file of any version brought up to the current one (FILE_VERSION): every migration above applied, the current app's
+ * workspace and the others alike, and the parts a file may leave out (mode, view, settings, sheet, table) filled in.
+ * It never throws: whatever it does not recognise (an object list that is not a list, a view that is not an object…) is
+ * kept as it is, so that the file check (src/io/mthFile.ts, against schema/mth-v7.schema.json) can say what is wrong.
+ * The input must be a JSON object; its version is not checked here (a newer file is refused before this).
+ */
+export function migrateProject(raw: Record<string, unknown>): ProjectFile {
+  const p = migrateLogs(raw as unknown as ProjectFile) as unknown as Record<string, unknown>;
+  const mode = migrateMode(p.mode);
+  const out: Record<string, unknown> = {
+    ...p,
+    app: 'matharium',
+    version: FILE_VERSION,
+    mode,
+    view: p.view ?? { ...DEFAULT_VIEW },
+    settings: p.settings == null || isRec(p.settings) ? migrateSettings((p.settings ?? undefined) as Record<string, unknown> | undefined) : p.settings,
+    objects: Array.isArray(p.objects) ? migrateObjects(p.objects as MObj[]) : p.objects,
+    sheet: p.sheet ?? {},
+    table: p.table ?? DEFAULT_TABLE_CFG(),
+  };
+  const data = migrateData(mode, p.data);
+  if (data === undefined) delete out.data; else out.data = data;
+  if (isRec(p.workspaces)) {
+    // the open app's workspace lives in the fields above; workspaces of apps this version does not know are dropped (v6)
+    out.workspaces = Object.fromEntries(Object.entries(p.workspaces)
+      .filter(([m, w]) => isAppId(m) && m !== mode && w !== null && w !== undefined)
+      .map(([m, w]) => [m, isRec(w) ? migrateWorkspace(m as Mode, w) : w]));
+  } else if (p.workspaces === null) delete out.workspaces;
+  return out as unknown as ProjectFile;
 }
 
 /** Whether an object shows its label when it has no explicit choice of its own. */
@@ -224,6 +284,8 @@ interface State {
   recording: number | null;
   /** the 3D view turns by itself (not saved) */
   autoRotate: boolean;
+  /** the last file that could not be opened, until its dialog is closed */
+  openError: OpenError | null;
 
   setMode(m: Mode): void;
   /** Replace the current app's own state (marks the project changed). */
@@ -245,6 +307,7 @@ interface State {
   setTable(t: Partial<TableCfg>): void;
   notify(msg: string): void;
   setPwa(p: Partial<PwaState>): void;
+  setOpenError(e: OpenError | null): void;
 
   /** Add an object from user input; returns its name. */
   addObject(input: string, opts?: Partial<MObj>): string;
@@ -350,6 +413,7 @@ export const useStore = create<State>((set, get) => {
     traces: {},
     recording: null,
     autoRotate: false,
+    openError: null,
 
     setMode(mode) {
       const s = get();
@@ -400,6 +464,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     setPwa: (p) => set({ pwa: { ...get().pwa, ...p } }),
+    setOpenError: (openError) => set({ openError }),
 
     addObject(input, opts = {}) {
       const s = get();
@@ -521,20 +586,20 @@ export const useStore = create<State>((set, get) => {
     },
     load(file, fileName) {
       get().stopAll();
-      const p = migrateLogs(file);
-      const mode = migrateMode(p.mode);
+      // files opened by the user were checked by src/io/mthFile.ts (readProject) already; migrating twice changes nothing
+      const p = migrateProject(file as unknown as Record<string, unknown>);
+      const mode = p.mode;
       set({
         traces: {},
         mode,
-        objects: migrateObjects(p.objects),
-        sheet: p.sheet ?? {},
-        view: p.view ?? { ...DEFAULT_VIEW },
-        data: migrateData(mode, p.data),
-        settings: { ...migrateSettings(p.settings as Record<string, unknown> | undefined), lang: get().settings.lang },
-        table: p.table ?? get().table,
+        objects: p.objects ?? [],
+        sheet: p.sheet,
+        view: p.view,
+        data: p.data,
+        settings: { ...p.settings, lang: get().settings.lang, numerals: get().settings.numerals },
+        table: p.table,
         workspaces: Object.fromEntries(Object.entries(p.workspaces ?? {})
-          .filter(([m, w]) => isAppId(m) && m !== mode && w)
-          .map(([m, w]) => [m, { ...w, objects: migrateObjects(w.objects), data: migrateData(m as Mode, w.data), past: [], future: [] }])),
+          .map(([m, w]) => [m, { ...(w as Workspace), past: [], future: [] }])),
         past: [], future: [], dirty: false, selectedId: null, editingId: null, propsIds: null,
         panel: panelFor(APPS[mode], get().panel),
         fileName: fileName ?? get().fileName,
@@ -557,7 +622,7 @@ export const useStore = create<State>((set, get) => {
       const workspaces = Object.fromEntries(Object.entries(s.workspaces)
         .filter(([, w]) => w.objects.length || Object.keys(w.sheet).length || w.data !== undefined)
         .map(([m, w]) => [m, { objects: w.objects, sheet: w.sheet, view: w.view, table: w.table, ...(w.data !== undefined ? { data: w.data } : {}) }]));
-      const { lang: _lang, ...settings } = s.settings;
+      const { lang: _lang, numerals: _numerals, ...settings } = s.settings;
       return {
         app: 'matharium', version: FILE_VERSION, mode: s.mode, view: s.view, settings, objects: s.objects, sheet: s.sheet, table: s.table,
         ...(s.data !== undefined ? { data: s.data } : {}),

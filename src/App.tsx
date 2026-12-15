@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useStore, type Panel } from './store/project';
-import { useT } from './i18n/i18n';
+import { useNumerals, useT } from './i18n/i18n';
+import { latinNumerals } from './i18n/numerals';
 import { TopBar } from './components/TopBar';
 import { AlgebraPanel } from './components/AlgebraPanel';
 import { ToolsPanel } from './components/ToolsPanel';
@@ -10,6 +11,7 @@ import { MathKeyboard } from './components/MathKeyboard';
 import { HelpDialog, SettingsDialog } from './components/Dialogs';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { TemplatesDialog } from './components/TemplatesDialog';
+import { FileErrorDialog } from './components/FileErrorDialog';
 import { Worksheet } from './components/Worksheet';
 import { ContextMenuHost } from './components/ContextMenu';
 import { Icon } from './components/Icons';
@@ -33,6 +35,7 @@ export default function App() {
   const mode = useStore((s) => s.mode);
   const panel = useStore((s) => s.panel);
   const lang = useStore((s) => s.settings.lang);
+  const numerals = useNumerals();
   const keyboardOpen = useStore((s) => s.keyboardOpen);
   const settingsTab = useStore((s) => s.settingsTab);
   const propsIds = useStore((s) => s.propsIds);
@@ -52,6 +55,23 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
+
+  // Arabic-Indic digits are for the eye only: the CSS adds an Arabic font for them, and a copied selection
+  // leaves the app with 0-9 (input fields keep what was typed)
+  useEffect(() => {
+    document.documentElement.dataset.numerals = numerals;
+    if (numerals !== 'arabic') return;
+    const onCopy = (e: ClipboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      const text = window.getSelection()?.toString();
+      if (!text || !e.clipboardData) return;
+      e.clipboardData.setData('text/plain', latinNumerals(text));
+      e.preventDefault();
+    };
+    document.addEventListener('copy', onCopy);
+    return () => document.removeEventListener('copy', onCopy);
+  }, [numerals]);
 
   useEffect(() => { document.documentElement.style.setProperty('--font-k', String(fontSize / 14)); }, [fontSize]);
 
@@ -125,6 +145,7 @@ export default function App() {
       <ContextMenuHost />
       {help && <HelpDialog onClose={() => setHelp(false)} />}
       {templates && <TemplatesDialog onClose={() => setTemplates(false)} />}
+      <FileErrorDialog />
       {worksheet && <Worksheet onClose={() => setWorksheet(false)} />}
       {toast && !updateReady && <div className="toast" role="status">{t(toast)}</div>}
       {updateReady && (

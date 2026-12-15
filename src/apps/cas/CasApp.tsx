@@ -11,6 +11,8 @@ import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from
 import type { MObj } from '../../math/types';
 import { useCasResults } from './client';
 import { CAS_COMMANDS, emptyCasData, migrateCasData, rowId, type CasData, type CasRow } from './data';
+import { CAS_COMMAND_SPECS } from '../../math/commands/cas';
+import { signature } from '../../math/commands';
 import type { CasResult, StepsRef } from './engine';
 import { announce, resultMessage } from '../../components/announce';
 import './cas.css';
@@ -65,6 +67,7 @@ const QUICK = [
 
 export function CasApp() {
   const t = useT();
+  const lang = useStore((s) => s.settings.lang);
   const [data, update] = useCasData();
   const digits = useStore((s) => s.settings.digits);
   const sigFigs = useStore((s) => s.settings.sigFigs);
@@ -189,7 +192,7 @@ export function CasApp() {
                       onClick={() => toggleShow(row)} />
                   </div>
                   <div className="cas-body">
-                    <MathField value={row.input} autoFocus={focusId === row.id} ariaLabel={sub(t('cas.row'), String(i + 1))}
+                    <MathField value={row.input} autoFocus={focusId === row.id} ariaLabel={sub(t('cas.row'), String(i + 1))} preview
                       placeholder={i === rows.length - 1 ? t('cas.placeholder') : undefined}
                       onChange={(v) => setRow(row.id, { input: v })} onSubmit={() => next(i)} />
                     <RowOutput r={r} busy={pending[i]} approx={approx} t={t} onToggle={() => setRow(row.id, { approx: !approx })} />
@@ -205,7 +208,14 @@ export function CasApp() {
           <div className="cas-actions">
             <button className="ghost-btn" onClick={clearAll}>{t('cas.clear')}</button>
           </div>
-          <p className="cas-help">{t('cas.help.commands')} <bdi dir="ltr">{CAS_COMMANDS.join(', ')}</bdi></p>
+          <details className="cas-help cas-sigs">
+            <summary>{t('cas.help.commands')} <bdi dir="ltr">{CAS_COMMANDS.join(', ')}</bdi></summary>
+            <ul>
+              {CAS_COMMAND_SPECS.map((c) => (
+                <li key={c.name}>{c.sigs.map((sig, i) => <code key={i} dir="ltr">{signature(c.name, sig, lang)}</code>)}</li>
+              ))}
+            </ul>
+          </details>
           <p className="cas-help">{fill(t('cas.help.refs'), ['$1', '$', 'f(x) := …'])}</p>
         </div>
       </div>

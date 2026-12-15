@@ -1,4 +1,4 @@
-import { expect, setMode, test } from './helpers';
+import { expect, setMode, test, waitForAutosave } from './helpers';
 import type { Page } from '@playwright/test';
 
 /** Switch the language from Settings → General (the app's own tabs come first on the page, so not the shared helper). */
@@ -97,7 +97,7 @@ test('switching distributions, the table, the inverse and the acceptance values'
   await setMode(page, 'Graphing');
   await setMode(page, 'Probability');
   await expect(page.locator('.pp-select')).toHaveValue('t');
-  await page.waitForTimeout(800);
+  await waitForAutosave(page);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expect(page.locator('.pp-select')).toHaveValue('t');

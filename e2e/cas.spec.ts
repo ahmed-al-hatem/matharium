@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, open, setMode, state, test } from './helpers';
+import { expect, open, setMode, state, test, waitForAutosave } from './helpers';
 
 const rowInput = (page: Page, i: number) => page.locator('.cas-row').nth(i).locator('input');
 /** The result line of row i (its text is kept in data-text; the value is drawn with KaTeX). */
@@ -39,7 +39,7 @@ test('acceptance examples give exact symbolic results', async ({ page }) => {
   await expect(page.locator('.cas-row').nth(1).locator('.steps-list li').first()).toBeVisible();
 
   // the rows are the app's own data and survive a reload (autosave)
-  await page.waitForTimeout(800);
+  await waitForAutosave(page);
   await page.reload();
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expect(page.locator('.cas-rows')).toBeVisible();
@@ -89,6 +89,24 @@ test('≈ toggle and the quick buttons', async ({ page }) => {
   await expectResult(page, 1, '0.5');
   await page.getByRole('button', { name: 'Exact result' }).click();
   await expectResult(page, 1, '1/2');
+});
+
+test('the Graphing syntaxes work in the CAS, and the help lists every syntax', async ({ page }) => {
+  await openCas(page);
+  await enterRow(page, 0, 'Integral(1/(x^2 + 1), 0, 1)');
+  await enterRow(page, 1, 'Solve(x + y = 3, x - y = 1)');
+  await enterRow(page, 2, 'Derivative(x^5, 3)');
+  await expectResult(page, 0, 'π/4');
+  await expectResult(page, 1, '{x = 2, y = 1}');
+  await expectResult(page, 2, '60x²');
+  // the commands line opens into the syntaxes of each command
+  const help = page.locator('details.cas-sigs');
+  await expect(help.locator('summary')).toContainText('IsPrime');
+  await expect(help.getByText('Integral( <Function>, <Start>, <End> )', { exact: true })).toBeHidden();
+  await help.locator('summary').click();
+  await expect(help.getByText('Integral( <Function>, <Start>, <End> )', { exact: true })).toBeVisible();
+  await expect(help.getByText('Integral( <Function>, <Variable>, <Start>, <End> )', { exact: true })).toBeVisible();
+  await expect(help.getByText('Solve( <Equation>, <Equation 2>, … )', { exact: true })).toBeVisible();
 });
 
 test('the coloured dot shows a row in the graph beside the rows', async ({ page }) => {

@@ -7,6 +7,7 @@ import {
 import type { ProbData, StatsState } from './data';
 import { DistPlot } from './DistPlot';
 import { fmtNum, fmtProb, NumField } from './NumField';
+import { useNum } from '../../i18n/i18n';
 
 type T = (key: string) => string;
 type Update = (f: (d: ProbData) => ProbData) => void;
@@ -48,6 +49,7 @@ function run(s: StatsState): InferenceResult {
 }
 
 export function StatsTab({ data, update, t }: { data: ProbData; update: Update; t: T }) {
+  const num = useNum();
   const s = data.stats;
   const set = (patch: Partial<StatsState>) => update((d) => ({ ...d, stats: { ...d.stats, ...patch } }));
   const isChi = s.proc === 'chi2Ind' || s.proc === 'chi2Gof';
@@ -178,7 +180,7 @@ export function StatsTab({ data, update, t }: { data: ProbData; update: Update; 
             <label className="check"><input type="checkbox" checked={s.pooled} onChange={(e) => set({ pooled: e.target.checked })} />{t('prob.pooled')}</label>
           )}
         </div>
-        {hyp && <p className="pp-hyp" dir="ltr">H₀: {hyp[0]} &nbsp;&nbsp; H₁: {hyp[1]}</p>}
+        {hyp && <p className="pp-hyp" dir="ltr">H₀: {num(hyp[0])} &nbsp;&nbsp; H₁: {num(hyp[1])}</p>}
         {out.error && <p className="pp-error" role="alert">{t(out.error)}</p>}
       </div>
 
@@ -186,16 +188,16 @@ export function StatsTab({ data, update, t }: { data: ProbData; update: Update; 
         <div className="pp-view">
           <table className="pp-table pp-results" aria-label={t('prob.results')}>
             <tbody>
-              <tr><th scope="row">{t('prob.statistic')}</th><td dir="ltr" data-out="stat">{r.statName} = {fmtNum(r.stat, digits)}</td></tr>
-              {r.df !== undefined && <tr><th scope="row">{t('prob.df')}</th><td dir="ltr" data-out="df">{fmtNum(r.df, digits)}</td></tr>}
-              <tr><th scope="row">{t('prob.pValue')}</th><td dir="ltr" data-out="p">{fmtProb(r.p, digits)}</td></tr>
-              {r.estimate !== undefined && <tr><th scope="row">{t('prob.estimate')}</th><td dir="ltr">{fmtNum(r.estimate, digits)}</td></tr>}
-              {r.se !== undefined && <tr><th scope="row">{t('prob.se')}</th><td dir="ltr">{fmtNum(r.se, digits)}</td></tr>}
+              <tr><th scope="row">{t('prob.statistic')}</th><td dir="ltr" data-out="stat">{r.statName} = {num(fmtNum(r.stat, digits))}</td></tr>
+              {r.df !== undefined && <tr><th scope="row">{t('prob.df')}</th><td dir="ltr" data-out="df">{num(fmtNum(r.df, digits))}</td></tr>}
+              <tr><th scope="row">{t('prob.pValue')}</th><td dir="ltr" data-out="p">{num(fmtProb(r.p, digits))}</td></tr>
+              {r.estimate !== undefined && <tr><th scope="row">{t('prob.estimate')}</th><td dir="ltr">{num(fmtNum(r.estimate, digits))}</td></tr>}
+              {r.se !== undefined && <tr><th scope="row">{t('prob.se')}</th><td dir="ltr">{num(fmtNum(r.se, digits))}</td></tr>}
               {r.ci && (
-                <tr><th scope="row">{t('prob.interval')} <bdi dir="ltr">({fmtNum(s.level * 100, 2)}%)</bdi></th>
-                  <td dir="ltr" data-out="ci">[{fmtNum(r.ci[0], digits)}, {fmtNum(r.ci[1], digits)}]</td></tr>
+                <tr><th scope="row">{t('prob.interval')} <bdi dir="ltr">({num(`${fmtNum(s.level * 100, 2)}%`)})</bdi></th>
+                  <td dir="ltr" data-out="ci">{num(`[${fmtNum(r.ci[0], digits)}, ${fmtNum(r.ci[1], digits)}]`)}</td></tr>
               )}
-              <tr><th scope="row">{t('prob.decision')} <bdi dir="ltr">(α = {fmtNum(alpha, 4)})</bdi></th>
+              <tr><th scope="row">{t('prob.decision')} <bdi dir="ltr">(α = {num(fmtNum(alpha, 4))})</bdi></th>
                 <td className="pp-decision" data-out="decision">{t(r.p < alpha ? 'prob.reject' : 'prob.keep')}</td></tr>
             </tbody>
           </table>
@@ -203,7 +205,7 @@ export function StatsTab({ data, update, t }: { data: ProbData; update: Update; 
             <div className="pp-table-wrap">
               <table className="pp-table" dir="ltr" aria-label={t('prob.expected')}>
                 <caption>{t('prob.expected')}</caption>
-                <tbody>{r.expected.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{fmtNum(v, Math.min(digits, 4))}</td>)}</tr>)}</tbody>
+                <tbody>{r.expected.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{num(fmtNum(v, Math.min(digits, 4)))}</td>)}</tr>)}</tbody>
               </table>
             </div>
           )}

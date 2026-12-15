@@ -1,12 +1,26 @@
-import { defineConfig } from 'vite';
+import { readdirSync, readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/** The project-file schemas (schema/*.schema.json) are published with the app, at the URL their $id names. */
+const schemaDir = new URL('./schema/', import.meta.url);
+const publishSchemas: Plugin = {
+  name: 'matharium-publish-schemas',
+  apply: 'build',
+  generateBundle() {
+    for (const f of readdirSync(schemaDir).filter((n) => n.endsWith('.schema.json'))) {
+      this.emitFile({ type: 'asset', fileName: `schema/${f}`, source: readFileSync(new URL(f, schemaDir), 'utf8') });
+    }
+  },
+};
 
 export default defineConfig({
   // "/" for the official site on Vercel (matharium.ahmadhatem.dev); the GitHub Pages mirror builds with BASE_PATH=/matharium/
   base: process.env.BASE_PATH ?? '/',
   plugins: [
     react(),
+    publishSchemas,
     VitePWA({
       registerType: 'prompt',
       injectRegister: false, // registered in src/io/pwa.ts so the UI can offer updates
@@ -60,5 +74,16 @@ export default defineConfig({
   // mid-session (a cold CI run lost its first CAS computation that way); pre-bundle it at startup instead
   optimizeDeps: { include: ['nerdamer'] },
   build: { chunkSizeWarningLimit: 1600 },
-  test: { environment: 'node', exclude: ['e2e/**', 'node_modules/**'] },
+  test: {
+    environment: 'node',
+    exclude: ['e2e/**', 'node_modules/**'],
+    // `npm run coverage`: app code only (no thresholds yet; CI reports the numbers)
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.d.ts'],
+      reporter: ['text-summary', 'json-summary', 'html'],
+      reportsDirectory: 'coverage',
+    },
+  },
 } as never);

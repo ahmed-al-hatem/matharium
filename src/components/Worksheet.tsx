@@ -4,6 +4,7 @@ import katex from 'katex';
 import { useStore } from '../store/project';
 import { useResolved } from '../store/resolved';
 import { textDir, useT } from '../i18n/i18n';
+import { localizeHtml, localizeNumerals, numeralsOf } from '../i18n/numerals';
 import { displayIn } from '../math/types';
 import { draw } from '../graph2d/renderer';
 import { SvgCtx } from '../graph2d/svgctx';
@@ -36,6 +37,8 @@ export function Worksheet({ onClose }: { onClose(): void }) {
   const [answers, setAnswers] = useState(true);
   const figure = useRef<HTMLElement>(null);
   const [fit, setFit] = useState(1);
+  // printed like the screen shows it (the digit style too)
+  const numerals = numeralsOf(settings);
   const title = fileName === 'Untitled' ? t('untitled') : fileName.replace(/\.(mth|json)$/i, '');
 
   const graph = useMemo(() => {
@@ -100,8 +103,8 @@ export function Worksheet({ onClose }: { onClose(): void }) {
                   <span className="ws-swatch" style={{ background: r.obj.color }} />
                   {r.value?.type === 'label'
                     ? <RichText className="ws-eq" text={r.value.text} />
-                    : <span className="ws-eq" dir="ltr" dangerouslySetInnerHTML={{ __html: texHtml(r.tex) }} />}
-                  {r.display && <span className="ws-val" dir={r.displayKey ? textDir(settings.lang) : 'ltr'}>{displayIn(r, t)}</span>}
+                    : <span className="ws-eq" dir="ltr" dangerouslySetInnerHTML={{ __html: localizeHtml(texHtml(r.tex), numerals) }} />}
+                  {r.display && <span className="ws-val" dir={r.displayKey ? textDir(settings.lang) : 'ltr'}>{localizeNumerals(displayIn(r, t) ?? '', numerals)}</span>}
                   {r.error && <span className="ws-val err"><EngineErrorText err={r.err} raw={r.error} /></span>}
                 </li>
               ))}

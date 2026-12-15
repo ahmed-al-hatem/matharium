@@ -81,7 +81,9 @@ test('on-screen keyboard types at the caret', async ({ page }) => {
 
   await page.locator('.kb-tabs button', { hasText: 'f(x)' }).click();
   await key('Solve').click();
-  await expect(input).toHaveValue('Solve()');
+  // the command key inserts the syntax with the first placeholder selected, so typing replaces it
+  await expect(input).toHaveValue('Solve(<Equation>)');
+  expect(await input.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!))).toBe('<Equation>');
 });
 
 test('settings change digits and the x/y range', async ({ page }) => {

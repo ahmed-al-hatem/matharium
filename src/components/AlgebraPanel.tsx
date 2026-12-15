@@ -5,7 +5,7 @@ import { evaluateAll, missingSymbols } from '../math/engine';
 import { splitDefinition } from '../math/parser';
 import { displayIn, is3DOnly, type Resolved } from '../math/types';
 import { StepsList, Tex } from './StepsList';
-import { textDir, useT } from '../i18n/i18n';
+import { textDir, useNum, useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
 import { RichText } from './RichText';
@@ -34,6 +34,7 @@ const EXAMPLES_3D = ['z = sin(x) cos(y)', 'x^2 + y^2 + z^2 = 9', 'Curve(cos(t), 
 
 function SliderRow({ r }: { r: Resolved }) {
   const t = useT();
+  const num = useNum();
   const { obj } = r;
   const s = obj.slider!;
   const value = r.value?.type === 'number' ? r.value.value : 0;
@@ -48,7 +49,7 @@ function SliderRow({ r }: { r: Resolved }) {
         {playing ? <Icon.pause /> : <Icon.play />}
       </button>
       {speed !== 1 && <span className="speed-chip">×{speed}</span>}
-      <span className="lim">{s.min}</span>
+      <span className="lim">{num(String(s.min))}</span>
       <input
         type="range" min={s.min} max={s.max} step={s.step} value={value}
         aria-label={name} disabled={obj.fixed}
@@ -56,13 +57,14 @@ function SliderRow({ r }: { r: Resolved }) {
         onPointerUp={() => useStore.getState().commit()}
         onChange={(e) => set(+e.target.value)}
       />
-      <span className="lim">{s.max}</span>
+      <span className="lim">{num(String(s.max))}</span>
     </div>
   );
 }
 
 function AlgebraItem({ r }: { r: Resolved }) {
   const t = useT();
+  const num = useNum();
   const { obj } = r;
   const selected = useStore((s) => s.selectedId === obj.id);
   const editing = useStore((s) => s.editingId === obj.id);
@@ -71,13 +73,13 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const lang = useStore((s) => s.settings.lang);
   const [draft, setDraft] = useState(obj.input);
   const menuBtn = useRef<HTMLButtonElement>(null);
+  const st = useStore.getState;
   const showMenu = (x: number, y: number, via: 'mouse' | 'touch' | 'key') => {
     st().select(obj.id);
     openMenu({ x, y, via, label: obj.name, build: objectMenu(obj.id), returnFocus: menuBtn.current });
   };
   const trigger = useContextTrigger((x, y, via) => showMenu(x, y, via));
   const [stepsOpen, setStepsOpen] = useState(!!r.stepsOpen);
-  const st = useStore.getState;
   // read out the new result of a row edited and entered with Enter (not on every keystroke)
   const announceNext = useRef(false);
   useEffect(() => {
@@ -117,7 +119,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
       </div>
       <div className="alg-body">
         {editing ? (
-          <MathField value={draft} onChange={setDraft} autoFocus complete
+          <MathField value={draft} onChange={setDraft} autoFocus complete preview
             onSubmit={(v) => { if (v.trim() && v.trim() !== obj.input) announceNext.current = true; submit(v); }}
             onCancel={() => st().setEditing(null)} onBlur={() => submit(draft)} ariaLabel={obj.name}
             invalid={!!r.error} describedBy={r.error ? errId : undefined} />
@@ -129,7 +131,7 @@ function AlgebraItem({ r }: { r: Resolved }) {
         {r.display && !editing && (
           // a translated sentence (displayKey) reads in the UI language; .alg-body itself stays LTR for the maths
           <div className={r.displayKey ? 'alg-value alg-msg' : 'alg-value'} dir={r.displayKey ? textDir(lang) : undefined}>
-            <span>{displayIn(r, t, exact && !approx ? exact : r.display)}</span>
+            <span>{num(displayIn(r, t, exact && !approx ? exact : r.display) ?? '')}</span>
             {exact && (
               <button className={`approx-btn ${approx ? 'on' : ''}`} aria-pressed={approx} aria-label={approx ? t('showExact') : t('showDecimal')}
                 title={approx ? t('showExact') : t('showDecimal')}
@@ -219,7 +221,7 @@ export function AlgebraPanel() {
       <div className="alg-input-row" ref={endRef}>
         <div className="alg-gutter"><Icon.plus /></div>
         <div style={{ flex: 1 }}>
-          <MathField value={draft} onChange={(v) => { setDraft(v); setErr(null); }} onSubmit={submit} placeholder={t('input')} autoFocus={items.length === 0} complete
+          <MathField value={draft} onChange={(v) => { setDraft(v); setErr(null); }} onSubmit={submit} placeholder={t('input')} autoFocus={items.length === 0} complete preview
             invalid={!!err} describedBy={err ? errId : undefined} />
           {/* no live role: the error is read out once, by announce() in submit */}
           <div id={errId}>

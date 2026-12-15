@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useStore } from '../store/project';
+import { localizeNumerals, numeralsOf, type Numerals } from './numerals';
 
 const en: Record<string, string> = {
   'app.graphing.title': 'Graphing Calculator', 'app.graphing.short': 'Graphing', 'app.graphing.desc': 'Graph functions, solve equations, plot data',
@@ -110,6 +111,7 @@ const en: Record<string, string> = {
   'tab.general': 'General', 'tab.graphics': 'Graphics', 'tab.3d': '3D Graphics',
   rounding: 'Rounding', roundingKind: 'Rounding kind', 'round.decimals': 'decimal places', 'round.sig': 'significant figures',
   angleUnit: 'Angle unit', 'angle.rad': 'Radians', 'angle.deg': 'Degrees (°)', fontSize: 'Font size',
+  numerals: 'Digits', 'numerals.latin': '0 1 2 3 (Western)', 'numerals.arabic': '٠ ١ ٢ ٣ (Arabic-Indic)',
   'labels.auto': 'Automatic', 'labels.points': 'Points only', 'labels.all': 'All objects', 'labels.none': 'No objects',
   gridType: 'Grid type', 'gridType.majorMinor': 'Major and minor gridlines', 'gridType.major': 'Major gridlines only',
   'gridType.polar': 'Polar', 'gridType.isometric': 'Isometric', 'gridType.dots': 'Dots',
@@ -119,6 +121,20 @@ const en: Record<string, string> = {
   imported: 'CSV imported into the spreadsheet', linkCopied: 'Share link copied', linkFailed: 'Could not copy link',
   svg3d: 'SVG export is available in 2D views', pickObject: 'Select a suitable object',
   redefined: 'Existing object redefined (Ctrl+Z to undo)',
+  // opening a project file that is broken (src/io/mthFile.ts, src/i18n/fileErrors.ts)
+  'file.cantOpen': 'Could not open the file', 'file.problemsIn': 'Matharium cannot open “{0}”:',
+  'file.problemsLink': 'Matharium cannot open the shared link:', 'file.unchanged': 'Nothing was changed: your current work is still open.',
+  'file.more': '…and {0} more', 'file.where.root': 'The file', 'file.where.object': '{0} (object {1})',
+  'file.err.json': 'The file is not valid JSON ({0}).', 'file.err.notObject': 'The file does not hold a JSON object { … }.',
+  'file.err.notMatharium': 'This is not a Matharium project: it has no "app": "matharium".',
+  'file.err.newerVersion': 'This file was saved by a newer version of Matharium (file version {0}; this version opens files up to version {1}). Update Matharium to open it.',
+  'file.err.required': '{0}: “{1}” is missing', 'file.err.unknownKey': '{0}: unknown key “{1}”',
+  'file.err.type': '{0}: should be {1}, but it is {2}', 'file.err.const': '{0}: should be {1}, not {2}',
+  'file.err.enum': '{0}: should be one of {1}, not {2}', 'file.err.minimum': '{0}: should be at least {1}, not {2}',
+  'file.err.maximum': '{0}: should be at most {1}, not {2}', 'file.err.exclusiveMinimum': '{0}: should be greater than {1}, not {2}',
+  'file.err.exclusiveMaximum': '{0}: should be less than {1}, not {2}', 'file.or': ' or ', 'file.listSep': ', ',
+  'file.type.object': 'an object { … }', 'file.type.array': 'a list [ … ]', 'file.type.string': 'text', 'file.type.number': 'a number',
+  'file.type.integer': 'a whole number', 'file.type.boolean': 'true or false', 'file.type.null': 'null',
   install: 'Install app', installIos: 'To install: tap Share, then “Add to Home Screen”',
   updateReady: 'A new version is available', reload: 'Reload', offlineReady: 'Ready to work offline',
   delete: 'Delete', duplicate: 'Duplicate', rename: 'Rename', color: 'Color', show: 'Show', hide: 'Hide',
@@ -145,6 +161,8 @@ const en: Record<string, string> = {
   'help.title': 'Quick reference', 'help.functions': 'Functions & equations', 'help.commands': 'Commands', 'help.geometry': 'Geometry',
   'help.3d': '3D', 'help.keys': 'Shortcuts', 'help.calculus': 'Calculus', 'help.stats': 'Statistics & probability',
   'ac.commands': 'Commands', 'ac.objects': 'Objects', 'ac.hint': 'Tab or Enter to insert · Esc to close',
+  // live preview under the input (components/LivePreview.tsx); {0} is the input as Matharium reads it
+  'preview.readAs': 'Read as: {0}',
   'tool.text': 'Text', 'tool.pen': 'Pen', 'tool.arrow': 'Arrow',
   'toolHelp.text': 'Click on the graph, then type (LaTeX between $…$)', 'toolHelp.pen': 'Drag to draw freehand', 'toolHelp.arrow': 'Drag from the tail to the tip',
   'group.annotate': 'Annotate', textPlaceholder: 'Text or $x^2$…', pinScreen: 'Pin to screen', pinGraph: 'Pin to graph',
@@ -272,7 +290,7 @@ const ar: Record<string, string> = {
   'app.cas.title': 'حاسبة الجبر الرمزي', 'app.cas.short': 'الجبر الرمزي', 'app.cas.desc': 'بسّط وحلّل وحُلّ واشتقّ رمزيًا',
   'app.probability.title': 'حاسبة الاحتمالات', 'app.probability.short': 'الاحتمالات', 'app.probability.desc': 'التوزيعات والاحتمالات والإحصاء',
   // الجبر الرمزي (الخطوة 7)
-  'cas.row': 'الصف {0}', 'cas.placeholder': 'أدخل أمرًا…  مثلًا Factor(x^4 - 1)',
+  'cas.row': 'الصف {0}', 'cas.placeholder': 'أدخل أمرًا…  مثلًا \u2066Factor(x^4 - 1)\u2069',
   'cas.deleteRow': 'حذف الصف {0}', 'cas.deleteRowShort': 'حذف الصف', 'cas.clear': 'مسح الكل', 'cas.clearConfirm': 'هل تريد مسح كل الصفوف؟',
   'cas.quick': 'طبّق على الصف الحالي', 'cas.quick.exact': 'نتيجة دقيقة', 'cas.quick.approx': 'نتيجة عددية',
   'cas.quick.solve': 'حل', 'cas.quick.factor': 'تحليل', 'cas.quick.expand': 'فك',
@@ -373,6 +391,7 @@ const ar: Record<string, string> = {
   'tab.general': 'عام', 'tab.graphics': 'الرسم', 'tab.3d': 'الرسم ثلاثي الأبعاد',
   rounding: 'التقريب', roundingKind: 'نوع التقريب', 'round.decimals': 'منازل عشرية', 'round.sig': 'أرقام معنوية',
   angleUnit: 'وحدة الزاوية', 'angle.rad': 'راديان', 'angle.deg': 'درجات (°)', fontSize: 'حجم الخط',
+  numerals: 'شكل الأرقام', 'numerals.latin': '0 1 2 3 (الأرقام الغربية)', 'numerals.arabic': '٠ ١ ٢ ٣ (الأرقام المشرقية)',
   'labels.auto': 'تلقائي', 'labels.points': 'النقاط فقط', 'labels.all': 'كل الكائنات', 'labels.none': 'لا شيء',
   gridType: 'نوع الشبكة', 'gridType.majorMinor': 'خطوط رئيسية وفرعية', 'gridType.major': 'خطوط رئيسية فقط',
   'gridType.polar': 'قطبية', 'gridType.isometric': 'متساوية القياس', 'gridType.dots': 'نقاط',
@@ -382,6 +401,20 @@ const ar: Record<string, string> = {
   imported: 'تم استيراد CSV إلى الجدول الحسابي', linkCopied: 'تم نسخ رابط المشاركة', linkFailed: 'تعذّر نسخ الرابط',
   svg3d: 'تصدير SVG متاح في العرض ثنائي الأبعاد', pickObject: 'اختر كائنًا مناسبًا',
   redefined: 'أُعيد تعريف كائن موجود (Ctrl+Z للتراجع)',
+  // فتح ملف مشروع تالف (src/io/mthFile.ts و src/i18n/fileErrors.ts)
+  'file.cantOpen': 'تعذّر فتح الملف', 'file.problemsIn': 'لا يستطيع Matharium فتح «{0}»:',
+  'file.problemsLink': 'لا يستطيع Matharium فتح رابط المشاركة:', 'file.unchanged': 'لم يتغيّر شيء: عملك الحالي ما زال مفتوحًا.',
+  'file.more': '…و{0} غيرها', 'file.where.root': 'الملف', 'file.where.object': '{0} (الكائن {1})',
+  'file.err.json': 'الملف ليس JSON صالحًا ({0}).', 'file.err.notObject': 'لا يحتوي الملف على كائن JSON { … }.',
+  'file.err.notMatharium': 'هذا ليس مشروع Matharium: ينقصه "app": "matharium".',
+  'file.err.newerVersion': 'حُفظ هذا الملف بإصدار أحدث من Matharium (إصدار الملف {0}، وهذا الإصدار يفتح الملفات حتى الإصدار {1}). حدِّث Matharium لفتحه.',
+  'file.err.required': '{0}: الحقل «{1}» مفقود', 'file.err.unknownKey': '{0}: مفتاح غير معروف «{1}»',
+  'file.err.type': '{0}: النوع المطلوب {1}، والقيمة الحالية {2}', 'file.err.const': '{0}: يجب أن تكون القيمة {1}، لا {2}',
+  'file.err.enum': '{0}: يجب أن تكون القيمة إحدى {1}، لا {2}', 'file.err.minimum': '{0}: يجب ألا تقل القيمة عن {1}، لا {2}',
+  'file.err.maximum': '{0}: يجب ألا تزيد القيمة على {1}، لا {2}', 'file.err.exclusiveMinimum': '{0}: يجب أن تكون القيمة أكبر من {1}، لا {2}',
+  'file.err.exclusiveMaximum': '{0}: يجب أن تكون القيمة أصغر من {1}، لا {2}', 'file.or': ' أو ', 'file.listSep': '، ',
+  'file.type.object': 'كائن { … }', 'file.type.array': 'قائمة [ … ]', 'file.type.string': 'نص', 'file.type.number': 'عدد',
+  'file.type.integer': 'عدد صحيح', 'file.type.boolean': 'true أو false', 'file.type.null': 'null',
   install: 'تثبيت التطبيق', installIos: 'للتثبيت: اضغط مشاركة ثم «إضافة إلى الشاشة الرئيسية»',
   updateReady: 'يتوفر إصدار جديد', reload: 'إعادة التحميل', offlineReady: 'جاهز للعمل دون إنترنت',
   delete: 'حذف', duplicate: 'تكرار', rename: 'إعادة تسمية', color: 'اللون', show: 'إظهار', hide: 'إخفاء',
@@ -408,6 +441,7 @@ const ar: Record<string, string> = {
   'help.title': 'مرجع سريع', 'help.functions': 'الدوال والمعادلات', 'help.commands': 'الأوامر', 'help.geometry': 'الهندسة',
   'help.3d': 'ثلاثي الأبعاد', 'help.keys': 'الاختصارات', 'help.calculus': 'التفاضل والتكامل', 'help.stats': 'الإحصاء والاحتمالات',
   'ac.commands': 'الأوامر', 'ac.objects': 'الكائنات', 'ac.hint': 'Tab أو Enter للإدراج · Esc للإغلاق',
+  'preview.readAs': 'تُقرأ هكذا: {0}',
   'tool.text': 'نص', 'tool.pen': 'قلم', 'tool.arrow': 'سهم',
   'toolHelp.text': 'انقر على الرسم ثم اكتب (LaTeX بين $…$)', 'toolHelp.pen': 'اسحب للرسم الحر', 'toolHelp.arrow': 'اسحب من بداية السهم إلى رأسه',
   'group.annotate': 'تعليقات', textPlaceholder: 'نص أو $x^2$…', pinScreen: 'تثبيت على الشاشة', pinGraph: 'تثبيت على الرسم',
@@ -531,4 +565,15 @@ export function translate(lang: 'en' | 'ar', key: string) {
 export function useT() {
   const lang = useStore((s) => s.settings.lang);
   return useCallback((key: string) => translate(lang, key), [lang]);
+}
+
+/** The digit style in effect (see numeralsOf: Arabic-Indic digits only in the Arabic interface). */
+export function useNumerals(): Numerals {
+  return useStore((s) => numeralsOf(s.settings));
+}
+
+/** A function that shows a formatted number or result line in the chosen digit style (display only). */
+export function useNum() {
+  const numerals = useNumerals();
+  return useCallback((s: string) => localizeNumerals(s, numerals), [numerals]);
 }

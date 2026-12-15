@@ -35,10 +35,11 @@ test('phone: a long press on the graph opens its menu', async ({ page }) => {
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await page.waitForTimeout(650);
+  // the menu opens while the finger is still down (a 500 ms timer in ContextMenu.tsx)
   await expect(page.locator('.ctx-menu')).toBeVisible();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  // lifting the finger does not pick the item under it, and a quick tap right after still works
+  // lifting the finger does not pick the item under it, and a quick tap right after still works.
+  // Kept as a short fixed wait: it gives a stray click from the lift time to land, and nothing visible changes if all is well
   await page.waitForTimeout(50);
   await expect(page.locator('.ctx-menu')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__matharium.getState().settings.axes)).toBe(true);
@@ -97,6 +98,38 @@ test('phone keyboard: space on every tab, no arrows outside 123, normal-size Ent
   await expect(page.locator('.alg-item')).toHaveCount(1);
 });
 
+test('phone keyboard: a command key inserts its syntax, and Enter moves through the placeholders', async ({ page }) => {
+  await open(page);
+  const input = page.locator('.alg-input-row input');
+  await input.tap();
+  const kb = page.locator('.keyboard');
+  const key = (label: string) => kb.getByRole('button', { name: label, exact: true });
+  const tab = (name: string) => page.locator('.kb-tabs button', { hasText: name }).tap();
+  // each key places the caret in a requestAnimationFrame: wait for it before reading the selection
+  const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const selected = () => input.evaluate((el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!));
+
+  await tab('f(x)');
+  await key('Circle').tap();
+  await expect(input).toHaveValue('Circle(<Center>, <Radius>)');
+  await frame();
+  expect(await selected()).toBe('<Center>');
+  // typing replaces the selected placeholder
+  await tab('123');
+  for (const k of ['(', '0', ',', '0', ')']) await key(k).tap();
+  await expect(input).toHaveValue('Circle((0,0), <Radius>)');
+  // Enter goes to the next placeholder instead of adding an unfinished command
+  await key('Enter').tap();
+  await frame();
+  expect(await selected()).toBe('<Radius>');
+  await expect(page.locator('.alg-item')).toHaveCount(0);
+  await key('2').tap();
+  await expect(input).toHaveValue('Circle((0,0), 2)');
+  await frame();
+  await key('Enter').tap();
+  await expect(page.locator('.alg-item')).toHaveCount(1);
+});
+
 test('phone: a long press on an algebra row opens the object menu and its properties', async ({ page }) => {
   await open(page);
   await addInput(page, 'f(x) = x^2');
@@ -105,7 +138,8 @@ test('phone: a long press on an algebra row opens the object menu and its proper
   const x = row.x + row.width / 2, y = row.y + row.height / 2;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-  await page.waitForTimeout(650);
+  // hold until the long press has opened the menu, then lift
+  await expect(page.getByRole('menuitem', { name: 'Settings…' })).toBeVisible();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.getByRole('menuitem', { name: 'Settings…' }).tap();
   const panel = page.getByRole('dialog', { name: 'Object properties' });
