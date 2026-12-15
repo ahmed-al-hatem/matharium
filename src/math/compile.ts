@@ -1,4 +1,5 @@
 import { create, all, type MathNode } from 'mathjs';
+import { origin, replace, track } from './tracked';
 
 export const math = create(all, {});
 math.import(
@@ -119,6 +120,9 @@ export function isKnownName(name: string, scope: Scope) {
   return name in BUILTIN_CONST || name in MATH_FN || HELPER_FN.has(name) || name in scope;
 }
 
+const PRIME_CALL = /([A-Za-z]\w*)('+)\s*\(/g;
+const primeName = (_m: string, n: string, q: string) => `${n}_d${q.length}(`;
+
 /**
  * The user's logarithms: `log(x)` is the base-10 logarithm, as in Arab school curricula; `ln(x)` is the natural one and
  * `log(x, b)` has base b. Trees inside the app follow mathjs, where a one-argument `log` is natural, so a one-argument
@@ -178,8 +182,19 @@ export function toText(node: MathNode, options: Record<string, unknown> = {}): s
 
 /** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x), log(x) → log10(x) (see userLogs). */
 export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x', 'y', 'z', 't']): MathNode {
-  const pre = src.replace(/([A-Za-z]\w*)('+)\s*\(/g, (_m, n: string, q: string) => `${n}_d${q.length}(`);
-  const node = math.parse(pre);
+  const pre = src.replace(PRIME_CALL, primeName);
+  let node: MathNode;
+  try {
+    node = math.parse(pre);
+  } catch (e) {
+    // keep the text before f'( → f_d1(, with the place of the error in it, so it can be found in what the user typed
+    const err = e as Error & { source?: string; char?: number };
+    if (e instanceof Error) {
+      err.source = src;
+      if (pre !== src && typeof err.char === 'number') err.char = origin(replace(track(src), PRIME_CALL, primeName), err.char - 1) + 1;
+    }
+    throw e;
+  }
   const fix = (n: MathNode, path: string): MathNode => {
     if (path === 'fn') return n;
     // x(x + 1) is a product, not a call, unless x is a user function

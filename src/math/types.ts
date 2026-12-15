@@ -1,4 +1,5 @@
 import type { Step } from './steps';
+import type { EngineErr } from './errors';
 
 export interface Vec2 { x: number; y: number }
 export interface Vec3 { x: number; y: number; z: number }
@@ -102,6 +103,8 @@ export interface Resolved {
   obj: MObj;
   value?: Value;
   error?: string;
+  /** The error as a code with arguments and a hint, for the translated text (src/i18n/engineErrors.ts) */
+  err?: EngineErr;
   /** LaTeX for the definition row */
   tex: string;
   /** Human readable value line (e.g. "= 2.83", "x = ±2") */
@@ -120,6 +123,7 @@ export interface Resolved {
   hidden?: boolean;
   /** obj.showIf could not be evaluated (the object stays shown) */
   showIfError?: string;
+  showIfErr?: EngineErr;
 }
 
 /** The value line in the UI language: `text` (display or its exact form) unless the row has a translated message. */

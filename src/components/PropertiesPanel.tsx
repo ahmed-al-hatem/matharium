@@ -5,6 +5,7 @@ import { displayIn, EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj,
 import { textDir, useT } from '../i18n/i18n';
 import { Icon } from './Icons';
 import { MathField } from './MathField';
+import { EngineErrorText } from './EngineError';
 
 const TABS = ['basic', 'color', 'style', 'algebra', 'advanced'] as const;
 type Tab = (typeof TABS)[number];
@@ -175,7 +176,7 @@ function BasicTab({ sel, patch }: TabProps) {
           <div className="settings-row"><span>{t('props.definition')}</span>
             <MathField value={def} onChange={setDef} onSubmit={saveDef} onBlur={() => saveDef(def)} className="math-input field" ariaLabel={t('props.definition')} complete />
           </div>
-          {one.error && <div className="alg-error">{one.error}</div>}
+          {one.error && <div className="alg-error"><EngineErrorText err={one.err} raw={one.error} /></div>}
         </>
       )}
       <Row label={t('props.caption')}>
@@ -319,14 +320,15 @@ function AlgebraTab({ sel, patch }: Omit<TabProps, 'ids'>) {
 function AdvancedTab({ sel, patch }: Omit<TabProps, 'ids'>) {
   const t = useT();
   const cond = common(sel, (r) => r.obj.showIf ?? '');
-  const err = sel.find((r) => r.showIfError)?.showIfError;
+  const bad = sel.find((r) => r.showIfError);
+  const err = bad?.showIfError;
   return (
     <>
       <Row label={t('props.showIf')}>
         <TextField value={cond ?? ''} placeholder={cond === undefined ? t('props.mixed') : t('props.showIfHint')} label={t('props.showIf')} invalid={!!err}
           onCommit={(v) => patch({ showIf: v.trim() || undefined })} />
       </Row>
-      {err && <div className="alg-error" role="alert">{err}</div>}
+      {err && <div className="alg-error" role="alert"><EngineErrorText err={bad?.showIfErr} raw={err} /></div>}
       <Row label={t('props.layer')}>
         <select className="field" value={common(sel, (r) => r.obj.layer ?? 0) ?? ''} onChange={(e) => patch({ layer: +e.target.value || undefined })}>
           {common(sel, (r) => r.obj.layer ?? 0) === undefined && <option value="" disabled>{t('props.mixed')}</option>}

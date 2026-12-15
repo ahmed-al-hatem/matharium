@@ -1,4 +1,4 @@
-import { addInput, expect, inputOf, open, state, test } from './helpers';
+import { addInput, expect, inputOf, open, setLanguage, state, test } from './helpers';
 
 test.beforeEach(async ({ page }) => open(page));
 
@@ -31,6 +31,8 @@ test('shows solver results', async ({ page }) => {
 test('rejects invalid input without adding it', async ({ page }) => {
   await addInput(page, 'Segment(A)');
   await expect(page.locator('.alg-input-row .alg-error')).toContainText('Segment needs 2 arguments');
+  await expect(page.locator('.alg-input-row .err-hint')).toHaveText('Write it like this: Segment( <Point>, <Point 2> )');
+  await expect(page.locator('.alg-input-row input')).toHaveAttribute('aria-invalid', 'true');
   expect((await state(page)).objects).toHaveLength(0);
   await expect(page.locator('.alg-input-row input')).toHaveValue('Segment(A)');
 });
@@ -70,4 +72,17 @@ test('undo and redo', async ({ page }) => {
   expect((await state(page)).objects).toHaveLength(1);
   await page.getByRole('button', { name: 'Redo' }).click();
   expect((await state(page)).objects).toHaveLength(2);
+});
+
+test('Arabic: errors are translated, say how to fix the input, and are announced', async ({ page }) => {
+  await setLanguage(page, 'ar');
+  await addInput(page, 'y = ax^2');
+  const status = page.locator('.alg-input-row [role=status]');
+  await expect(status.locator('.err-msg')).toContainText('متغير غير معرَّف');
+  await expect(status.locator('.err-hint')).toContainText('للضرب اكتب');
+  const input = page.locator('.alg-input-row input');
+  await expect(input).toHaveAttribute('aria-invalid', 'true');
+  expect(await input.getAttribute('aria-describedby')).toBe(await status.getAttribute('id'));
+  await input.fill('y = a x^2');
+  await expect(input).not.toHaveAttribute('aria-invalid', 'true');
 });
