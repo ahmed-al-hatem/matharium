@@ -8,7 +8,8 @@ import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from
 import { angle, asLine, canHostPoint, circleThrough, dist, implicitOf, intersectGeom, mid, paramRange, pointAt, polygonArea, projectOnLine, sub } from './geometry';
 import { FITS, fitExpr } from './fit';
 import { polarRange, polarXY } from './polar';
-import { RIEMANN_RULES, polyAt, polyText, riemannSum, solveODE, taylorCoeffs, type RiemannRule } from './calculus';
+import { RIEMANN_RULES, polyAt, riemannSum, solveODE, taylorCoeffs, taylorText, type RiemannRule } from './calculus';
+import { derivativesAt, differentiate, hasTrig } from './diff';
 import { binomialPmf, fiveNumber, histogram, mean, median, normalCdf, normalPdf, sd } from './stats';
 import { evalSheet } from './sheet';
 import { parseString } from './annotate';
@@ -190,11 +191,12 @@ export class Engine {
         s[name] = v.f;
         // f' and f'' are built on first use: symbolic derivatives are slow and rarely needed
         const n = this.nodes.get(name);
+        const deg = this.deg;
         const deriv = (order: 1 | 2, fallback: () => Fn1): Fn1 => {
           if (n) {
             try {
-              let d = math.derivative(n.node, n.param);
-              if (order === 2) d = math.derivative(d, n.param);
+              let d = differentiate(n.node, n.param, deg);
+              if (order === 2) d = differentiate(d, n.param, deg);
               return compileFn(d, [n.param], s) as Fn1;
             } catch { /* numeric fallback */ }
           }
@@ -465,13 +467,15 @@ export class Engine {
         if (node) {
           try {
             let d = node;
-            for (let i = 0; i < order; i++) d = math.simplify(math.derivative(d, param));
+            for (let i = 0; i < order; i++) d = differentiate(d, param, this.deg);
             this.nodes.set(selfName, { node: d, param });
             const scope = this.scope;
+            // the step-by-step rules are the radian ones (d/dx sin x = cos x)
+            const stepsOk = order === 1 && !(this.deg && hasTrig(node));
             return {
               value: { type: 'function', f: compileFn(d, [param], this.scope) as Fn1, param, tex: toTex(d) }, display: undefined,
               tex: `${texName(selfName)}(${param}) = ${toTex(d)}`,
-              steps: () => (order === 1 ? derivativeSteps(node, param, scope) : null),
+              steps: () => (stepsOk ? derivativeSteps(node, param, scope) : null),
             };
           } catch { /* fall back to numeric */ }
         }
@@ -516,20 +520,23 @@ export class Engine {
         const a = this.num(A[1]);
         const n = Math.round(this.num(A[2]));
         if (n < 0 || n > 20) throw new EvalError('Degree must be between 0 and 20');
-        const derivs = [f(a)];
-        let d = node;
-        for (let k = 1; k <= n; k++) {
-          if (d) {
-            try { d = math.derivative(d, param); derivs.push(compileFn(d, [param], this.scope)(a)); continue; } catch { d = undefined; }
+        let derivs: number[] | null = null;
+        if (node) {
+          try { derivs = derivativesAt(node, param, n, a, this.deg, this.scope); derivs[0] = f(a); } catch { derivs = null; }
+        }
+        if (!derivs) {
+          if (n > 4) throw new EvalError('Cannot differentiate this function symbolically');
+          derivs = [f(a)];
+          for (let k = 1; k <= n; k++) {
+            let g = f;
+            for (let i = 0; i < k; i++) { const h = g; g = (x) => numDeriv(h, x); }
+            derivs.push(g(a));
           }
-          if (k > 4) throw new EvalError('Cannot differentiate this function symbolically');
-          let g = f;
-          for (let i = 0; i < k; i++) { const h = g; g = (x) => numDeriv(h, x); }
-          derivs.push(g(a));
         }
         if (!derivs.every(Number.isFinite)) throw new EvalError('The function is not differentiable at this point');
         const c = taylorCoeffs(derivs);
-        const pn = parseExpr(polyText(c, a));
+        // coefficients as fractions where they are rational (in degree mode: rational multiples of (π/180)^k)
+        const pn = parseExpr(taylorText(derivs, a, this.deg ? Math.PI / 180 : 1));
         this.nodes.set(selfName, { node: pn, param: 'x' });
         return { value: { type: 'function', f: polyAt(c, a), param: 'x', tex: toTex(pn) }, tex: `${texName(selfName)}(x) = ${toTex(pn)}` };
       }
