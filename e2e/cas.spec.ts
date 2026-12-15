@@ -59,6 +59,9 @@ test('$ references follow edits of earlier rows', async ({ page }) => {
   await expectResult(page, 2, 'x² − 4');
   await enterRow(page, 3, '$7');
   await expect(page.locator('.cas-row').nth(3).locator('.cas-error')).toHaveText('$7 does not refer to an earlier row with a result');
+  // read out once, on Enter; the error element itself is not a live region (it would speak while typing)
+  await expect(page.locator('#mth-live')).toHaveText('Row 4: $7 does not refer to an earlier row with a result');
+  await expect(page.locator('.cas-error')).not.toHaveAttribute('role', /./);
 });
 
 test('≈ toggle and the quick buttons', async ({ page }) => {

@@ -140,6 +140,8 @@ test('Arabic: texts, right-to-left layout and errors', async ({ page }) => {
   await expect(page.getByRole('tab', { name: 'الحاسبة' })).toHaveAttribute('aria-selected', 'true');
   await enterRow(page, 0, 'b + 1');
   await expect(page.locator('.sci-error')).toHaveText('متغير غير معرَّف: b');
+  await expect(page.locator('.sci-error')).not.toHaveAttribute('role', /./);
+  await expect(page.locator('#mth-live')).toHaveText('الصف 1: متغير غير معرَّف: b');
   await enterRow(page, 1, '1/4');
   await expect(results(page).nth(0)).toHaveText('1/4');
   // the result line stays left to right, so it reads "= 1/4" and not "1/4 ="

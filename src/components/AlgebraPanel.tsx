@@ -11,10 +11,25 @@ import { MathField } from './MathField';
 import { RichText } from './RichText';
 import { openMenu, useContextTrigger } from './ContextMenu';
 import { objectMenu } from './contextMenus';
+import { announce, resultMessage } from './announce';
 import { EngineErrorText } from './EngineError';
+import { engineErrorString } from '../i18n/engineErrors';
 import type { EngineErr } from '../math/errors';
 
 const EXAMPLES = ['f(x) = sin(x)', 'y = x^2 - 3', 'x^2 + y^2 = 9', 'a x^2 + b', 'Solve(x^2 - 2x = 3)', 'A = (1, 2)'];
+/**
+ * What a screen reader hears after a row is entered: the row and the value it shows, the row and its error,
+ * or "Added …" for a row without a value line, in the UI language (the value line as displayIn shows it, the
+ * error as EngineErrorText shows it). The error elements have no live role of their own, so this is the one
+ * place an error after Enter is read out.
+ */
+export function rowAnnouncement(r: Resolved, exactDefault: boolean, t: (key: string) => string, lang: 'en' | 'ar' = 'en'): string {
+  if (r.error) return resultMessage(r.obj.input, engineErrorString(r.err, r.error, lang));
+  const approx = r.obj.approx ?? !exactDefault;
+  const value = r.display ? displayIn(r, t, r.exact && !approx ? r.exact : r.display) ?? '' : '';
+  return value ? resultMessage(r.obj.input, value) : t('a11y.added').replace('{0}', r.obj.input);
+}
+
 const EXAMPLES_3D = ['z = sin(x) cos(y)', 'x^2 + y^2 + z^2 = 9', 'Curve(cos(t), sin(t), t/4, t, 0, 4pi)', 'P = (2, 1, 3)', 'Sphere((0,0,0), 2)'];
 
 function SliderRow({ r }: { r: Resolved }) {
@@ -63,6 +78,13 @@ function AlgebraItem({ r }: { r: Resolved }) {
   const trigger = useContextTrigger((x, y, via) => showMenu(x, y, via));
   const [stepsOpen, setStepsOpen] = useState(!!r.stepsOpen);
   const st = useStore.getState;
+  // read out the new result of a row edited and entered with Enter (not on every keystroke)
+  const announceNext = useRef(false);
+  useEffect(() => {
+    if (!announceNext.current) return;
+    announceNext.current = false;
+    announce(rowAnnouncement(r, exactDefault, t, lang));
+  }, [r]); // eslint-disable-line react-hooks/exhaustive-deps
   const errId = `alg-err-${useId()}`;
 
   useEffect(() => { if (editing) setDraft(obj.input); }, [editing, obj.input]);
@@ -95,7 +117,8 @@ function AlgebraItem({ r }: { r: Resolved }) {
       </div>
       <div className="alg-body">
         {editing ? (
-          <MathField value={draft} onChange={setDraft} onSubmit={submit} autoFocus complete
+          <MathField value={draft} onChange={setDraft} autoFocus complete
+            onSubmit={(v) => { if (v.trim() && v.trim() !== obj.input) announceNext.current = true; submit(v); }}
             onCancel={() => st().setEditing(null)} onBlur={() => submit(draft)} ariaLabel={obj.name}
             invalid={!!r.error} describedBy={r.error ? errId : undefined} />
         ) : r.value?.type === 'label' ? (
@@ -148,9 +171,19 @@ export function AlgebraPanel() {
   const anyPlaying = useStore((s) => s.playing.length > 0);
   const showAux = useStore((s) => s.settings.showAux);
   const hasSliders = items.some((r) => r.obj.slider);
+  const exactDefault = useStore((s) => s.settings.exact);
+  const lang = useStore((s) => s.settings.lang);
   const [draft, setDraft] = useState('');
   const [err, setErr] = useState<{ err?: EngineErr; raw: string } | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // the name of the row just entered, read out once it has been evaluated
+  const [added, setAdded] = useState<string | null>(null);
+  useEffect(() => {
+    const r = added ? items.find((x) => x.obj.name === added) : undefined;
+    if (!r) return;
+    setAdded(null);
+    announce(rowAnnouncement(r, exactDefault, t, lang));
+  }, [items, added]); // eslint-disable-line react-hooks/exhaustive-deps
   const errId = `alg-input-err-${useId()}`;
 
   const submit = (v: string) => {
@@ -161,9 +194,14 @@ export function AlgebraPanel() {
       const def = splitDefinition(input);
       const name = def.name ?? freeName(st.objects, input);
       const probe = evaluateAll([...st.objects.filter((o) => o.name !== def.name), { id: '__p', name, input, color: '', visible: true }], 4, st.sheet, { angle: st.settings.angle }).find((x) => x.obj.id === '__p');
-      if (probe?.error && probe.err?.code !== 'circular') { setErr({ err: probe.err, raw: probe.error }); return; }
+      // the input is kept and the error shown under it; read out here, once (the error element has no live role)
+      if (probe?.error && probe.err?.code !== 'circular') {
+        setErr({ err: probe.err, raw: probe.error });
+        announce(resultMessage(input, engineErrorString(probe.err, probe.error, lang)));
+        return;
+      }
     }
-    st.addObject(input);
+    setAdded(st.addObject(input));
     setDraft('');
     setErr(null);
     requestAnimationFrame(() => endRef.current?.scrollIntoView({ block: 'nearest' }));
@@ -183,7 +221,8 @@ export function AlgebraPanel() {
         <div style={{ flex: 1 }}>
           <MathField value={draft} onChange={(v) => { setDraft(v); setErr(null); }} onSubmit={submit} placeholder={t('input')} autoFocus={items.length === 0} complete
             invalid={!!err} describedBy={err ? errId : undefined} />
-          <div id={errId} role="status">
+          {/* no live role: the error is read out once, by announce() in submit */}
+          <div id={errId}>
             {err && <div className="alg-error" style={{ padding: '0 14px 10px' }}><EngineErrorText err={err.err} raw={err.raw} /></div>}
           </div>
         </div>

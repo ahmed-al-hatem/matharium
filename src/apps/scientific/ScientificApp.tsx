@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../store/project';
 import { useT } from '../../i18n/i18n';
 import { MathField } from '../../components/MathField';
@@ -9,6 +9,7 @@ import { toExact } from '../../math/exact';
 import { evaluateRows, exportCsv, exportText, tableValues, type RowResult } from './calc';
 import { stats1, stats2, type StatLine } from './stats2';
 import { emptyData, migrateSciData, rowId, type SciData, type SciRow } from './data';
+import { announce, resultMessage } from '../../components/announce';
 import './scientific.css';
 
 type Tab = 'calc' | 'table' | 'stats';
@@ -43,6 +44,16 @@ function resultText(r: RowResult, approx: boolean): string {
   if (r.kind === 'number' || r.kind === 'list') return r.exact && !approx ? r.exact : r.display ?? '';
   if (r.kind === 'function') return r.display ?? '';
   return '';
+}
+
+/** What a screen reader hears when row `n` is entered: "Row n = result" or "Row n: error". Nothing for an empty row or a table (null). */
+export function sciAnnouncement(r: RowResult | undefined, n: number, approx: boolean, t: T): string | null {
+  if (!r) return null;
+  const row = sub(t('sci.row'), String(n));
+  if (r.kind === 'error') return resultMessage(row, errorText(r, t));
+  if (r.kind === 'number' || r.kind === 'list') { const text = resultText(r, approx); return text ? resultMessage(row, `= ${text}`) : null; }
+  if (r.kind === 'function') return resultMessage(row, sub(t('sci.defined'), r.display ?? ''));
+  return null;
 }
 
 /** Lists typed in the statistics fields: "1, 2, 3", "{1, 2, 3}" or one number per line. */
@@ -113,6 +124,8 @@ function CalcPane({ t }: { t: T }) {
     el?.setSelectionRange(el.value.length, el.value.length);
   });
   const next = (i: number) => {
+    const msg = sciAnnouncement(results[i], i + 1, rows[i].approx ?? !exactDefault, t);
+    if (msg) announce(msg);
     if (i < rows.length - 1) { focusRow(rows[i + 1].id); return; }
     if (!rows[i].input.trim()) return;
     const id = rowId();
@@ -171,7 +184,8 @@ function CalcPane({ t }: { t: T }) {
 
 function RowOutput({ r, approx, t, opts, onToggle }: { r: RowResult; approx: boolean; t: T; opts: { digits: number; sigFigs: boolean }; onToggle(): void }) {
   if (r.kind === 'empty') return null;
-  if (r.kind === 'error') return <div className="sci-error" role="status">{errorText(r, t)}</div>;
+  // no live role: rows are evaluated on every keystroke; the error is read out on Enter (sciAnnouncement)
+  if (r.kind === 'error') return <div className="sci-error">{errorText(r, t)}</div>;
   if (r.kind === 'function') return <div className="sci-note">{sub(t('sci.defined'), r.display ?? '')}</div>;
   if (r.kind === 'stats') return <StatTable lines={r.lines!} t={t} f={(v) => (approx ? null : toExact(v)?.text) ?? fmt(v, opts.digits, opts.sigFigs)} />;
   const text = resultText(r, approx);
@@ -236,7 +250,7 @@ function TablePane({ t }: { t: T }) {
     <div className="sci-pane">
       <label className="sci-fn">
         <span>f(x) =</span>
-        <MathField value={cfg.fn} onChange={(v) => set({ fn: v })} onSubmit={() => {}} placeholder={t('sci.table.placeholder')} ariaLabel={t('sci.table.fn')} />
+        <MathField value={cfg.fn} onChange={(v) => set({ fn: v })} onSubmit={() => { if (out?.error) announce(out.error); }} placeholder={t('sci.table.placeholder')} ariaLabel={t('sci.table.fn')} />
       </label>
       <div className="table-cfg">
         <NumField label={t('table.start')} value={cfg.start} onChange={(v) => set({ start: v })} />
@@ -244,7 +258,8 @@ function TablePane({ t }: { t: T }) {
         <NumField label={t('sci.table.count')} value={cfg.count} step="1" min={1} onChange={(v) => set({ count: Math.max(1, Math.min(200, Math.round(v))) })} />
       </div>
       {!out && <p className="empty-hint">{t('sci.table.empty')}</p>}
-      {out?.error && <div className="sci-error" role="status">{out.error}</div>}
+      {/* recomputed on every keystroke, so no live role: read out on Enter in the f(x) field */}
+      {out?.error && <div className="sci-error">{out.error}</div>}
       {out?.rows && (
         <>
           <table className="values sci-values">
@@ -263,6 +278,7 @@ function StatsPane({ t }: { t: T }) {
   const opts = useEvalOpts();
   const s = data.stats;
   const set = (patch: Partial<SciData['stats']>) => update({ stats: { ...s, ...patch } });
+  const errorId = useId();
   const xs = parseList(s.xs), ys = s.ys.trim() ? parseList(s.ys) : null;
   let lines: StatLine[] | null = null, error = '';
   if (s.xs.trim() && !xs) error = t('sci.err.listX');
@@ -270,16 +286,18 @@ function StatsPane({ t }: { t: T }) {
   else if (xs) {
     try { lines = ys ? stats2(xs, ys) : stats1(xs); } catch { error = t('sci.err.sameLength'); }
   }
+  const errorProps = error ? { 'aria-invalid': true, 'aria-describedby': errorId, onBlur: () => announce(error) } : {};
   return (
     <div className="sci-pane">
       <label className="sci-list">{t('sci.stats.x')}
-        <textarea className="field" rows={2} dir="ltr" value={s.xs} onChange={(e) => set({ xs: e.target.value })} placeholder="1, 2, 3, 4" />
+        <textarea className="field" rows={2} dir="ltr" value={s.xs} onChange={(e) => set({ xs: e.target.value })} placeholder="1, 2, 3, 4" {...errorProps} />
       </label>
       <label className="sci-list">{t('sci.stats.y')}
-        <textarea className="field" rows={2} dir="ltr" value={s.ys} onChange={(e) => set({ ys: e.target.value })} placeholder={t('sci.stats.yHint')} />
+        <textarea className="field" rows={2} dir="ltr" value={s.ys} onChange={(e) => set({ ys: e.target.value })} placeholder={t('sci.stats.yHint')} {...errorProps} />
       </label>
       {!s.xs.trim() && <p className="empty-hint">{t('sci.stats.empty')}</p>}
-      {error && <div className="sci-error" role="status">{error}</div>}
+      {/* checked on every keystroke, so no live role: the fields point to it, and it is read out when a field is left */}
+      {error && <div className="sci-error" id={errorId}>{error}</div>}
       {lines && (
         <>
           <h2 className="sci-h">{t(ys ? 'sci.stats.two' : 'sci.stats.one')}</h2>

@@ -234,6 +234,7 @@ const en: Record<string, string> = {
   'props.showIf': 'Condition to show object', 'props.showIfHint': 'e.g. a > 2', 'props.layer': 'Layer',
   graph: 'Graph', views: 'Views', axisMin: '{0} min', axisMax: '{0} max',
   untitled: 'Untitled', empty: 'Type a function, equation, point or command',
+  'a11y.added': 'Added {0}',
   // scientific calculator (step 6)
   'sci.tab.calc': 'Calculator', 'sci.tab.table': 'Table', 'sci.tab.stats': 'Statistics',
   'sci.row': 'Row {0}', 'sci.placeholder': 'Calculate…  e.g. 2^10, a = 5, ans * 2', 'sci.deleteRow': 'Delete row {0}', 'sci.deleteRowShort': 'Delete row',
@@ -500,6 +501,7 @@ const ar: Record<string, string> = {
   'props.showIf': 'شرط إظهار الكائن', 'props.showIfHint': 'مثلًا a > 2', 'props.layer': 'الطبقة',
   graph: 'الرسم البياني', views: 'طرق العرض', axisMin: 'الحد الأدنى للمحور {0}', axisMax: 'الحد الأقصى للمحور {0}',
   untitled: 'بدون عنوان', empty: 'اكتب دالة أو معادلة أو نقطة أو أمرًا',
+  'a11y.added': 'أُضيف {0}',
   // الحاسبة العلمية (الخطوة 6)
   'sci.tab.calc': 'الحاسبة', 'sci.tab.table': 'الجدول', 'sci.tab.stats': 'الإحصاء',
   'sci.row': 'الصف {0}', 'sci.placeholder': 'احسب…  مثلًا 2^10 أو a = 5 أو ans * 2', 'sci.deleteRow': 'حذف الصف {0}', 'sci.deleteRowShort': 'حذف الصف',
