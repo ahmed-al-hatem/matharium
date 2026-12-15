@@ -19,6 +19,8 @@ test('Arabic-Indic digits for results in the Arabic interface; input, files and 
   // an option of the Arabic interface only
   const option = page.locator('#spanel-general option[value="arabic"]');
   await page.locator('.stage-gear button').click();
+  // the gear opens Settings on the Graphics tab
+  await page.getByRole('tab').first().click();
   await expect(page.locator('#spanel-general')).toBeVisible();
   await expect(option).toHaveCount(0);
   await page.keyboard.press('Escape');
@@ -31,6 +33,7 @@ test('Arabic-Indic digits for results in the Arabic interface; input, files and 
   await expect(page.locator('.alg-value span').nth(1)).toHaveText('x = 2, x = 3');
 
   await page.locator('.stage-gear button').click();
+  await page.getByRole('tab').first().click();
   await expect(option).toHaveCount(1);
   await page.keyboard.press('Escape');
   await setDigits(page, 'arabic');
