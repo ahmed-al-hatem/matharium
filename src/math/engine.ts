@@ -16,6 +16,9 @@ import { describeError, MathError, type EngineErr } from './errors';
 import { parseString } from './annotate';
 import type { DisplayKey, EqForm, Fn1, Fn2, MObj, Resolved, Value, Vec2, Vec3 } from './types';
 import { INNER, OUTER, solveEquation, type IntervalEnd, type Solution } from './equation';
+import { cancelRational, expandExact } from './expand';
+import { condTexts, domainConds } from './domain';
+import { prettyNode } from '../apps/cas/format';
 
 const VARS = ['x', 'y', 'z', 't'];
 const NUM_LITERAL = /^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i;
@@ -652,13 +655,29 @@ export class Engine {
       case 'Simplify': case 'Expand': {
         need(1);
         const n = this.node(A[0]);
+        const letters = this.unknowns(n);
+        // exactly first: √2 and 1/3 stay exact, a √ leaves the denominator, a common factor of a fraction cancels
+        const exact = name === 'Expand' ? expandExact(n) : letters.length === 1 ? cancelRational(n, letters[0], this.scope) : null;
         let r: MathNode;
-        try { r = name === 'Expand' ? math.rationalize(n) as MathNode : math.simplify(n); } catch { r = math.simplify(n); }
+        if (exact) r = exact;
+        else try { r = name === 'Expand' ? math.rationalize(n) as MathNode : math.simplify(n); } catch { r = math.simplify(n); }
         const unk = this.unknowns(r);
         const param = unk.find((u) => VARS.includes(u)) ?? 'x';
         this.nodes.set(selfName, { node: r, param });
         if (!unk.length) { const value = this.value(r); return { value: { type: 'number', value }, ...this.dual((m) => `= ${m(value)}`, undefined, this.fNow(0)) }; }
-        return { value: { type: 'function', f: compileFn(r, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${toText(r)}` };
+        let text = toText(r);
+        if (exact || prettyPrintable(r)) { try { text = prettyNode(r).text; } catch { /* plain text */ } }
+        if (exact && name === 'Simplify') {
+          // what the cancelled form no longer says: (x² − 1)/(x − 1) = x + 1 only for x ≠ 1
+          const had = condTexts(domainConds(n, param, this.scope), param, this.scope);
+          const has = new Set(condTexts(domainConds(r, param, this.scope), param, this.scope).map((c) => c.text));
+          const lost = had.filter((c) => !has.has(c.text));
+          if (lost.length) text += `, ${lost.map((c) => c.text).join(', ')}`;
+        }
+        // the values come from the expression as given, so the graph keeps its holes
+        const src = exact ? n : r;
+        if (unk.includes('x') && unk.includes('y')) return { value: { type: 'surface', f: compileFn(src, ['x', 'y'], this.scope) as Fn2 }, display: `= ${text}` };
+        return { value: { type: 'function', f: compileFn(src, [param], this.scope) as Fn1, param, tex: toTex(r) }, display: `= ${text}` };
       }
       case 'Factor': {
         need(1);
@@ -796,7 +815,10 @@ export class Engine {
       }
       case 'Rotate': {
         need(2);
-        const p = this.pt(A[0]); const th = this.num(A[1]) * (this.deg ? Math.PI / 180 : 1);
+        // 90° is already in radians (normalize made it 90*(pi/180)); a bare 90 is degrees in degree mode
+        const degIn = DEG_SUFFIX.exec(A[1].trim());
+        const p = this.pt(A[0]);
+        const th = degIn ? this.num(degIn[1]) * Math.PI / 180 : this.num(A[1]) * (this.deg ? Math.PI / 180 : 1);
         const c = A[2] ? this.pt(A[2]) : { x: 0, y: 0 };
         const dx = p.x - c.x, dy = p.y - c.y;
         const r = { x: clean(c.x + dx * Math.cos(th) - dy * Math.sin(th)), y: clean(c.y + dx * Math.sin(th) + dy * Math.cos(th)) };
@@ -886,7 +908,11 @@ export class Engine {
     }
     if (Math.abs(B) < 1e-12) return `x = ${this.f(a.x)}`;
     const m = -A / B, c = C / B;
-    return `y = ${this.f(m)}x ${sign(c)} ${this.f(Math.abs(c))}`;
+    // y = x + 3, not 1x; y = 3, not 0x + 3; y = 2x, not 2x + 0 (as shown, after rounding)
+    const ms = this.f(m), cs = this.f(Math.abs(c));
+    if (ms === '0' || ms === '−0') return `y = ${this.f(c)}`;
+    const mx = ms === '1' ? 'x' : ms === '−1' || ms === '-1' ? '−x' : `${ms}x`;
+    return cs === '0' ? `y = ${mx}` : `y = ${mx} ${sign(c)} ${cs}`;
   }
 
   circleEq(c: Vec2, r: number) {
@@ -1018,6 +1044,20 @@ function withExact(r: Resolved, make: () => string) {
       return cached;
     },
   });
+}
+
+/** Functions the CAS printer writes as the user reads them (it would write log10 for the user's log, f_d1 for f'). */
+const PRETTY_FNS = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'sqrt', 'abs', 'exp', 'ln']);
+
+/** Can the CAS printer write this tree (x² + 2x rather than x ^ 2 + 2 * x)? */
+function prettyPrintable(node: MathNode): boolean {
+  let ok = true;
+  node.traverse((n: any) => {
+    if (n.isFunctionNode && !PRETTY_FNS.has(n.fn?.name)) ok = false;
+    if (n.isConstantNode && typeof n.value === 'number' && !Number.isInteger(n.value)) ok = false;
+    if (!(n.isFunctionNode || n.isOperatorNode || n.isConstantNode || n.isSymbolNode || n.isParenthesisNode)) ok = false;
+  });
+  return ok;
 }
 
 /** Steps are an extra: a bug in them must never break the row. */
