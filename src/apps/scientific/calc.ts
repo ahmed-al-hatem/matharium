@@ -1,7 +1,7 @@
 import type { MathNode } from 'mathjs';
-import { compileFn, freeSymbols, math, parseExpr, setAngleUnit, UndefinedSymbolError, type AngleUnit, type Scope } from '../../math/compile';
+import { compileFn, freeSymbols, math, parseExpr, setAngleUnit, UndefinedSymbolError, withoutNoise, type AngleUnit, type Scope } from '../../math/compile';
 import { asList, normalize, splitArgs } from '../../math/parser';
-import { fmt } from '../../math/solve';
+import { fmt, NOISE } from '../../math/solve';
 import { toExact } from '../../math/exact';
 import { STAT_COMMANDS, stats1, stats2, type StatLine } from './stats2';
 
@@ -117,11 +117,15 @@ function baseScope(ctx: Ctx): Scope {
   };
 }
 
-const fmtOf = (o: Required<EvalOpts>) => (v: number) => fmt(v, o.digits, o.sigFigs);
+/**
+ * The value's text. An expression's value has its floating-point noise removed already (evalNumber), so any value
+ * that is not 0 shows (6.626e-34 is not 0); a statistic computed in code keeps the usual floor for noise (`noise`).
+ */
+const fmtOf = (o: Required<EvalOpts>, noise = 0) => (v: number) => fmt(v, o.digits, o.sigFigs, noise);
 
-function numberResult(value: number, o: Required<EvalOpts>, name?: string): RowResult {
+function numberResult(value: number, o: Required<EvalOpts>, name?: string, noise = 0): RowResult {
   if (Number.isNaN(value)) throw new CalcError('nan', 'Not a real number');
-  const display = fmtOf(o)(value);
+  const display = fmtOf(o, noise)(value);
   const ex = toExact(value)?.text;
   return { kind: 'number', name, value, display, exact: ex && ex !== display ? ex : undefined };
 }
@@ -144,7 +148,8 @@ function evalNumber(src: string, ctx: Ctx): number {
     if (ctx.lists.has(free[0])) throw new CalcError('list', `${free[0]} is a list`);
     throw new UndefinedSymbolError(free[0]);
   }
-  return compileFn(node, [], ctx.scope)();
+  const run = (n: MathNode) => compileFn(n, [], ctx.scope)();
+  return withoutNoise(node, run(node), run);
 }
 
 /** Numbers of a list argument: {1, 2, 3}, a list variable, or ans holding a list. */
@@ -184,7 +189,7 @@ function statCommand(body: string, ctx: Ctx): RowResult | null {
   }
   if (!A.length) throw new CalcError('args', `${m[1]} needs a list`);
   const xs = A.length > 1 ? A.map((a) => evalNumber(a, ctx)) : evalList(A[0], ctx);
-  return numberResult(def(xs), ctx.opts);
+  return numberResult(def(xs), ctx.opts, undefined, NOISE);
 }
 
 function evalRow(raw: string, ctx: Ctx): RowResult {

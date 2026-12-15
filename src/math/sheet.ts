@@ -1,4 +1,4 @@
-import { angleScope, math, type AngleUnit, type Scope } from './compile';
+import { angleScope, math, userLogs, type AngleUnit, type Scope } from './compile';
 
 export type Cell = { v: number | string; err?: boolean; text?: boolean };
 
@@ -30,7 +30,8 @@ export function evalSheet(sheet: Record<string, string>, scope: Scope, angle: An
           if (c.err) throw new Error('ref');
           local[m[0]] = c.v === '' ? 0 : c.v;
         }
-        const v = math.evaluate(expr, local);
+        // log(x) is base 10 here too, as everywhere the user types (userLogs)
+        const v = userLogs(math.parse(expr), local).evaluate(local);
         cell = typeof v === 'number' ? { v } : { v: String(v), text: true };
       } else if (/^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(raw)) cell = { v: +raw };
       else cell = { v: raw, text: true };

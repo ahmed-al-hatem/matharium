@@ -159,6 +159,8 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .alg-tex { font-size: calc(18px * var(--font-k, 1)); color: var(--text-highlight); overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
 .alg-value { font-family: var(--font-math); color: var(--text-equation); font-size: calc(16px * var(--font-k, 1)); margin-top: 2px; overflow-wrap: anywhere; }
 .alg-value .eq { color: var(--text-muted-axes); margin-inline-end: 6px; }
+/* a translated sentence (dir from textDir) in a left-to-right row: UI font, aligned to its own start */
+.alg-value.alg-msg { font-family: inherit; text-align: start; }
 .approx-btn { margin-inline-start: 8px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; color: var(--text-muted-axes); font-size: 14px; line-height: 20px; vertical-align: 1px; }
 .approx-btn:hover { color: var(--text-equation); }
 .approx-btn.on { color: var(--accent-blue); border-color: var(--accent-blue); }

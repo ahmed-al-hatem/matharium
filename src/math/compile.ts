@@ -36,6 +36,7 @@ export type AngleUnit = 'rad' | 'deg';
 let angleUnit: AngleUnit = 'rad';
 /** Trig functions take (and inverse trig functions return) this unit in everything compiled afterwards. */
 export function setAngleUnit(u: AngleUnit) { angleUnit = u; }
+export const getAngleUnit = (): AngleUnit => angleUnit;
 
 const RAD = Math.PI / 180;
 /** Degree versions of the trig functions; exact at multiples of 30° and 45° so sin(30) is 0.5, not 0.49999999999999994. */
@@ -101,6 +102,7 @@ export const H = {
   sec: (x: number) => 1 / Math.cos(x),
   csc: (x: number) => 1 / Math.sin(x),
   cot: (x: number) => 1 / Math.tan(x),
+  // natural with one argument, as in mathjs (a log the user typed is log10 by now: see userLogs)
   log: (x: number, b?: number) => (b === undefined ? Math.log(x) : Math.log(x) / Math.log(b)),
   nthRoot: (x: number, n = 2) => pow(x, 1 / n),
   mod: (a: number, b: number) => ((a % b) + b) % b,
@@ -121,7 +123,64 @@ export function isKnownName(name: string, scope: Scope) {
 const PRIME_CALL = /([A-Za-z]\w*)('+)\s*\(/g;
 const primeName = (_m: string, n: string, q: string) => `${n}_d${q.length}(`;
 
-/** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x). */
+/**
+ * The user's logarithms: `log(x)` is the base-10 logarithm, as in Arab school curricula; `ln(x)` is the natural one and
+ * `log(x, b)` has base b. Trees inside the app follow mathjs, where a one-argument `log` is natural, so a one-argument
+ * `log` the user typed becomes `log10` here (unless `log` is the user's own function in `scope`).
+ */
+export function userLogs(node: MathNode, scope: Scope = {}): MathNode {
+  if (typeof scope.log === 'function') return node;
+  const fix = (n: any): MathNode => {
+    if (n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log' && n.args.length === 1) {
+      return new math.FunctionNode('log10', [n.args[0].transform(fix)]) as MathNode;
+    }
+    return n;
+  };
+  return node.transform(fix);
+}
+
+/**
+ * Text typed when `log` meant the natural logarithm (project files before version 7): each one-argument `log(…)`
+ * becomes `ln(…)`, so it keeps its natural-log meaning; `log(x, b)` and text inside double quotes are left as they
+ * are (a \" inside quotes does not end the text, as in the parser).
+ */
+export function legacyLogs(src: string): string {
+  // which characters are code, not text in quotes
+  const code: boolean[] = [];
+  for (let i = 0, inStr = false; i < src.length; i++) {
+    const ch = src[i];
+    if (inStr) {
+      code[i] = false;
+      if (ch === '\\') code[++i] = false;
+      else if (ch === '"') inStr = false;
+    } else if (ch === '"') { code[i] = false; inStr = true; } else code[i] = true;
+  }
+  const cuts: number[] = [];
+  for (const m of src.matchAll(/\blog\s*\(/g)) {
+    const at = m.index!;
+    if (!code[at]) continue; // inside a string
+    let depth = 0, comma = false;
+    for (let i = at + m[0].length - 1; i < src.length; i++) {
+      if (!code[i]) continue;
+      const ch = src[i];
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch) && --depth === 0) break;
+      else if (ch === ',' && depth === 1) comma = true;
+    }
+    if (!comma) cuts.push(at);
+  }
+  let out = src;
+  for (const at of cuts.reverse()) out = `${out.slice(0, at)}ln${out.slice(at + 3)}`;
+  return out;
+}
+
+/** Text of an app tree for the user: a natural log (mathjs `log` with one argument) reads `ln`, since `log` means base 10. */
+export function toText(node: MathNode, options: Record<string, unknown> = {}): string {
+  const handler = (n: any, o: any) => (n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log' && n.args.length === 1 ? `ln(${n.args[0].toString(o)})` : undefined);
+  return node.toString({ ...options, handler } as never);
+}
+
+/** Parse with calculator-friendly tweaks: xy → x*y, f'(x) → f_d1(x), log(x) → log10(x) (see userLogs). */
 export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x', 'y', 'z', 't']): MathNode {
   const pre = src.replace(PRIME_CALL, primeName);
   let node: MathNode;
@@ -155,7 +214,7 @@ export function parseExpr(src: string, scope: Scope = {}, vars: string[] = ['x',
     }
     return n;
   };
-  return node.transform(fix);
+  return userLogs(node.transform(fix), scope);
 }
 
 function gen(node: any, params: string[], scope: Scope): string {
@@ -258,6 +317,54 @@ export function compileFn(node: MathNode, params: string[], scope: Scope): (...a
   }
 }
 
+/**
+ * A rough bound on the floating-point rounding error of a constant tree's value (first order): every number and
+ * named constant is off by up to one unit in the last place, and each operation passes on how far its value moves
+ * when an argument moves by that much, plus its own rounding. NaN when a part cannot be estimated.
+ */
+function roundingError(node: any, evaluate: (n: MathNode) => number): { v: number; e: number } {
+  const EPS = Number.EPSILON;
+  if (node.isParenthesisNode) return roundingError(node.content, evaluate);
+  if (node.isConstantNode || node.isSymbolNode) {
+    const v = node.isConstantNode ? node.value : evaluate(node);
+    return typeof v === 'number' ? { v, e: EPS * Math.abs(v) } : { v: NaN, e: NaN };
+  }
+  if (!(node.isOperatorNode || node.isFunctionNode) || !node.args.length) return { v: NaN, e: NaN };
+  const parts = node.args.map((a: any) => roundingError(a, evaluate));
+  const v = evaluate(node);
+  if (!Number.isFinite(v) || parts.some((p: { e: number }) => !Number.isFinite(p.e))) return { v: NaN, e: NaN };
+  let e = EPS * Math.abs(v);
+  parts.forEach((p: { v: number; e: number }, i: number) => {
+    const d = p.e + EPS * Math.abs(p.v);
+    if (!d) return;
+    const moved = node.clone();
+    moved.args = parts.map((q: { v: number }, j: number) => new math.ConstantNode(j === i ? q.v + d : q.v));
+    e += Math.abs(evaluate(moved) - v);
+  });
+  return { v, e };
+}
+
+/** Names whose call draws something new each time (they must not be run again to estimate rounding). */
+const IMPURE = /^rand/i;
+
+/**
+ * The value of a constant tree with floating-point noise around 0 made exactly 0: sin(π) = 1.2e-16 and
+ * 0.1 + 0.2 − 0.3 = 5.6e-17 are below their own rounding error, so they are 0; a small value the user typed, such as
+ * 6.626e-34 or e^(−100), is well above it and stays as it is. Only tiny results (below 1e-9) are checked.
+ */
+export function withoutNoise(node: MathNode, value: number, evaluate: (n: MathNode) => number): number {
+  if (!value || !Number.isFinite(value) || Math.abs(value) >= 1e-9) return value;
+  let impure = false;
+  node.traverse((n: any) => { if (n.isFunctionNode && IMPURE.test(n.fn?.name ?? '')) impure = true; });
+  if (impure) return value;
+  try {
+    const { e } = roundingError(node, evaluate);
+    return Number.isFinite(e) && Math.abs(value) <= 8 * e ? 0 : value;
+  } catch {
+    return value;
+  }
+}
+
 /** Free symbols of a node (excluding function names and built-ins). */
 export function freeSymbols(node: MathNode): Set<string> {
   const out = new Set<string>();
@@ -287,7 +394,8 @@ const nameHandler = (node: any) => {
 
 export function toTex(node: MathNode): string {
   try {
-    return node.toTex({ parenthesis: 'auto', implicit: 'hide', handler: nameHandler });
+    // nameHandler drops the space mathjs puts before a name, so 2·x would read \cdotx, which KaTeX cannot parse
+    return node.toTex({ parenthesis: 'auto', implicit: 'hide', handler: nameHandler }).replace(/\\cdot(?=[A-Za-z])/g, '\\cdot ');
   } catch {
     return node.toString();
   }
