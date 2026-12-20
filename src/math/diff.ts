@@ -8,13 +8,18 @@ import { compileFn, getAngleUnit, math, setAngleUnit, type Scope } from './compi
  * degrees, so d/dx asin(x) = (180/π)/√(1 − x²). The expression is rewritten in radians with the factors as
  * placeholder symbols (deg_ = π/180, rad_ = 180/π), differentiated by mathjs, and rewritten back in degrees.
  * ln is differentiated as mathjs's natural log. log10(u) (the user's log) is differentiated as ln(u)/ln 10 with ln 10
- * kept as a placeholder symbol (ln10_), so the result reads 1/(ln(10)·x) rather than 0.43429448190325176/x.
+ * kept as a placeholder symbol (ln10_), so the result reads 1/(ln(10)·x) rather than 0.43429448190325176/x. The same
+ * holds for log2(u) and log(u, b), which are ln(u)/ln(b), and for the natural log of any whole number from 2 up
+ * (ln2_ for ln 2): Derivative(log(x, 2)) reads 1/(ln(2)·x), not 1.4426950408889634/x.
  */
 
 const TRIG = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot']);
 const ARC: Record<string, string> = { asin: 'asin', acos: 'acos', atan: 'atan', arcsin: 'asin', arccos: 'acos', arctan: 'atan' };
 const ARC_NAMES = new Set(Object.values(ARC));
-const DEG = 'deg_', RAD = 'rad_', LN10 = 'ln10_';
+const DEG = 'deg_', RAD = 'rad_';
+/** ln n (n a whole number ≥ 2) as a placeholder symbol: ln10_, ln2_. */
+const LN = /^ln(\d+)_$/;
+const lnSym = (k: number) => new math.SymbolNode(`ln${k}_`) as MathNode;
 
 const fnName = (n: any): string | undefined => (n.isFunctionNode ? n.fn.name : undefined);
 const strip = (n: any): any => (n.isParenthesisNode ? strip(n.content) : n);
@@ -22,8 +27,19 @@ const isSym = (n: any, name: string) => n.isSymbolNode && n.name === name;
 const call = (name: string, args: MathNode[]) => new math.FunctionNode(new math.SymbolNode(name), args) as MathNode;
 const times = (a: MathNode, b: MathNode) => new math.OperatorNode('*', 'multiply', [a, b]) as MathNode;
 const paren = (n: MathNode) => new math.ParenthesisNode(n) as MathNode;
-const isTen = (n: any) => n.isConstantNode && Number(n.value) === 10;
-const uses = (n: MathNode, name: string) => { let found = false; n.traverse((c) => { if (isSym(c, name)) found = true; }); return found; };
+/** A whole number from 2 to 10^6 written as a constant, or null. */
+const wholeBase = (n: any): number | null => {
+  const k = n.isConstantNode ? Number(n.value) : NaN;
+  return Number.isInteger(k) && k >= 2 && k <= 1e6 ? k : null;
+};
+const usesLn = (n: MathNode) => { let found = false; n.traverse((c: any) => { if (c.isSymbolNode && LN.test(c.name)) found = true; }); return found; };
+/** ln(b) for the engine: the placeholder when b is a whole number, else mathjs log(b). */
+const lnOf = (b: MathNode): MathNode => { const k = wholeBase(strip(b)); return k === null ? call('log', [b]) : lnSym(k); };
+/** ln(u)/ln(b): a logarithm in base b. */
+const logBase = (u: MathNode, b: MathNode) => paren(new math.OperatorNode('/', 'divide', [lnOf(u), lnOf(b)]) as MathNode);
+
+/** ln k that differentiating made (d/dx 2^x = ln(2)·2^x) as the placeholder too, so simplify keeps it exact. */
+const lnConstants = (n: MathNode): MathNode => n.transform((c: any) => (fnName(c) === 'log' && c.args.length === 1 && wholeBase(strip(c.args[0])) !== null ? lnSym(wholeBase(strip(c.args[0]))!) : c));
 
 /** Rewrite for mathjs: ln → log, arcsin → asin; in degree mode also make the angle conversions explicit. */
 function toEngine(n: MathNode, deg: boolean): MathNode {
@@ -36,9 +52,11 @@ function toEngine(n: MathNode, deg: boolean): MathNode {
   }
   const m = n.map((c) => toEngine(c, deg)) as any;
   const name = fnName(m);
-  // ln 10 from an earlier derivative (or typed): the symbol again, so simplify does not fold it into 2.302585…
-  if ((name === 'ln' || name === 'log') && m.args.length === 1 && isTen(strip(m.args[0]))) return new math.SymbolNode(LN10) as MathNode;
-  if (name === 'log10' && m.args.length === 1) return paren(new math.OperatorNode('/', 'divide', [call('log', m.args), new math.SymbolNode(LN10) as MathNode]) as MathNode);
+  // ln 10 from an earlier derivative (or typed), ln 2: the symbol again, so simplify does not fold it into 2.302585…
+  if ((name === 'ln' || name === 'log') && m.args.length === 1 && wholeBase(strip(m.args[0])) !== null) return lnSym(wholeBase(strip(m.args[0]))!);
+  if ((name === 'log10' || name === 'lg') && m.args.length === 1) return logBase(m.args[0], new math.ConstantNode(10) as MathNode);
+  if (name === 'log2' && m.args.length === 1) return logBase(m.args[0], new math.ConstantNode(2) as MathNode);
+  if (name === 'log' && m.args.length === 2) return logBase(m.args[0], m.args[1]);
   if (name === 'ln' && m.args.length === 1) return call('log', m.args);
   if (name && TRIG.has(name) && m.args.length === 1 && deg) return call(name, [times(new math.SymbolNode(DEG) as MathNode, paren(m.args[0]))]);
   if (name && ARC[name] && m.args.length === 1) {
@@ -77,7 +95,8 @@ function toDegrees(n: MathNode): MathNode {
  */
 function constants(n: MathNode): MathNode {
   const s = n as any;
-  if (isSym(s, LN10)) return call('log', [new math.ConstantNode(10) as MathNode]);
+  const ln = s.isSymbolNode ? LN.exec(s.name) : null;
+  if (ln) return call('log', [new math.ConstantNode(Number(ln[1])) as MathNode]);
   if (isSym(s, DEG)) return math.parse('(pi / 180)') as MathNode;
   if (isSym(s, RAD)) return math.parse('(180 / pi)') as MathNode;
   if (fnName(s) === 'log' && s.args.length === 1) return call('ln', [constants(s.args[0])]);
@@ -97,9 +116,9 @@ function freeze(n: MathNode, on: boolean): MathNode {
 
 /** d/dv of a node, in the given angle unit, simplified. Throws when mathjs cannot differentiate it. */
 export function differentiate(node: MathNode, v: string, deg = false): MathNode {
-  const d = math.derivative(toEngine(node, deg), v, { simplify: false });
+  const d = lnConstants(math.derivative(toEngine(node, deg), v, { simplify: false }));
   // with ln 10 in it, 1/ln10_/x reads 1/(ln(10)·x)
-  const simplify = (x: MathNode) => (uses(x, LN10) ? math.simplify(x, [...(math.simplify as any).rules, 'n1/n2/n3 -> n1/(n2*n3)']) : math.simplify(x));
+  const simplify = (x: MathNode) => (usesLn(x) ? math.simplify(x, [...(math.simplify as any).rules, 'n1/n2/n3 -> n1/(n2*n3)']) : math.simplify(x));
   const simple = deg ? freeze(simplify(freeze(toDegrees(d), true)), false) : simplify(d);
   return constants(simple);
 }
@@ -119,7 +138,9 @@ export function hasTrig(node: MathNode): boolean {
 export function derivativesAt(node: MathNode, v: string, n: number, a: number, deg: boolean, scope: Scope): number[] {
   // deg_/rad_ stay symbols so simplify never folds (pi/180)^k into a value it treats as zero.
   let d = toEngine(node, deg);
-  const local: Scope = { ...scope, [LN10]: Math.LN10, ...(deg ? { [DEG]: Math.PI / 180, [RAD]: 180 / Math.PI } : {}) };
+  const lns: Scope = {};
+  d.traverse((c: any) => { const m = c.isSymbolNode ? LN.exec(c.name) : null; if (m) lns[c.name] = Math.log(Number(m[1])); });
+  const local: Scope = { ...scope, ...lns, ...(deg ? { [DEG]: Math.PI / 180, [RAD]: 180 / Math.PI } : {}) };
   const out: number[] = [];
   const at = (m: MathNode) => (compileFn(m, [v], local) as (x: number) => number)(a);
   const unit = getAngleUnit();

@@ -119,8 +119,9 @@ function toEngine(node: MathNode): string {
       if (name === 'log' && n.args.length === 2) {
         return new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0]]), new math.FunctionNode('log', [n.args[1]])]);
       }
-      if ((name === 'lg' || name === 'log10') && n.args.length === 1) {
-        return new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0]]), new math.FunctionNode('log', [new math.ConstantNode(10)])]);
+      if ((name === 'lg' || name === 'log10' || name === 'log2') && n.args.length === 1) {
+        const base = new math.ConstantNode(name === 'log2' ? 2 : 10);
+        return new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0]]), new math.FunctionNode('log', [base])]);
       }
       if (name === 'nthRoot' && n.args.length === 2) {
         return new math.OperatorNode('^', 'pow', [new math.ParenthesisNode(n.args[0]),

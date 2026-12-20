@@ -295,7 +295,10 @@ function termOut(t: Term, v: string | null): Out {
   if (!dParts.length) return { text: nt, tex: nx };
   const dt = joinText(dParts.map((p) => p.text)), dx = joinTex(dParts.map((p) => p.tex));
   const dWrap = dParts.length > 1 || /[+−\-·/ ]/.test(dt.replace(/^\(.*\)$/, ''));
-  const nWrap = /[+−]/.test(nt.replace(/\([^()]*\)/g, ''));
+  // a sum inside brackets, (ln(x) + 1), needs no second pair: only what is left outside every bracket counts
+  let outside = nt, prev = '';
+  while (outside !== prev) { prev = outside; outside = outside.replace(/\([^()]*\)/g, ''); }
+  const nWrap = /[+−]/.test(outside);
   return { text: `${nWrap ? `(${nt})` : nt}/${dWrap ? `(${dt})` : dt}`, tex: `\\frac{${nx}}{${dx}}` };
 }
 
