@@ -22,6 +22,7 @@ const en: Record<string, string> = {
   'cas.err.cantIntegrate': 'No antiderivative in elementary functions was found',
   'cas.err.diverges': 'The integral diverges', 'cas.err.integralUnknown': 'Could not determine whether the integral converges',
   'cas.err.noLimit': 'The two-sided limit does not exist', 'cas.err.limitUnknown': 'The engine could not determine the limit',
+  'cas.err.limitOscillates': 'The limit does not exist: the function keeps oscillating near this point',
   'cas.err.cantSum': 'No closed form was found for this sum', 'cas.err.notInt': 'This needs a whole number', 'cas.err.tooBig': 'This number is too big',
   'cas.err.timeout': 'This took too long and was stopped', 'cas.err.engine': 'This could not be computed',
   // graphing / algebra engine errors (src/math/errors.ts); {0}, {1} are filled by src/i18n/engineErrors.ts
@@ -303,6 +304,7 @@ const ar: Record<string, string> = {
   'cas.err.cantIntegrate': 'لم يُعثر على دالة أصلية بدوال أولية',
   'cas.err.diverges': 'التكامل متباعد', 'cas.err.integralUnknown': 'تعذّر تحديد ما إذا كان التكامل متقاربًا',
   'cas.err.noLimit': 'النهاية الثنائية غير موجودة', 'cas.err.limitUnknown': 'لم يتمكن المحرك من تحديد النهاية',
+  'cas.err.limitOscillates': 'النهاية غير موجودة: الدالة تبقى تتذبذب قرب هذه النقطة',
   'cas.err.cantSum': 'لم يُعثر على صيغة مغلقة لهذا المجموع', 'cas.err.notInt': 'هذا يحتاج إلى عدد صحيح', 'cas.err.tooBig': 'هذا العدد كبير جدًا',
   'cas.err.timeout': 'استغرق هذا وقتًا طويلًا فأُوقف', 'cas.err.engine': 'تعذّر حساب هذا',
   'graph.err.notNumber': 'ليس عددًا: {0}', 'graph.err.expectPoints': 'المطلوب هنا قائمة نقاط: {0}', 'graph.err.expectPoint': 'المطلوب هنا نقطة: {0}',
