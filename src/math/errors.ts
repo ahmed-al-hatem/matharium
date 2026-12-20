@@ -12,6 +12,8 @@ export const ENGINE_ERR_CODES = [
   'sigmaPositive', 'pointHost', 'pointOutside', 'locusMover', 'locusIndep', 'locusPoint', 'factorPoly', 'stepsCmd', 'collinear',
   'expectSegment', 'areaNeeds', 'lengthNeeds', 'textString', 'strokePoints', 'unknownCmd', 'empty', 'maxTwoVars', 'ineq3d',
   'useEquationZ', 'circular', 'undefinedVar', 'unknownFn', 'invalid', 'invalidCondition',
+  // Expand of something like (x + 1)^5000
+  'expandTooBig',
   // regression and statistics helpers
   'fitFewPoints', 'fitDegenerate', 'fitNoConverge', 'fitMinPoints', 'fitDegree', 'fitPositiveX', 'fitSpanX',
   'emptyList', 'binWidth', 'tooManyBins', 'binomialN', 'binomialP',
