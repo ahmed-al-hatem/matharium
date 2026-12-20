@@ -13,6 +13,7 @@ import { openMenu, useContextTrigger } from './ContextMenu';
 import { objectMenu } from './contextMenus';
 import { announce, resultMessage } from './announce';
 import { EngineErrorText } from './EngineError';
+import { RowPreciseButton } from './PreciseButton';
 import { engineErrorString } from '../i18n/engineErrors';
 import type { EngineErr } from '../math/errors';
 
@@ -139,6 +140,8 @@ function AlgebraItem({ r }: { r: Resolved }) {
             )}
           </div>
         )}
+        {/* an integral cut off by the time limit: compute it again for longer */}
+        {r.retry && !editing && <RowPreciseButton key={r.retry} retry={r.retry} />}
         {r.steps && !editing && (
           <button className={`steps-btn ${stepsOpen ? 'on' : ''}`} aria-expanded={stepsOpen}
             onClick={(e) => { e.stopPropagation(); setStepsOpen(!stepsOpen); }}>

@@ -22,13 +22,17 @@ export interface Out {
   /** exact form of display, built only when shown */
   exact?: () => string;
   steps?: () => Step[] | null; stepsOpen?: boolean;
+  /** A definite integral cut off by the time limit: the key to compute it again for longer (src/math/preciseIntegral.ts) */
+  retry?: string;
 }
 
 export type Fmt = (v: number) => string;
 
 /** The value line of a definite integral that diverges or cannot be decided (never a number for it). */
-export function improperNote(r: DefiniteIntegral): Pick<Out, 'display' | 'displayKey'> | null {
+export function improperNote(r: DefiniteIntegral, precise = false): Pick<Out, 'display' | 'displayKey'> | null {
   if (r.status === 'undefined') return { display: 'The function is not defined on the whole interval', displayKey: { key: 'integral.undefined' } };
+  // the longer computation ("Compute more precisely") was cut off too
+  if (r.status === 'unknown' && r.timedOut && precise) return { display: 'This integral needs too much computation, even with more time', displayKey: { key: 'integral.tooHardLong' } };
   if (r.status === 'unknown' && r.reason === 'work') return { display: 'This integral needs too much computation to evaluate here', displayKey: { key: 'integral.tooHard' } };
   if (r.status === 'unknown') return { display: 'Could not determine whether the integral converges', displayKey: { key: 'integral.unknown' } };
   if (r.status !== 'diverges') return null;

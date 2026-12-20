@@ -10,6 +10,7 @@ import { polyCoefficients } from '../../math/exact';
 import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from '../../math/steps';
 import type { MObj } from '../../math/types';
 import { useCasResults } from './client';
+import { PreciseButton } from '../../components/PreciseButton';
 import { CAS_COMMANDS, emptyCasData, migrateCasData, rowId, type CasData, type CasRow } from './data';
 import { CAS_COMMAND_SPECS } from '../../math/commands/cas';
 import { signature } from '../../math/commands';
@@ -75,7 +76,7 @@ export function CasApp() {
   const keyboardOpen = useStore((s) => s.keyboardOpen);
   const rows = data.rows;
   const inputs = useMemo(() => rows.map((r) => r.input), [rows]);
-  const { results, pending } = useCasResults(inputs, digits, sigFigs);
+  const { results, pending, precise, computePrecise } = useCasResults(inputs, digits, sigFigs);
   const [focusId, setFocusId] = useState<string | null>(null);
   const current = useRef<string | null>(null);
   // the row entered (Enter or a quick button), read out once its result is in; ready: the result shown is for its input
@@ -195,7 +196,8 @@ export function CasApp() {
                     <MathField value={row.input} autoFocus={focusId === row.id} ariaLabel={sub(t('cas.row'), String(i + 1))} preview
                       placeholder={i === rows.length - 1 ? t('cas.placeholder') : undefined}
                       onChange={(v) => setRow(row.id, { input: v })} onSubmit={() => next(i)} />
-                    <RowOutput r={r} busy={pending[i]} approx={approx} t={t} onToggle={() => setRow(row.id, { approx: !approx })} />
+                    <RowOutput r={r} busy={pending[i]} approx={approx} t={t} onToggle={() => setRow(row.id, { approx: !approx })}
+                      preciseBusy={precise[i] && pending[i]} onPrecise={() => computePrecise(i)} />
                   </div>
                   {(rows.length > 1 || row.input) && (
                     <button className="icon-btn cas-del" aria-label={sub(t('cas.deleteRow'), String(i + 1))} title={t('cas.deleteRowShort')}
@@ -242,14 +244,24 @@ function errorText(r: CasResult, t: T) {
   return sub(msg, r.arg ?? '');
 }
 
-function RowOutput({ r, busy, approx, t, onToggle }: { r: CasResult | undefined; busy: boolean; approx: boolean; t: T; onToggle(): void }) {
+function RowOutput({ r, busy, approx, t, onToggle, preciseBusy, onPrecise }: {
+  r: CasResult | undefined; busy: boolean; approx: boolean; t: T; onToggle(): void; preciseBusy: boolean; onPrecise(): void;
+}) {
   const [stepsOpen, setStepsOpen] = useState(false);
   const steps = r?.steps;
   const load = useMemo(() => (steps ? () => loadSteps(steps) : null), [steps]);
   // no live roles here: rows recompute while typing; the result or error is read out on Enter (casAnnouncement)
   if (!r) return busy ? <div className="cas-busy">{t('cas.working')}</div> : null;
   if (r.kind === 'empty') return null;
-  if (r.kind === 'error') return <div className="cas-error">{errorText(r, t)}</div>;
+  if (r.kind === 'error') {
+    return (
+      <>
+        <div className="cas-error">{errorText(r, t)}</div>
+        {/* an integral cut off by the time limit: the worker computes the row again with a longer one */}
+        {r.errCode === 'integralTimeLimit' && <PreciseButton className="cas-precise" busy={preciseBusy} onClick={onPrecise} />}
+      </>
+    );
+  }
   const hasApprox = !!r.approxTex;
   const showApprox = approx && hasApprox;
   const text = r.kind === 'bool' ? t(r.bool ? 'cas.true' : 'cas.false') : (showApprox ? r.approxText : r.text) ?? '';

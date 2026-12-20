@@ -2,7 +2,7 @@ import { polyAt, RIEMANN_RULES, type RiemannRule, riemannSum, solveODE, taylorCo
 import { compileFn, parseExpr, texName, toTex } from '../compile';
 import { derivativesAt, differentiate, hasTrig } from '../diff';
 import { MathError } from '../errors';
-import { definiteIntegral } from '../quad';
+import { integralFor } from '../preciseIntegral';
 import { derivative as numDeriv, integrate } from '../solve';
 import { derivativeSteps } from '../steps';
 import type { Fn1, Value } from '../types';
@@ -40,9 +40,9 @@ const runIntegral: GraphingHandler = ({ eng, A, need }) => {
   const { f, param } = eng.fn(A[0]);
   if (A.length >= 3) {
     const a = eng.num(A[1]), b = eng.num(A[2]);
-    const r = definiteIntegral(f, a, b);
+    const { r, retry, precise } = integralFor(`Integral(${A.join(',')})`, f, a, b);
     const value = r.value;
-    return { value: { type: 'integral', f, a, b, value }, ...(improperNote(r) ?? eng.dual((n) => `= ${n(value)}`)) };
+    return { value: { type: 'integral', f, a, b, value }, ...(improperNote(r, precise) ?? eng.dual((n) => `= ${n(value)}`)), retry };
   }
   const F: Fn1 = (x) => integrate(f, 0, x, 200);
   return { value: { type: 'function', f: F, param, tex: '' }, display: 'numeric antiderivative, F(0) = 0' };
@@ -52,9 +52,9 @@ const runIntegralBetween: GraphingHandler = ({ eng, A, need }) => {
   need(4);
   const f = eng.fn(A[0]).f, g = eng.fn(A[1]).f;
   const a = eng.num(A[2]), b = eng.num(A[3]);
-  const r = definiteIntegral((x) => f(x) - g(x), a, b);
+  const { r, retry, precise } = integralFor(`IntegralBetween(${A.join(',')})`, (x) => f(x) - g(x), a, b);
   const value = r.value;
-  return { value: { type: 'between', f, g, a, b, value }, ...(improperNote(r) ?? { display: `= ${eng.f(value)}` }) };
+  return { value: { type: 'between', f, g, a, b, value }, ...(improperNote(r, precise) ?? { display: `= ${eng.f(value)}` }), retry };
 };
 
 const runRiemannSum: GraphingHandler = ({ eng, A, need }) => {
