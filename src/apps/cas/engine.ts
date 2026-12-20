@@ -1,8 +1,9 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { compileFn, math, parseExpr, setAngleUnit, texName, toText, withoutNoise } from '../../math/compile';
+import { compileFn, exactDigits, math, parseExpr, setAngleUnit, texName, toText, withoutNoise } from '../../math/compile';
 import { condTexts, domainCheck, domainConds } from '../../math/domain';
+import { expansionTooBig } from '../../math/expand';
 import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
@@ -17,7 +18,8 @@ import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas'
  */
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
-export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
+export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine'
+  | 'expandTooBig';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
 export type StepsRef =
@@ -206,6 +208,8 @@ function approxOf(src: string, digits: number): Pretty | null {
   }
   const fold = (n: any): MathNode => {
     if (n.isConstantNode || (n.isSymbolNode && n.name === 'e')) return n;
+    // −50031545098999707 is exact already: as a float it would lose its last digits
+    if (n.isOperatorNode && n.fn === 'unaryMinus' && exactDigits(n.args[0]) !== undefined) return n;
     if (symbolsOf(n).size === 0) {
       const v = numeric(n.toString());
       if (v !== null) {
@@ -646,6 +650,8 @@ const HANDLERS: Record<string, Handler> = {
   },
   expand(args, { digits }) {
     argCount('Expand', args, 1);
+    // (x + 1)^5000 would keep the engine busy until the row times out: say why at once instead
+    if ((args[0].eq ?? [exprOf(args[0])]).some(expansionTooBig)) throw new CasError('expandTooBig');
     if (args[0].eq) return value('', digits, `${nstr(`expand(${toEngine(args[0].eq[0])})`)}=${nstr(`expand(${toEngine(args[0].eq[1])})`)}`);
     return value(nstr(`expand(${toEngine(exprOf(args[0]))})`), digits);
   },

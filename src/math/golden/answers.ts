@@ -79,6 +79,24 @@ const GRAPHING: GoldenCase[] = [
   g('Expand', 'Expand((x + 1)/sqrt(2))', { display: ['= √2/2 x + √2/2', '= (√2x + √2)/2', '= √2x/2 + √2/2'], fn: '(x+1)/sqrt(2)' }, {
     note: 'the denominator is rationalized: 1/√2 = √2/2',
   }),
+  // high powers: exact whole coefficients past 2^53, fast, and a clear error when the result is too big to show
+  g('Expand', 'Expand((x + 1)^40)', { displayHas: ['= x^40 + 40x^39 + 780x^38 + 9880x^37', '+ 137846528820x^20 +', '+ 780x^2 + 40x + 1'], fn: '(x+1)^40' }, {
+    note: 'binomial coefficients C(40, k): C(40, 20) = 137846528820, C(40, 2) = 780',
+  }),
+  g('Expand', 'Expand((x + 1)^60)', { displayHas: ['+ 118264581564861424x^30 +', '+ 1770x^2 + 60x + 1'], displayLacks: ['e+', '118264581564861440'], fn: '(x+1)^60' }, {
+    note: 'C(60, 30) = 118264581564861424, above 2^53 ≈ 9.007e15, so a float would round it',
+  }),
+  g('Expand', 'Expand((2x - 3)^35)', { displayHas: ['= 34359738368x^35', '- 84702742261530624x^30 +', '+ 363736074436925718528x^25 -', '- 50031545098999707'] }, {
+    note: 'x^35: 2^35; x^30: C(35, 5)·2^30·(−3)^5; x^25: C(35, 10)·2^25·3^10; constant: (−3)^35 = −3^35',
+  }),
+  g('Expand', 'Expand((x/3 + 1)^40)', { displayHas: ['= x^40/12157665459056928801 +', '+ 40x/3 + 1'] }, { note: 'x^40 has 1/3^40, and 3^40 = 12157665459056928801' }),
+  g('Expand', 'Expand((x + y)^25)', { displayHas: ['= x^25 + 25x^24y + 300x^23y^2', '+ 5200300x^13y^12 + 5200300x^12y^13 +', '+ 25xy^24 + y^25'] }, {
+    note: 'C(25, 12) = C(25, 13) = 5200300',
+  }),
+  g('Expand', 'Expand((x + 0.123456789123)^10)', { displayHas: ['= x^10 + 1.23456789123x^9 +'], fn: '(x+0.123456789123)^10' }, {
+    note: 'a decimal gives decimal coefficients: 10·0.123456789123 = 1.23456789123',
+  }),
+  g('Expand', 'Expand((x + 1)^5000)', { error: 'expandTooBig' }, { note: '5001 terms: more than the 500 that are shown' }),
   g('Factor', 'Factor(x^3 - 6x^2 + 11x - 6)', { display: '= (x − 1)(x − 2)(x − 3)' }, { note: 'rational roots 1, 2, 3' }),
   g('Factor', 'Factor(2x^2 - 8)', { display: '= 2(x − 2)(x + 2)' }),
   g('Factor', 'Factor(x^4 - 5x^2 + 6)', { display: ['= (x² − 2)(x² − 3)', '= (x² − 3)(x² − 2)'] }, { note: 'over the rationals; √2 and √3 are irrational' }),
@@ -208,6 +226,14 @@ const CAS: GoldenCase[] = [
   c('Expand', 'Expand((x + 1)^5)', { display: 'x⁵ + 5x⁴ + 10x³ + 10x² + 5x + 1', fn: '(x+1)^5' }, { sig: 0 }),
   c('Expand', 'Expand((x + sqrt(2))^2)', { display: ['x² + 2√2·x + 2', 'x² + 2√2x + 2'], fn: '(x+sqrt(2))^2' }, { sig: 0 }),
   c('Expand', 'Expand((x + 1)^2 = 4x)', { display: 'x² + 2x + 1 = 4x' }, { sig: 1 }),
+  c('Expand', 'Expand((x + 1)^40)', { displayHas: ['x^40 + 40x^39 + 780x^38', '+ 137846528820x^20 +', '+ 40x + 1'], fn: '(x+1)^40', at: [0.3, 1.1, 2.4] }, {
+    sig: 0, note: 'C(40, 20) = 137846528820; checked at x > 0, where adding up the expanded terms in floats does not cancel',
+  }),
+  c('Expand', 'Expand((2x - 3)^35)', {
+    displayHas: ['34359738368x^35', '- 84702742261530624x^30 +', '+ 363736074436925718528x^25 -', '- 50031545098999707'],
+    texHas: ['84702742261530624 {x}^{30}'],
+  }, { sig: 0, note: 'C(35, 5)·2^30·3^5 = 84702742261530624 and 3^35 = 50031545098999707: past 2^53, so they must not be rounded' }),
+  c('Expand', 'Expand((x + 1)^5000)', { error: 'expandTooBig' }, { sig: 0, note: '5001 terms: more than the 500 that are shown' }),
   c('Factor', 'Factor(x^4 - 16)', { fn: 'x^4 - 16', displayHas: ['(x − 2)', '(x + 2)', '(x² + 4)'] }, { sig: 0 }),
   c('Factor', 'Factor(360)', { display: '2³·3²·5' }, { sig: 0, note: '360 = 8·9·5' }),
   c('Solve', 'Solve(x^2 - 5x + 6 = 0)', { display: '{x = 2, x = 3}' }, { sig: 0 }),

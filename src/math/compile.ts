@@ -174,9 +174,29 @@ export function legacyLogs(src: string): string {
   return out;
 }
 
+// ---------- whole numbers too big for a float ----------
+
+/**
+ * A whole number above 2^53 (a coefficient of (x + 1)^60, 3^40) cannot be a float without losing its last digits.
+ * It is kept as a ConstantNode whose value is the nearest float, so it still evaluates and draws, and which also
+ * carries its exact digits: the printers (format.ts, toText, toTex) show those.
+ */
+export function bigConstant(b: bigint): MathNode {
+  const node = new math.ConstantNode(Number(b)) as MathNode & { exactInt?: string };
+  if (b > BigInt(Number.MAX_SAFE_INTEGER) || b < -BigInt(Number.MAX_SAFE_INTEGER)) node.exactInt = b.toString();
+  return node;
+}
+
+/** The exact digits of a constant made by bigConstant, or undefined. */
+export function exactDigits(node: unknown): string | undefined {
+  const n = node as { isConstantNode?: boolean; exactInt?: unknown };
+  return n?.isConstantNode && typeof n.exactInt === 'string' ? n.exactInt : undefined;
+}
+
 /** Text of an app tree for the user: a natural log (mathjs `log` with one argument) reads `ln`, since `log` means base 10. */
 export function toText(node: MathNode, options: Record<string, unknown> = {}): string {
-  const handler = (n: any, o: any) => (n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log' && n.args.length === 1 ? `ln(${n.args[0].toString(o)})` : undefined);
+  const handler = (n: any, o: any) => exactDigits(n)
+    ?? (n.isFunctionNode && n.fn?.isSymbolNode && n.fn.name === 'log' && n.args.length === 1 ? `ln(${n.args[0].toString(o)})` : undefined);
   return node.toString({ ...options, handler } as never);
 }
 
@@ -391,6 +411,8 @@ export function texName(name: string): string {
 const PRIME = /^([A-Za-z]\w*?)_d(\d)$/;
 
 const nameHandler = (node: any, options: any) => {
+  const big = exactDigits(node);
+  if (big !== undefined) return big;
   if (node.isSymbolNode && !GREEK.has(node.name) && /^[A-Za-z]\w*$/.test(node.name)) return texName(node.name);
   if (node.isFunctionNode && node.fn?.isSymbolNode) {
     const name = node.fn.name as string;
