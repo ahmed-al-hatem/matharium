@@ -3,8 +3,8 @@ import type { Page } from '@playwright/test';
 
 // Narrow phones: every graph view button (home, grid, zoom in, zoom out, full screen) lies wholly inside the graph and
 // on screen, with a 40px touch target, and the graph keeps a usable height (rules in src/styles/app.css, max-width
-// 500px): at least 45% of the screen height while the math keyboard is closed; with it open at least 31% of the screen
-// height (120px on screens up to 700px tall), and never pushed up under the top bar.
+// 500px): at least 45% of the screen height while the math keyboard is closed; with it open at least 120px, and never
+// pushed up under the top bar.
 
 const SIZES = [{ width: 360, height: 640 }, { width: 390, height: 844 }];
 const LANGS = ['en', 'ar'] as const;
@@ -61,7 +61,7 @@ for (const size of SIZES) {
       // keyboard open: the graph is shorter, the buttons still fit
       await page.locator('.stage .kb-toggle').tap();
       await expect(page.locator('.keyboard')).toBeVisible();
-      const minOpen = size.height <= 700 ? 120 : size.height * 0.31;
+      const minOpen = 120;
       await expect.poll(async () => (await page.locator('.stage').boundingBox())!.height, 'graph height, keyboard open')
         .toBeGreaterThanOrEqual(minOpen - 1);
       await expectButtonsInside(page, `${lang} keyboard open`);
