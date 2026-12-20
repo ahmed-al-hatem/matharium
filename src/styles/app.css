@@ -558,6 +558,9 @@ html[dir='rtl'] .props-panel h2 { padding: 10px 16px 10px 8px; }
      up under the top bar (a 31vh minimum did that by a few px at 390x844) */
   .app.kb-open .stage { min-height: 120px; }
   .app.kb-open .panel { height: 106px; min-height: 0; flex: none; }
+  /* the views rail steps aside while the keyboard is open (it comes back when the keyboard closes): with it, a Pixel 7
+     could not fit the keyboard, a 30% graph and an algebra row without pushing the graph under the top bar */
+  .app.kb-open .rail { display: none; }
   .view-ctrls { flex-direction: row; gap: 6px; bottom: 10px; inset-inline-end: 10px; }
   .fab { width: 40px; height: 40px; }
   .kb-toggle { bottom: 10px; inset-inline-start: 10px; }
@@ -566,9 +569,8 @@ html[dir='rtl'] .props-panel h2 { padding: 10px 16px 10px 8px; }
   /* a thin scrollbar (on the inline-start edge in Arabic, as the platform places it) instead of a wide grey bar */
   .panel-scroll, .cas-scroll { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 }
-/* short phones (360x640): with the keyboard open there is no room for the views rail or an algebra row; the panel
-   shows its input row only, and the rail comes back with the keyboard closed. The graph keeps its 120px. */
+/* short phones (360x640): with the keyboard open there is no room for an algebra row either; the panel shows its input
+   row only. The graph keeps its 120px. */
 @media (max-width: 500px) and (max-height: 700px) {
-  .app.kb-open .rail { display: none; }
   .app.kb-open .panel { height: 58px; }
 }
