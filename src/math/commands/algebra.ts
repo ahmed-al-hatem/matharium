@@ -5,7 +5,7 @@ import { condTexts, domainConds } from '../domain';
 import { solveEquation } from '../equation';
 import { MathError } from '../errors';
 import { factoredTex, factoredText, factorPoly, polyCoefficients, toExact } from '../exact';
-import { cancelRational, expandExact } from '../expand';
+import { cancelRational, EXPAND_MAX_POW, EXPAND_MAX_TERMS, expandExact, ExpansionTooBig, rationalizeIsQuick } from '../expand';
 import { implicitOf, intersectGeom } from '../geometry';
 import { asCommand, asTuple, splitRelation } from '../parser';
 import { clean, extrema, roots, solveSystem } from '../solve';
@@ -106,9 +106,18 @@ const runSimplify: GraphingHandler = ({ eng, A, need, name, selfName }) => {
   const n = eng.node(A[0]);
   const letters = eng.unknowns(n);
   // exactly first: √2 and 1/3 stay exact, a √ leaves the denominator, a common factor of a fraction cancels
-  const exact = name === 'Expand' ? expandExact(n) : letters.length === 1 ? cancelRational(n, letters[0], eng.scope) : null;
+  let exact: MathNode | null;
+  try {
+    exact = name === 'Expand' ? expandExact(n) : letters.length === 1 ? cancelRational(n, letters[0], eng.scope) : null;
+  } catch (e) {
+    if (e instanceof ExpansionTooBig) throw new MathError('expandTooBig', [EXPAND_MAX_TERMS, EXPAND_MAX_POW], `This expansion is too big to show: more than ${EXPAND_MAX_TERMS} terms or a power above ${EXPAND_MAX_POW}`);
+    throw e;
+  }
   let r: MathNode;
   if (exact) r = exact;
+  // mathjs rationalize slows down exponentially with the power ((x + 1)^31 never finished): past a small power
+  // what expandExact cannot do (sin(x), √x) is only simplified
+  else if (name === 'Expand' && !rationalizeIsQuick(n)) r = math.simplify(n);
   else try { r = name === 'Expand' ? math.rationalize(n) as MathNode : math.simplify(n); } catch { r = math.simplify(n); }
   const unk = eng.unknowns(r);
   const param = unk.find((u) => VARS.includes(u)) ?? 'x';
