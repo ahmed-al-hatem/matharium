@@ -1,5 +1,5 @@
 import type { MathNode } from 'mathjs';
-import { math, texName } from '../../math/compile';
+import { bigConstant, exactDigits, math, texName } from '../../math/compile';
 import { fmt } from '../../math/solve';
 
 /**
@@ -10,8 +10,11 @@ import { fmt } from '../../math/solve';
 
 // ---------- model ----------
 
-/** A rational coefficient (or a decimal one: d = 1, n not an integer). */
-interface Coef { n: number; d: number }
+/**
+ * A rational coefficient (or a decimal one: d = 1, n not an integer). Past 2^53 a whole numerator or denominator
+ * is also kept exactly in bn / bd (n and d are then only the nearest floats, for signs and ordering).
+ */
+interface Coef { n: number; d: number; bn?: bigint; bd?: bigint }
 type Atom =
   | { k: 'sym'; name: string }
   | { k: 'num'; v: Coef }
@@ -28,12 +31,39 @@ function coef(n: number, d = 1): Coef {
   if (Number.isInteger(n) && Number.isInteger(d)) { const g = gcd(n, d); return { n: n / g, d: d / g }; }
   return { n: n / d, d: 1 };
 }
-const cmul = (a: Coef, b: Coef) => coef(a.n * b.n, a.d * b.d);
-const cinv = (a: Coef) => coef(a.d, a.n);
+const SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+/** The exact fraction of a coefficient, or null for a decimal one. */
+function exactOf(c: Coef): [bigint, bigint] | null {
+  if (c.bn !== undefined && c.bd !== undefined) return [c.bn, c.bd];
+  return Number.isSafeInteger(c.n) && Number.isSafeInteger(c.d) ? [BigInt(c.n), BigInt(c.d)] : null;
+}
+/** A coefficient from an exact fraction: plain numbers when they fit a float exactly, else with bn / bd. */
+function bigCoef(n: bigint, d = 1n): Coef {
+  if (d < 0n) { n = -n; d = -d; }
+  let a = n < 0n ? -n : n, b = d;
+  while (b) [a, b] = [b, a % b];
+  if (a > 1n) { n /= a; d /= a; }
+  if (n <= SAFE && n >= -SAFE && d <= SAFE) return { n: Number(n), d: Number(d) };
+  return { n: Number(n), d: Number(d), bn: n, bd: d };
+}
+/** a·b, exactly when both are fractions and the result passes 2^53. */
+function cmul(a: Coef, b: Coef): Coef {
+  const r = coef(a.n * b.n, a.d * b.d);
+  if (a.bn === undefined && b.bn === undefined && Number.isSafeInteger(r.n) && Number.isSafeInteger(r.d)) return r;
+  const x = exactOf(a), y = exactOf(b);
+  return x && y ? bigCoef(x[0] * y[0], x[1] * y[1]) : r;
+}
+const cinv = (a: Coef) => (a.bn !== undefined ? bigCoef(a.bd!, a.bn) : coef(a.d, a.n));
+const cneg = (a: Coef): Coef => (a.bn !== undefined ? { n: -a.n, d: a.d, bn: -a.bn, bd: a.bd } : coef(-a.n, a.d));
+const cabs = (a: Coef): Coef => (a.n < 0 ? cneg(a) : a);
+/** The numerator and the denominator of a coefficient, each as a whole coefficient. */
+const cnum = (a: Coef): Coef => (a.bn !== undefined ? bigCoef(a.bn) : coef(a.n));
+const cden = (a: Coef): Coef => (a.bd !== undefined ? bigCoef(a.bd) : coef(a.d));
+const isOneC = (a: Coef) => a.n === 1 && a.d === 1 && a.bn === undefined;
 const cval = (a: Coef) => a.n / a.d;
 const ONE: Sum = [{ c: coef(1), f: [] }];
 const isNum = (s: Sum): Coef | null => (s.length === 1 && s[0].f.length === 0 ? s[0].c : s.length === 0 ? coef(0) : null);
-const negate = (s: Sum): Sum => s.map((t) => ({ ...t, c: coef(-t.c.n, t.c.d) }));
+const negate = (s: Sum): Sum => s.map((t) => ({ ...t, c: cneg(t.c) }));
 
 function atomOf(s: Sum): Atom {
   const n = isNum(s);
@@ -83,6 +113,8 @@ export function toModel(node: MathNode): Sum {
   const n = node as any;
   if (n.isParenthesisNode) return toModel(n.content);
   if (n.isConstantNode) {
+    const big = exactDigits(n);
+    if (big !== undefined) return [{ c: bigCoef(BigInt(big)), f: [] }];
     const v = Number(n.value);
     return [{ c: coef(v), f: [] }];
   }
@@ -201,6 +233,10 @@ const TEX_FN = new Set(['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'sinh', 'cosh'
 const FN_NAME: Record<string, string> = { log: 'ln', asin: 'arcsin', acos: 'arccos', atan: 'arctan' };
 
 function coefOut(c: Coef): Out {
+  if (c.bn !== undefined) {
+    const n = c.bn.toString(), d = c.bd!.toString();
+    return c.bd === 1n ? { text: n, tex: n } : { text: `${n}/${d}`, tex: `\\frac{${n}}{${d}}` };
+  }
   if (c.d !== 1) return { text: `${c.n}/${c.d}`, tex: `\\frac{${c.n}}{${c.d}}` };
   if (Number.isInteger(c.n)) return { text: String(c.n), tex: String(c.n) };
   const s = fmt(c.n, 12, false, 0);
@@ -286,11 +322,11 @@ function termOut(t: Term, v: string | null): Out {
     if (e && cval(e) < 0) den.push({ base: fa.base, exp: [{ c: coef(-e.n, e.d), f: [] }] });
     else num.push(fa);
   }
-  const cn = Math.abs(t.c.n), cd = t.c.d;
+  const cn = cnum(cabs(t.c)), cd = cden(t.c);
   const nParts = sortFactors(num, v).map((fa) => factorOut(fa, v));
   const dParts = sortFactors(den, v).map((fa) => factorOut(fa, v));
-  if (cn !== 1 || !nParts.length) nParts.unshift(coefOut(coef(cn)));
-  if (cd !== 1) dParts.unshift(coefOut(coef(cd)));
+  if (!isOneC(cn) || !nParts.length) nParts.unshift(coefOut(cn));
+  if (!isOneC(cd)) dParts.unshift(coefOut(cd));
   const nt = joinText(nParts.map((p) => p.text)), nx = joinTex(nParts.map((p) => p.tex));
   if (!dParts.length) return { text: nt, tex: nx };
   const dt = joinText(dParts.map((p) => p.text)), dx = joinTex(dParts.map((p) => p.tex));
@@ -320,9 +356,23 @@ function sumOut(s: Sum, v: string | null): Out {
 
 export interface Pretty { text: string; tex: string }
 
-/** Parse a result string from the engine (mathjs syntax is accepted too). */
+const BIG_INT = /(?<![\w.])(\d{16,})(?![\d.]|e[+-]?\d)/g;
+const BIG_NAME = /^__big(\d+)$/;
+
+/**
+ * Parse a result string from the engine (mathjs syntax is accepted too). Whole numbers of 16 digits or more
+ * (the engine keeps them exact: (2x − 3)^35 has 84702742261530624·x^30) stay exact as bigConstant nodes, which
+ * the printer shows with all their digits; mathjs alone would round them to floats.
+ */
 export function parseResult(src: string): MathNode {
-  return math.parse(src);
+  if (!BIG_INT.test(src)) return math.parse(src);
+  BIG_INT.lastIndex = 0;
+  const node = math.parse(src.replace(BIG_INT, '(__big$1)'));
+  return node.transform((n: any) => {
+    const inner = n.isParenthesisNode ? n.content : n;
+    const m = inner.isSymbolNode ? BIG_NAME.exec(inner.name) : null;
+    return m ? bigConstant(BigInt(m[1])) : n;
+  });
 }
 
 /** Pretty text and TeX of an expression tree. */
@@ -353,8 +403,8 @@ export function splitFraction(src: string, v: string | null): { num: Pretty; den
     if (e && cval(e) < 0) den.push({ base: fa.base, exp: [{ c: coef(-e.n, e.d), f: [] }] });
     else num.push(fa);
   }
-  const numT: Term = { c: coef(Math.abs(t.c.n)), f: num };
-  const denT: Term | null = t.c.d !== 1 || den.length ? { c: coef(t.c.d), f: den } : null;
+  const numT: Term = { c: cnum(cabs(t.c)), f: num };
+  const denT: Term | null = !isOneC(cden(t.c)) || den.length ? { c: cden(t.c), f: den } : null;
   return { num: termOut(numT, v), den: denT ? termOut(denT, v) : null, negative: t.c.n < 0 };
 }
 
