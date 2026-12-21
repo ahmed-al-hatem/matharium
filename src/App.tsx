@@ -115,7 +115,7 @@ export default function App() {
   const shownPanel = panel && app.rail.includes(panel) ? panel : null;
 
   return (
-    <div className="app">
+    <div className={`app${keyboardOpen && app.keyboard ? ' kb-open' : ''}`}>
       <LiveRegion />
       <TopBar displayName={displayName} onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} />
       <div className="main">
