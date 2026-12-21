@@ -1,12 +1,14 @@
 import { roundedSide, roundingNames } from './roundingLimit';
 import nerdamer from 'nerdamer';
 import { all, create, type MathNode } from 'mathjs';
-import { compileFn, math, parseExpr, setAngleUnit, texName, toText, withoutNoise } from '../../math/compile';
+import { compileFn, exactDigits, math, parseExpr, setAngleUnit, texName, toText, withoutNoise } from '../../math/compile';
 import { condTexts, domainCheck, domainConds } from '../../math/domain';
-import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
+import { expansionTooBig } from '../../math/expand';
+import { definiteIntegral, PRECISE_MS, setIntegralTimeLimit, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
+import { limitByBounds } from './squeeze';
 import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas';
 
 /**
@@ -17,7 +19,8 @@ import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas'
  */
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
-export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine';
+export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'integralTimeLimit' | 'integralTooHard' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine'
+  | 'expandTooBig' | 'limitOscillates';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
 export type StepsRef =
@@ -48,11 +51,17 @@ export interface CasResult {
   error?: string;
 }
 
-/** Rounding of numeric (≈) values: `digits` decimal places, or significant figures when `sig` is set (as in Settings). */
-export interface CasOpts { digits?: number; sig?: boolean }
+/**
+ * Rounding of numeric (≈) values: `digits` decimal places, or significant figures when `sig` is set (as in Settings).
+ * `precise`: the row's definite integrals get the longer time limit PRECISE_MS ("Compute more precisely").
+ */
+export interface CasOpts { digits?: number; sig?: boolean; precise?: boolean }
 
 /** Set per row from CasOpts (the worker evaluates one row at a time). */
-let SIG = false;
+let SIG = false, PRECISE = false;
+
+/** The error of a numeric integral that stopped at a limit: the time limit can be raised for the row, once. */
+const unknownIntegral = (r: DefiniteIntegral): CasErr => (r.timedOut ? (PRECISE ? 'integralTooHard' : 'integralTimeLimit') : 'integralUnknown');
 
 class CasError extends Error {
   constructor(public code: CasErr, public arg?: string) { super(code); }
@@ -119,8 +128,9 @@ function toEngine(node: MathNode): string {
       if (name === 'log' && n.args.length === 2) {
         return new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0]]), new math.FunctionNode('log', [n.args[1]])]);
       }
-      if ((name === 'lg' || name === 'log10') && n.args.length === 1) {
-        return new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0]]), new math.FunctionNode('log', [new math.ConstantNode(10)])]);
+      if ((name === 'lg' || name === 'log10' || name === 'log2') && n.args.length === 1) {
+        const base = new math.ConstantNode(name === 'log2' ? 2 : 10);
+        return new math.OperatorNode('/', 'divide', [new math.FunctionNode('log', [n.args[0]]), new math.FunctionNode('log', [base])]);
       }
       if (name === 'nthRoot' && n.args.length === 2) {
         return new math.OperatorNode('^', 'pow', [new math.ParenthesisNode(n.args[0]),
@@ -206,6 +216,8 @@ function approxOf(src: string, digits: number): Pretty | null {
   }
   const fold = (n: any): MathNode => {
     if (n.isConstantNode || (n.isSymbolNode && n.name === 'e')) return n;
+    // −50031545098999707 is exact already: as a float it would lose its last digits
+    if (n.isOperatorNode && n.fn === 'unaryMinus' && exactDigits(n.args[0]) !== undefined) return n;
     if (symbolsOf(n).size === 0) {
       const v = numeric(n.toString());
       if (v !== null) {
@@ -551,7 +563,7 @@ function definite(node: MathNode, v: string, a: string, b: string, digits: numbe
       const out = improperAtEnds(f, F, v, a, b, an!, bn!, at);
       if (out !== null) return value(out, digits);
     }
-    throw new CasError(check.status === 'diverges' ? 'diverges' : 'integralUnknown');
+    throw new CasError(check.status === 'diverges' ? 'diverges' : unknownIntegral(check));
   }
   const want = check.value;
   const agrees = (src: string) => {
@@ -616,7 +628,7 @@ function toInfinity(node: MathNode, f: (x: number) => number, v: string, a: stri
   const atEnd = (c: number) => c === lo || c === hi;
   // a pole inside: the integral diverges whatever happens at infinity
   if (window.status === 'diverges' && !ends.every(atEnd)) throw new CasError('diverges');
-  if (window.status === 'unknown' && !(ends.length && ends.every(atEnd))) throw new CasError('integralUnknown');
+  if (window.status === 'unknown' && !(ends.length && ends.every(atEnd))) throw new CasError(unknownIntegral(window));
   const F = antiderivative(node, v);
   // at a finite bound where the integrand blows up, F is taken as a one-sided limit
   const term = (x: string, n: number) => (Number.isFinite(n) && ends.includes(n) ? nstr(`limit(${F},${v},${x},${n === lo ? 'right' : 'left'})`) : sub(F, x));
@@ -646,6 +658,8 @@ const HANDLERS: Record<string, Handler> = {
   },
   expand(args, { digits }) {
     argCount('Expand', args, 1);
+    // (x + 1)^5000 would keep the engine busy until the row times out: say why at once instead
+    if ((args[0].eq ?? [exprOf(args[0])]).some(expansionTooBig)) throw new CasError('expandTooBig');
     if (args[0].eq) return value('', digits, `${nstr(`expand(${toEngine(args[0].eq[0])})`)}=${nstr(`expand(${toEngine(args[0].eq[1])})`)}`);
     return value(nstr(`expand(${toEngine(exprOf(args[0]))})`), digits);
   },
@@ -770,9 +784,24 @@ const HANDLERS: Record<string, Handler> = {
       if (/limit\(|\b(NaN|undefined)\b/.test(result)) throw new CasError('limitUnknown');
       return result === 'Inf' || result === '-Inf' ? result.replace('Inf', 'Infinity') : result;
     };
-    if (/^[+-]?Infinity$/.test(at)) return value(side('both'), digits);
-    const left = side('left');
-    const right = side('right');
+    let left: string, right: string;
+    try {
+      if (/^[+-]?Infinity$/.test(at)) return value(side('both'), digits);
+      left = side('left');
+      right = side('right');
+    } catch (e) {
+      // sin(1/x) near 0 stops the engine: x·sin(1/x) → 0 (squeeze), sin(1/x) has no limit (it oscillates)
+      if (!(e instanceof CasError && e.code === 'limitUnknown') || symbolic) throw e;
+      const bounds = limitByBounds(node, v, { at, value: numeric(at) ?? (/^-Infinity$/.test(at) ? -Infinity : /^\+?Infinity$/.test(at) ? Infinity : NaN) }, (n, dir) => {
+        try {
+          const r = nstr(`limit(${toEngine(n)},${v},${at},${dir})`);
+          return /limit\(|\b(NaN|undefined)\b/.test(r) ? null : r;
+        } catch { return null; }
+      });
+      if (bounds?.kind === 'zero') return value('0', digits);
+      if (bounds?.kind === 'oscillates') throw new CasError('limitOscillates');
+      throw e;
+    }
     // An unspecified parameter can change the sign or cancel a pole entirely.
     if (symbolic && (left !== right || /Infinity/.test(left))) throw new CasError('limitUnknown');
     if (left !== right) throw new CasError('noLimit');
@@ -918,12 +947,17 @@ export function evaluateRow(s: Session, input: string, opts: CasOpts = {}): CasR
   const index = s.refs.length;
   let res: CasResult;
   SIG = !!opts.sig;
+  PRECISE = !!opts.precise;
+  const limit = PRECISE ? setIntegralTimeLimit(PRECISE_MS) : null;
   try {
     res = run(s, index, input, opts.digits ?? 6);
   } catch (e) {
     res = e instanceof CasError
       ? { kind: 'error', errCode: e.code, arg: e.arg }
       : { kind: 'error', errCode: 'engine', error: (e as Error)?.message };
+  } finally {
+    if (limit !== null) setIntegralTimeLimit(limit);
+    PRECISE = false;
   }
   s.refs.push(res.ref);
   s.errors.push(res.kind === 'error');

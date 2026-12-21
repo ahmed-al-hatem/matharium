@@ -117,6 +117,11 @@ export interface Resolved {
   steps?: () => Step[] | null;
   /** Show the steps expanded (the Steps command) */
   stepsOpen?: boolean;
+  /**
+   * A definite integral cut off by the time limit: the key that computePrecise (src/math/preciseIntegral.ts)
+   * takes to compute it again with a longer limit ("Compute more precisely")
+   */
+  retry?: string;
   /** symbols that were undefined (used to auto-create sliders) */
   missing?: string[];
   /** obj.showIf is false right now */

@@ -9,11 +9,19 @@ test('phone layout: no horizontal scroll and the graph stays usable with the key
   expect(sw).toBeLessThanOrEqual(iw);
   const stage = (await page.locator('.stage').boundingBox())!;
   expect(stage.height).toBeGreaterThanOrEqual(ih * 0.3);
+  // the graph is below the top bar, not pushed up under it
+  const bar = (await page.locator('.topbar').boundingBox())!;
+  expect(stage.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
   // everything important is on screen
-  for (const sel of ['.topbar', '.rail', '.keyboard', '.alg-input-row']) {
+  for (const sel of ['.topbar', '.keyboard', '.alg-input-row']) {
     const b = (await page.locator(sel).boundingBox())!;
     expect(b.y + b.height, sel).toBeLessThanOrEqual(ih + 1);
   }
+  // the views rail steps aside while the keyboard is open, and is back on screen when it closes
+  await expect(page.locator('.rail')).toBeHidden();
+  await page.evaluate(() => (window as any).__matharium.getState().setKeyboard(false));
+  const rail = (await page.locator('.rail').boundingBox())!;
+  expect(rail.y + rail.height).toBeLessThanOrEqual(ih + 1);
 });
 
 test('phone layout: the worksheet preview fits the screen width', async ({ page }) => {

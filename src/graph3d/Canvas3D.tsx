@@ -11,20 +11,14 @@ import { exporters } from '../io/fileio';
 import { cam3d } from './handle';
 import { openMenu, useContextTrigger } from '../components/ContextMenu';
 import { graph3dMenu } from '../components/contextMenus';
-import { useT } from '../i18n/i18n';
+import { useNumerals, useT } from '../i18n/i18n';
+import type { Numerals } from '../i18n/numerals';
+import { tickText3d } from './labels';
 
 
 const AXIS_COLORS = ['#E45B45', '#6DC4AA', '#3282F6'];
 /** Camera offset from the target at "home", in units of the range. */
 const HOME = new THREE.Vector3(2.1, -2.6, 1.7);
-
-// AnaglyphEffect keeps its StereoCamera private and fixes the eye separation at 0.064, which is far too small for a camera
-// some 30 units away; tie it to the focus distance (set to the orbit distance before each anaglyph render) instead.
-const stereoUpdate = THREE.StereoCamera.prototype.update;
-THREE.StereoCamera.prototype.update = function (this: THREE.StereoCamera, cam: THREE.PerspectiveCamera) {
-  this.eyeSep = cam.focus / 30;
-  stereoUpdate.call(this, cam);
-};
 
 /** Cabinet projection: depth recedes at 45°, drawn at half length. */
 const OBLIQUE = { k: 0.5, angle: Math.PI / 4 };
@@ -57,7 +51,7 @@ function niceStep(x: number) {
   return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= x * 0.999)!;
 }
 
-function buildAxes(R: number, show: boolean, grid: boolean, showPlane: boolean, polar = false) {
+function buildAxes(R: number, show: boolean, grid: boolean, showPlane: boolean, polar = false, numerals: Numerals = 'latin') {
   const g = new THREE.Group();
   const step = niceStep(R / 6);
   const ticks: number[] = [];
@@ -106,7 +100,7 @@ function buildAxes(R: number, show: boolean, grid: boolean, showPlane: boolean, 
     g.add(name);
     for (const v of ticks) {
       if (v === 0) continue;
-      const s = label(String(v).replace('-', '−'), '#787978', R * 0.05);
+      const s = label(tickText3d(v, step, numerals), '#787978', R * 0.05, numerals);
       s.position.copy(d.clone().multiplyScalar(v));
       if (i < 2) s.position.z -= R * 0.05; else s.position.x -= R * 0.06;
       g.add(s);
@@ -123,6 +117,7 @@ export function Canvas3D() {
   const homeToken = useStore((s) => s.homeToken);
   const autoRotate = useStore((s) => s.autoRotate);
   const t = useT();
+  const numerals = useNumerals();
   const traces = useStore((s) => s.traces);
   useTraceRecorder(items);
   const projRef = useRef<Projection>(settings.projection);
@@ -159,7 +154,11 @@ export function Canvas3D() {
       if (p !== 'anaglyph' && anaglyph) { anaglyph.dispose(); anaglyph = null; }
       if (p === 'anaglyph') {
         if (!anaglyph) { anaglyph = new AnaglyphEffect(renderer); anaglyph.setSize(el.clientWidth, el.clientHeight); }
-        camera.focus = camera.position.distanceTo(controls.target);
+        // AnaglyphEffect defaults to a 0.064 eye separation and a screen plane 0.5 units away, far too small for a camera
+        // some 30 units away: put the screen plane (zero parallax) at the orbit target and scale the eye separation to it
+        const focus = camera.position.distanceTo(controls.target);
+        anaglyph.planeDistance = focus;
+        anaglyph.eyeSep = focus / 30;
         anaglyph.render(scene, camera);
       } else if (p === 'orthographic' || p === 'oblique') {
         syncParallel(ortho, camera, controls.target, p === 'oblique');
@@ -232,9 +231,10 @@ export function Canvas3D() {
     const c = ctx.current!;
     c.axes.children.forEach(dispose);
     c.axes.clear();
-    c.axes.add(buildAxes(R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType === 'polar'));
+    c.axes.add(buildAxes(R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType === 'polar', numerals));
     c.render();
-  }, [R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType]);
+    // numerals: the tick labels are redrawn when the digit style or the interface language changes
+  }, [R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType, numerals]);
 
   // objects
   useEffect(() => {
@@ -244,14 +244,14 @@ export function Canvas3D() {
     const planes = clipPlanes(R * 1.0001);
     for (const r of items) {
       try {
-        const o = build(r, R, planes, labelDefault(settings, '3d', r.value?.type === 'point' || r.value?.type === 'point3d'));
+        const o = build(r, R, planes, labelDefault(settings, '3d', r.value?.type === 'point' || r.value?.type === 'point3d'), numerals);
         if (o) c.content.add(o);
       } catch (e) {
         console.warn('3D build failed', r.obj.name, e);
       }
     }
     c.render();
-  }, [items, R, settings.labels]);
+  }, [items, R, settings.labels, numerals]);
 
   // traces of moving points
   useEffect(() => {

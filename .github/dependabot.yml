@@ -15,6 +15,30 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+    # The React 19 / Vite major upgrade is deferred to its own toolchain sprint (owner's decision, sprint 3 plan,
+    # December 2026): these packages move together, so single-package major PRs (e.g. react-dom 19 without react 19)
+    # cannot pass on their own. Minor and patch updates still come. Remove this block when the toolchain sprint starts.
+    ignore:
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@types/react-dom"
+        update-types: [version-update:semver-major]
+      - dependency-name: "@vitejs/plugin-react"
+        update-types: [version-update:semver-major]
+      - dependency-name: vite
+        update-types: [version-update:semver-major]
+      - dependency-name: vitest
+        update-types: [version-update:semver-major]
+      - dependency-name: "@vitest/coverage-v8"
+        update-types: [version-update:semver-major]
+      - dependency-name: vite-plugin-pwa
+        update-types: [version-update:semver-major]
+      - dependency-name: "@vite-pwa/assets-generator"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
