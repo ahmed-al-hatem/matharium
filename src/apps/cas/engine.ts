@@ -4,7 +4,7 @@ import { all, create, type MathNode } from 'mathjs';
 import { compileFn, exactDigits, math, parseExpr, setAngleUnit, texName, toText, withoutNoise } from '../../math/compile';
 import { condTexts, domainCheck, domainConds } from '../../math/domain';
 import { expansionTooBig } from '../../math/expand';
-import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
+import { definiteIntegral, PRECISE_MS, setIntegralTimeLimit, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
@@ -19,7 +19,7 @@ import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas'
  */
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
-export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine'
+export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'integralTimeLimit' | 'integralTooHard' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine'
   | 'expandTooBig' | 'limitOscillates';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
@@ -51,11 +51,17 @@ export interface CasResult {
   error?: string;
 }
 
-/** Rounding of numeric (≈) values: `digits` decimal places, or significant figures when `sig` is set (as in Settings). */
-export interface CasOpts { digits?: number; sig?: boolean }
+/**
+ * Rounding of numeric (≈) values: `digits` decimal places, or significant figures when `sig` is set (as in Settings).
+ * `precise`: the row's definite integrals get the longer time limit PRECISE_MS ("Compute more precisely").
+ */
+export interface CasOpts { digits?: number; sig?: boolean; precise?: boolean }
 
 /** Set per row from CasOpts (the worker evaluates one row at a time). */
-let SIG = false;
+let SIG = false, PRECISE = false;
+
+/** The error of a numeric integral that stopped at a limit: the time limit can be raised for the row, once. */
+const unknownIntegral = (r: DefiniteIntegral): CasErr => (r.timedOut ? (PRECISE ? 'integralTooHard' : 'integralTimeLimit') : 'integralUnknown');
 
 class CasError extends Error {
   constructor(public code: CasErr, public arg?: string) { super(code); }
@@ -557,7 +563,7 @@ function definite(node: MathNode, v: string, a: string, b: string, digits: numbe
       const out = improperAtEnds(f, F, v, a, b, an!, bn!, at);
       if (out !== null) return value(out, digits);
     }
-    throw new CasError(check.status === 'diverges' ? 'diverges' : 'integralUnknown');
+    throw new CasError(check.status === 'diverges' ? 'diverges' : unknownIntegral(check));
   }
   const want = check.value;
   const agrees = (src: string) => {
@@ -622,7 +628,7 @@ function toInfinity(node: MathNode, f: (x: number) => number, v: string, a: stri
   const atEnd = (c: number) => c === lo || c === hi;
   // a pole inside: the integral diverges whatever happens at infinity
   if (window.status === 'diverges' && !ends.every(atEnd)) throw new CasError('diverges');
-  if (window.status === 'unknown' && !(ends.length && ends.every(atEnd))) throw new CasError('integralUnknown');
+  if (window.status === 'unknown' && !(ends.length && ends.every(atEnd))) throw new CasError(unknownIntegral(window));
   const F = antiderivative(node, v);
   // at a finite bound where the integrand blows up, F is taken as a one-sided limit
   const term = (x: string, n: number) => (Number.isFinite(n) && ends.includes(n) ? nstr(`limit(${F},${v},${x},${n === lo ? 'right' : 'left'})`) : sub(F, x));
@@ -941,12 +947,17 @@ export function evaluateRow(s: Session, input: string, opts: CasOpts = {}): CasR
   const index = s.refs.length;
   let res: CasResult;
   SIG = !!opts.sig;
+  PRECISE = !!opts.precise;
+  const limit = PRECISE ? setIntegralTimeLimit(PRECISE_MS) : null;
   try {
     res = run(s, index, input, opts.digits ?? 6);
   } catch (e) {
     res = e instanceof CasError
       ? { kind: 'error', errCode: e.code, arg: e.arg }
       : { kind: 'error', errCode: 'engine', error: (e as Error)?.message };
+  } finally {
+    if (limit !== null) setIntegralTimeLimit(limit);
+    PRECISE = false;
   }
   s.refs.push(res.ref);
   s.errors.push(res.kind === 'error');

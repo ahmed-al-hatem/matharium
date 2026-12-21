@@ -24,6 +24,11 @@ export interface DefiniteIntegral {
   at?: number[];
   /** 'work': 'unknown' because the work limit was reached (e.g. |sin 500x| over [0, 100]), not because of growth. */
   reason?: 'work';
+  /**
+   * Set with reason 'work' when it was the time limit that stopped the integral (not the evaluation limit): a longer
+   * limit may give the value (see PRECISE_MS).
+   */
+  timedOut?: true;
 }
 
 const finite = Number.isFinite;
@@ -45,6 +50,11 @@ export const MAX_EVALS = 1_000_000;
 const MAX_MS = 150;
 const MAX_LEAVES = 4000;
 let maxMs = MAX_MS;
+/**
+ * The time limit of "Compute more precisely": an integral cut off by the default limit is computed again with this
+ * one, only when the user asks (the graph re-evaluates on every edit, so the default must stay short).
+ */
+export const PRECISE_MS = 2000;
 
 /**
  * Sets the default time limit of an integral in milliseconds (150 unless changed) and returns the previous one. The
@@ -58,7 +68,9 @@ export function setIntegralTimeLimit(ms: number): number {
 }
 
 /** Thrown inside the integral when the work limit is reached; turned into status 'unknown'. */
-class OutOfBudget extends Error {}
+class OutOfBudget extends Error {
+  constructor(public time: boolean) { super(time ? 'time limit' : 'evaluation limit'); }
+}
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 type Side = { kind: 'ok'; p: number } | { kind: 'diverges'; sign: number } | { kind: 'unknown' } | { kind: 'undefined' };
@@ -285,7 +297,7 @@ function tanhSinh(f: Fn1, p: number, q: number, pp: number, pq: number, mag: num
 
 /** Tanh-sinh with bisection where it does not settle (e.g. a kink such as |x| inside the piece). */
 function piece(f: Fn1, p: number, q: number, pp: number, pq: number, work: { leaves: number; mean: number; whole: number }, depth = 0): number {
-  if (++work.leaves > MAX_LEAVES) throw new OutOfBudget();
+  if (++work.leaves > MAX_LEAVES) throw new OutOfBudget(false);
   // accuracy is measured against the size of this piece's share of the integral (mean |f| times its width),
   // so the errors of many small pieces cannot add up to a visible error
   const r = tanhSinh(f, p, q, pp, pq, work.mean * (q - p), work.whole);
@@ -300,14 +312,16 @@ function budgeted(f: Fn1, maxEvals: number, maxMs: number): Fn1 {
   let n = 0;
   const end = now() + maxMs;
   return (x) => {
-    if (++n > maxEvals || ((n & 1023) === 0 && now() > end)) throw new OutOfBudget();
+    if (++n > maxEvals) throw new OutOfBudget(false);
+    if ((n & 1023) === 0 && now() > end) throw new OutOfBudget(true);
     return f(x);
   };
 }
 
 /**
  * ∫ₐᵇ f(x) dx, as a proper or improper integral. The work is limited (by default MAX_EVALS evaluations of f
- * and 150 ms, see setIntegralTimeLimit); past the limit the status is 'unknown'.
+ * and 150 ms, see setIntegralTimeLimit); past the limit the status is 'unknown' with reason 'work', and with
+ * timedOut when the time limit was the one reached.
  */
 export function definiteIntegral(f: Fn1, a: number, b: number, limit: { maxEvals?: number; maxMs?: number } = {}): DefiniteIntegral {
   if (!finite(a) || !finite(b)) return { value: NaN, status: 'unknown' };
@@ -317,7 +331,7 @@ export function definiteIntegral(f: Fn1, a: number, b: number, limit: { maxEvals
   try {
     r = integral(g, Math.min(a, b), Math.max(a, b));
   } catch (e) {
-    if (e instanceof OutOfBudget) return { value: NaN, status: 'unknown', reason: 'work' };
+    if (e instanceof OutOfBudget) return e.time ? { value: NaN, status: 'unknown', reason: 'work', timedOut: true } : { value: NaN, status: 'unknown', reason: 'work' };
     throw e;
   }
   return a > b ? { ...r, value: r.value === 0 ? 0 : -r.value } : r;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { math } from '../../math/compile';
-import { divisors, evaluateRows, isPrime, type CasResult } from './engine';
+import { divisors, evaluateRow, evaluateRows, isPrime, newSession, type CasResult } from './engine';
+import { setIntegralTimeLimit } from '../../math/quad';
 import { CAS_COMMANDS } from './data';
 
 /**
@@ -421,5 +422,29 @@ describe('the Graphing syntaxes in the CAS', () => {
     expect(run1('Derivative(x^2, 0)').errCode).toBe('notInt');
     // a letter in second place is still the variable
     expect(run1('Derivative(x^2 t, t)').text).toBe('x²');
+  });
+});
+
+describe('Compute more precisely (integrals cut off by the time limit)', () => {
+  // ∫₀¹⁰ |sin 100x| dx needs some 271,000 evaluations: a 1 ms limit always cuts it off
+  const I = 'Integral(abs(sin(100x)), x, 0, 10)';
+  it('says the integral stopped at the time limit (not that convergence is unknown)', () => {
+    const old = setIntegralTimeLimit(1);
+    try {
+      expect(evaluateRow(newSession(), I)).toEqual({ kind: 'error', errCode: 'integralTimeLimit' });
+      expect(evaluateRow(newSession(), 'Integral(abs(sin(100x)), 0, 10)').errCode).toBe('integralTimeLimit');
+    } finally { setIntegralTimeLimit(old); }
+    // an unknown convergence keeps its own message
+    expect(run1('Integral(sin(1/x)/x, x, 0, 1)').errCode).toBe('integralUnknown');
+  });
+  it('computes the row with the longer limit when asked, and puts the limit back', () => {
+    const old = setIntegralTimeLimit(1);
+    try {
+      const r = evaluateRow(newSession(), I, { precise: true });
+      expect(r.kind).toBe('value');
+      close(Number(r.ref), (636 + 1 - Math.cos(1000 - 318 * Math.PI)) / 100, 1e-9);
+      // the next row is back on the short limit
+      expect(evaluateRow(newSession(), I).errCode).toBe('integralTimeLimit');
+    } finally { setIntegralTimeLimit(old); }
   });
 });

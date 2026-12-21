@@ -442,6 +442,7 @@ function run(objs: MObj[], digits: number, sheet: Record<string, string> = {}, o
         if (out.exact) withExact(r, out.exact);
         if (out.steps) { const make = out.steps; let cached: Step[] | null | undefined; r.steps = () => (cached === undefined ? (cached = safeSteps(make)) : cached); }
         if (out.stepsOpen) r.stepsOpen = true;
+        if (out.retry) r.retry = out.retry;
         res.set(o.id, r);
       } catch (e) {
         if (e instanceof UndefinedSymbolError && names.has(e.symbol) && !eng.values.has(e.symbol) && e.symbol !== nameOf(o)) {

@@ -179,6 +179,8 @@ html[dir='rtl'] .drawer { animation-name: slide-rtl; }
 .approx-btn.on { color: var(--accent-blue); border-color: var(--accent-blue); }
 .steps-btn { margin-top: 6px; padding: 1px 10px; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text-muted-axes); font-size: 12.5px; line-height: 20px; }
 .steps-btn:hover, .steps-btn.on { color: var(--accent-blue); border-color: var(--accent-blue); }
+.precise-btn { margin-inline-end: 6px; }
+.precise-btn:disabled { cursor: progress; color: var(--accent-blue); border-color: var(--accent-blue); }
 .steps-list { margin: 8px 0 2px; padding: 0; list-style: none; counter-reset: step; cursor: default; }
 .steps-list li { counter-increment: step; position: relative; padding-block: 6px; padding-inline: 26px 0; border-top: 1px solid var(--line); }
 .steps-list li::before { content: counter(step); position: absolute; inset-inline-start: 0; top: 9px; width: 18px; height: 18px; border-radius: 50%; background: var(--line-strong); color: var(--text-highlight); font-size: 11px; line-height: 18px; text-align: center; font-family: var(--font-mono); }
