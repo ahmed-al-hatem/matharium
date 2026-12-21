@@ -8,6 +8,7 @@ import { definiteIntegral, type DefiniteIntegral } from '../../math/quad';
 import { asList, normalize, splitArgs, splitRelation } from '../../math/parser';
 import { fmt } from '../../math/solve';
 import { hasRoot, mainVar, parseResult, pretty, prettyNode, splitFraction, toModel, type Pretty } from './format';
+import { limitByBounds } from './squeeze';
 import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas';
 
 /**
@@ -19,7 +20,7 @@ import { CAS_COMMAND_SPECS, type CasCommandSpec } from '../../math/commands/cas'
 
 /** Error codes the UI translates (`cas.err.<code>`); `arg` fills the {0} placeholder. */
 export type CasErr = 'syntax' | 'ref' | 'noRef' | 'args' | 'unknownCmd' | 'cantIntegrate' | 'diverges' | 'integralUnknown' | 'noLimit' | 'limitUnknown' | 'cantSum' | 'notInt' | 'tooBig' | 'timeout' | 'engine'
-  | 'expandTooBig';
+  | 'expandTooBig' | 'limitOscillates';
 
 /** Steps the phase-1 code can show for this row (inputs in mathjs syntax). */
 export type StepsRef =
@@ -777,9 +778,24 @@ const HANDLERS: Record<string, Handler> = {
       if (/limit\(|\b(NaN|undefined)\b/.test(result)) throw new CasError('limitUnknown');
       return result === 'Inf' || result === '-Inf' ? result.replace('Inf', 'Infinity') : result;
     };
-    if (/^[+-]?Infinity$/.test(at)) return value(side('both'), digits);
-    const left = side('left');
-    const right = side('right');
+    let left: string, right: string;
+    try {
+      if (/^[+-]?Infinity$/.test(at)) return value(side('both'), digits);
+      left = side('left');
+      right = side('right');
+    } catch (e) {
+      // sin(1/x) near 0 stops the engine: x·sin(1/x) → 0 (squeeze), sin(1/x) has no limit (it oscillates)
+      if (!(e instanceof CasError && e.code === 'limitUnknown') || symbolic) throw e;
+      const bounds = limitByBounds(node, v, { at, value: numeric(at) ?? (/^-Infinity$/.test(at) ? -Infinity : /^\+?Infinity$/.test(at) ? Infinity : NaN) }, (n, dir) => {
+        try {
+          const r = nstr(`limit(${toEngine(n)},${v},${at},${dir})`);
+          return /limit\(|\b(NaN|undefined)\b/.test(r) ? null : r;
+        } catch { return null; }
+      });
+      if (bounds?.kind === 'zero') return value('0', digits);
+      if (bounds?.kind === 'oscillates') throw new CasError('limitOscillates');
+      throw e;
+    }
     // An unspecified parameter can change the sign or cancel a pole entirely.
     if (symbolic && (left !== right || /Infinity/.test(left))) throw new CasError('limitUnknown');
     if (left !== right) throw new CasError('noLimit');

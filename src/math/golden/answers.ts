@@ -282,8 +282,19 @@ const CAS: GoldenCase[] = [
   c('Limit', 'Limit(sin(x)/x, 0)', { display: '1' }, { sig: 0 }),
   c('Limit', 'Limit((1 + 1/n)^n, n, Infinity)', { display: 'e' }, { sig: 1 }),
   c('Limit', 'Limit(x sin(1/x), 0)', { display: '0' }, {
-    sig: 0, note: 'professor #17: |x sin(1/x)| ≤ |x| (squeeze)', knownBug: 'answers that the limit could not be determined',
+    sig: 0, note: 'professor #17: |x sin(1/x)| ≤ |x| (squeeze)',
   }),
+  // a bounded factor that oscillates: squeeze to 0, or no limit at all, never a guess
+  c('Limit', 'Limit(x^2 cos(1/x), 0)', { display: '0' }, { sig: 0, note: '|x² cos(1/x)| ≤ x² → 0 (squeeze)' }),
+  c('Limit', 'Limit((x - 1) cos(1/(x - 1)), x, 1)', { display: '0' }, { sig: 1, note: '|(x − 1) cos(1/(x − 1))| ≤ |x − 1| → 0 (squeeze)' }),
+  c('Limit', 'Limit(sin(x) sin(1/x), 0)', { display: '0' }, { sig: 0, note: '|sin x · sin(1/x)| ≤ |sin x| → 0 (squeeze)' }),
+  c('Limit', 'Limit(sin(1/x), 0)', { error: 'limitOscillates' }, {
+    sig: 0, note: 'sin(1/x) is 1 at x = 2/((4k + 1)π) and −1 at x = 2/((4k + 3)π), as close to 0 as you like: no limit',
+  }),
+  c('Limit', 'Limit((1/x) sin(1/x), 0)', { error: 'limitOscillates' }, {
+    sig: 0, note: 'unbounded times oscillating: 0 at x = 1/(kπ), ±1/x at the peaks; no limit, and certainly not 0',
+  }),
+  c('Limit', 'Limit(sin(x), x, Infinity)', { error: 'limitOscillates' }, { sig: 1, note: 'sin x keeps taking the values 1 and −1 as x grows' }),
   c('Sum', 'Sum(k, k, 1, 100)', { display: '5050' }, { sig: 0, note: '100·101/2' }),
   c('Sum', 'Sum(k^2, k, 1, n)', { fn: 'n*(n + 1)*(2n + 1)/6', vars: ['n'], at: [1, 2, 5, 10] }, { sig: 0 }),
   c('Numeric', 'Numeric(pi)', { display: '3.14159265358979' }, { sig: 0, note: '15 significant digits' }),
