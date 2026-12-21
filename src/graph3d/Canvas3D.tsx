@@ -18,14 +18,6 @@ const AXIS_COLORS = ['#E45B45', '#6DC4AA', '#3282F6'];
 /** Camera offset from the target at "home", in units of the range. */
 const HOME = new THREE.Vector3(2.1, -2.6, 1.7);
 
-// AnaglyphEffect keeps its StereoCamera private and fixes the eye separation at 0.064, which is far too small for a camera
-// some 30 units away; tie it to the focus distance (set to the orbit distance before each anaglyph render) instead.
-const stereoUpdate = THREE.StereoCamera.prototype.update;
-THREE.StereoCamera.prototype.update = function (this: THREE.StereoCamera, cam: THREE.PerspectiveCamera) {
-  this.eyeSep = cam.focus / 30;
-  stereoUpdate.call(this, cam);
-};
-
 /** Cabinet projection: depth recedes at 45°, drawn at half length. */
 const OBLIQUE = { k: 0.5, angle: Math.PI / 4 };
 
@@ -159,7 +151,11 @@ export function Canvas3D() {
       if (p !== 'anaglyph' && anaglyph) { anaglyph.dispose(); anaglyph = null; }
       if (p === 'anaglyph') {
         if (!anaglyph) { anaglyph = new AnaglyphEffect(renderer); anaglyph.setSize(el.clientWidth, el.clientHeight); }
-        camera.focus = camera.position.distanceTo(controls.target);
+        // AnaglyphEffect defaults to a 0.064 eye separation and a screen plane 0.5 units away, far too small for a camera
+        // some 30 units away: put the screen plane (zero parallax) at the orbit target and scale the eye separation to it
+        const focus = camera.position.distanceTo(controls.target);
+        anaglyph.planeDistance = focus;
+        anaglyph.eyeSep = focus / 30;
         anaglyph.render(scene, camera);
       } else if (p === 'orthographic' || p === 'oblique') {
         syncParallel(ortho, camera, controls.target, p === 'oblique');

@@ -10,11 +10,12 @@ export class LoadBoundary extends Component<{ children: ReactNode; resetKey: str
   state: State = { failure: null, key: this.props.resetKey };
 
   static getDerivedStateFromError(error: unknown): Pick<State, 'failure'> {
-    // Three.js reports these two failures when its WebGL2 context request returns null.
+    // Three.js reports these two failures when its WebGL2 context request returns null (since r170 or so the
+    // message starts with "THREE.WebGLRenderer: ").
     const webglUnavailable = error instanceof Error && [
       'Error creating WebGL context.',
       'Error creating WebGL context with your selected attributes.',
-    ].includes(error.message);
+    ].includes(error.message.replace(/^THREE\.WebGLRenderer: /, ''));
     return { failure: webglUnavailable ? 'webglUnavailable' : 'loadFailed' };
   }
 
