@@ -101,6 +101,19 @@ const GRAPHING: GoldenCase[] = [
   g('Derivative', 'Derivative(f)', { fn: '3x^2 - 3' }, { sig: 0, setup: ['f(x) = x^3 - 3x'] }),
   g('Derivative', 'Derivative(x^4, 2)', { fn: '12x^2' }, { sig: 1 }),
   g('Derivative', 'Derivative(ln(x))', { fn: '1/x', at: [0.5, 1, 2, 7] }, { sig: 0 }),
+  // log is base 10: its derivative keeps ln 10 exact, 1/(ln(10)·x), not 0.4343/x
+  g('Derivative', 'Derivative(log(x))', { fn: '1/(x*log(10))', at: [0.5, 1, 2, 7], texHas: ['\\frac{1}{\\ln\\left(10\\right)\\cdot x}'], texLacks: ['0.434'] }, {
+    sig: 0, note: 'log x = ln x / ln 10, so (log x)′ = 1/(x ln 10)',
+  }),
+  g('Derivative', 'Derivative(log(x^2 + 1))', { fn: '2x/((x^2 + 1)*log(10))', texHas: ['\\ln\\left(10\\right)'], texLacks: ['0.434', '0.868'] }, {
+    sig: 0, note: 'chain rule: 2x/((x² + 1) ln 10)',
+  }),
+  g('Derivative', 'Derivative(ln(x))', { texHas: ['\\frac{1}{x}'], texLacks: ['\\ln\\left(10'] }, { sig: 0, note: 'the natural log is unchanged: 1/x' }),
+  g('Derivative', "f'(2)", { value: 1 / (2 * Math.LN10), display: '= 0.2171', tol: 1e-12 }, { setup: ['f(x) = log(x)'], note: '1/(2 ln 10) = 0.217147…' }),
+  g('Derivative', 'Derivative(log(x, 2))', { fn: '1/(x*log(2))', at: [0.5, 1, 2, 7], texHas: ['\\ln\\left(2\\right)'], texLacks: ['1.4426'] }, {
+    sig: 0, note: 'log base 2: 1/(x ln 2), not 1.4426950408889634/x',
+  }),
+  g('Derivative', 'Derivative(2^x)', { fn: '2^x*log(2)', texHas: ['\\ln\\left(2\\right)'], texLacks: ['0.693'] }, { sig: 0, note: '(2^x)′ = 2^x ln 2' }),
   g('Integral', 'Integral(x^2)', { deriv: 'x^2', display: 'numeric antiderivative, F(0) = 0', fn: 'x^3/3', tol: 1e-6 }, { sig: 0 }),
   g('Integral', 'Integral(x^2, 0, 2)', { value: 8 / 3, display: '= 2.6667', exact: '= 8/3' }, { sig: 1 }),
   g('Integral', 'Integral(1/x^2, -1, 1)', { display: 'The integral diverges (to +∞)' }, { sig: 1, note: '1/x² > 0 with a non-integrable pole at 0' }),
@@ -227,6 +240,11 @@ const CAS: GoldenCase[] = [
   c('Derivative', 'Derivative(x^3 sin(x))', { fn: '3x^2 sin(x) + x^3 cos(x)' }, { sig: 0, note: 'product rule' }),
   c('Derivative', 'Derivative(e^(2t), t)', { fn: '2e^(2t)', vars: ['t'] }, { sig: 1 }),
   c('Derivative', 'Derivative(x^5, x, 3)', { fn: '60x^2', display: '60x²' }, { sig: 2 }),
+  c('Derivative', 'Derivative(log(x))', { display: '1/(x·ln(10))', fn: '1/(x*log(10))' }, { sig: 0, note: 'log is base 10: 1/(x ln 10)' }),
+  c('Derivative', 'Derivative(log(x^2 + 1))', { display: '2x/((x² + 1)ln(10))', fn: '2x/((x^2 + 1)*log(10))' }, { sig: 0, note: 'chain rule' }),
+  c('Derivative', 'Derivative(ln(x))', { display: '1/x', fn: '1/x' }, { sig: 0 }),
+  c('Derivative', 'Derivative(log2(x))', { display: '1/(x·ln(2))', fn: '1/(x*log(2))' }, { sig: 0, note: 'log2 x = ln x / ln 2 (it was read as a letter: the answer was "log2")' }),
+  c('Derivative', 'Derivative(x log(x))', { display: '(ln(x) + 1)/ln(10)', fn: '(log(x) + 1)/log(10)' }, { sig: 0, note: 'product rule; one pair of brackets' }),
   c('Derivative', 'Derivative(x^5, 3)', { fn: '60x^2', display: '60x²' }, { sig: 3, note: 'the Graphing syntax Derivative(f, n)' }),
   c('Integral', 'Integral(x e^x)', { deriv: 'x e^x' }, { sig: 0, note: 'by parts: (x − 1)eˣ + C' }),
   c('Integral', 'Integral(cos(t), t)', { deriv: 'cos(t)', vars: ['t'] }, { sig: 1 }),

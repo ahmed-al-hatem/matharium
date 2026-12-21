@@ -134,6 +134,34 @@ describe('Derivative(log(x)) keeps ln 10 exact', () => {
   });
 });
 
+describe('other bases keep their ln exact too', () => {
+  it('log(x, 2), log2(x) and log(2, x): ln 2 stays a symbol', () => {
+    for (const s of ['Derivative(log(x, 2))', 'Derivative(log2(x))']) {
+      const d = value(s);
+      expect(d.tex, s).toBe('o_{0}(x) = \\frac{1}{\\ln\\left(2\\right)\\cdot x}');
+      expect(d.value?.type === 'function' && d.value.f(2), s).toBeCloseTo(1 / (2 * Math.LN2), 12);
+    }
+    const d = value('Derivative(log(2, x))'); // ln 2 / ln x
+    expect(d.tex).not.toMatch(/0\.693/);
+    expect(d.value?.type === 'function' && d.value.f(3)).toBeCloseTo(-Math.LN2 / (3 * Math.log(3) ** 2), 12);
+  });
+
+  it('a constant ln k from differentiating, (2^x)′ = 2^x ln 2, and a typed ln 2', () => {
+    expect(value('Derivative(2^x)').tex).toBe('o_{0}(x) = {2}^{x}\\cdot\\ln\\left(2\\right)');
+    expect(value('Derivative(ln(2) x)').tex).toBe('o_{0}(x) = \\ln\\left(2\\right)');
+  });
+
+  it('Taylor coefficients with ln 2 are numbers again', () => {
+    const t = value('TaylorPolynomial(log(x, 2), 1, 2)');
+    expect(t.value?.type === 'function' && t.value.f(2)).toBeCloseTo(1 / Math.LN2 - 1 / (2 * Math.LN2), 6);
+  });
+
+  it('CAS: log2 is a logarithm, not a letter', () => {
+    expect(casRows(['Derivative(log2(x))'])[0].text).toBe('1/(x·ln(2))');
+    expect(casRows(['log2(8)'])[0].text).toBe('3');
+  });
+});
+
 describe('log with the other fixes merged (#20 Solve, #19 degree-mode calculus, #18 CAS integrals)', () => {
   const graphIn = (angle: 'rad' | 'deg', ...inputs: string[]) =>
     evaluateAll(inputs.map((input, i): MObj => ({ id: `o${i}`, name: `o${i}`, input, color: '#fff', visible: true })), 4, {}, { angle });
