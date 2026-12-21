@@ -3,6 +3,8 @@ import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js';
 import { labelText, shown, type Fn1, type Fn2, type Fn3, type MObj, type Resolved, type Vec2, type Vec3 } from '../math/types';
 import { march } from '../graph2d/march';
 import { isRtl } from '../math/annotate';
+import type { Numerals } from '../i18n/numerals';
+import { labelFont3d, labelText3d } from './labels';
 
 export function clipPlanes(R: number) {
   return [
@@ -12,10 +14,15 @@ export function clipPlanes(R: number) {
   ];
 }
 
-export function label(text: string, color: string, size: number): THREE.Sprite {
+/** A text sprite; its digits follow `numerals` (the digit style of Settings > General). */
+export function label(text: string, color: string, size: number, numerals: Numerals = 'latin'): THREE.Sprite {
+  // the direction comes from the text as written, as in the 2D graph: ٠-٩ are right-to-left characters for the bidi
+  // algorithm, and an RTL canvas would draw "−٢" as "٢−"
+  const rtl = isRtl(text);
+  text = labelText3d(text, numerals);
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d')!;
-  const font = "italic 64px 'STIX Two Text', serif";
+  const font = labelFont3d(numerals);
   ctx.font = font;
   const w = Math.ceil(ctx.measureText(text).width) + 16;
   c.width = w; c.height = 84;
@@ -23,7 +30,6 @@ export function label(text: string, color: string, size: number): THREE.Sprite {
   ctx.fillStyle = color;
   ctx.textBaseline = 'middle';
   // explicit: the canvas would inherit the page's dir="rtl" and move a minus sign to the end
-  const rtl = isRtl(text);
   ctx.direction = rtl ? 'rtl' : 'ltr';
   ctx.textAlign = rtl ? 'right' : 'left';
   ctx.fillText(text, rtl ? w - 8 : 8, 44);
@@ -163,7 +169,7 @@ export function pointMesh(x: number, y: number, z: number, color: string, R: num
 }
 
 /** Build a scene object for one resolved item (2D objects are placed in the z = 0 plane). */
-export function build(r: Resolved, R: number, planes: THREE.Plane[], labels: boolean): THREE.Object3D | null {
+export function build(r: Resolved, R: number, planes: THREE.Plane[], labels: boolean, numerals: Numerals = 'latin'): THREE.Object3D | null {
   const v = r.value;
   if (!v || !shown(r)) return null;
   const { obj } = r;
@@ -173,7 +179,7 @@ export function build(r: Resolved, R: number, planes: THREE.Plane[], labels: boo
   const dash = dash3d(obj.lineStyle, R);
   const addLabel = (x: number, y: number, z: number) => {
     if (!(obj.showLabel ?? labels)) return;
-    const s = label(labelText(r), color, R * 0.07);
+    const s = label(labelText(r), color, R * 0.07, numerals);
     s.position.set(x + R * 0.06, y, z + R * 0.06);
     grp.add(s);
   };

@@ -11,7 +11,9 @@ import { exporters } from '../io/fileio';
 import { cam3d } from './handle';
 import { openMenu, useContextTrigger } from '../components/ContextMenu';
 import { graph3dMenu } from '../components/contextMenus';
-import { useT } from '../i18n/i18n';
+import { useNumerals, useT } from '../i18n/i18n';
+import type { Numerals } from '../i18n/numerals';
+import { tickText3d } from './labels';
 
 
 const AXIS_COLORS = ['#E45B45', '#6DC4AA', '#3282F6'];
@@ -49,7 +51,7 @@ function niceStep(x: number) {
   return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= x * 0.999)!;
 }
 
-function buildAxes(R: number, show: boolean, grid: boolean, showPlane: boolean, polar = false) {
+function buildAxes(R: number, show: boolean, grid: boolean, showPlane: boolean, polar = false, numerals: Numerals = 'latin') {
   const g = new THREE.Group();
   const step = niceStep(R / 6);
   const ticks: number[] = [];
@@ -98,7 +100,7 @@ function buildAxes(R: number, show: boolean, grid: boolean, showPlane: boolean, 
     g.add(name);
     for (const v of ticks) {
       if (v === 0) continue;
-      const s = label(String(v).replace('-', '−'), '#787978', R * 0.05);
+      const s = label(tickText3d(v, step, numerals), '#787978', R * 0.05, numerals);
       s.position.copy(d.clone().multiplyScalar(v));
       if (i < 2) s.position.z -= R * 0.05; else s.position.x -= R * 0.06;
       g.add(s);
@@ -115,6 +117,7 @@ export function Canvas3D() {
   const homeToken = useStore((s) => s.homeToken);
   const autoRotate = useStore((s) => s.autoRotate);
   const t = useT();
+  const numerals = useNumerals();
   const traces = useStore((s) => s.traces);
   useTraceRecorder(items);
   const projRef = useRef<Projection>(settings.projection);
@@ -228,9 +231,10 @@ export function Canvas3D() {
     const c = ctx.current!;
     c.axes.children.forEach(dispose);
     c.axes.clear();
-    c.axes.add(buildAxes(R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType === 'polar'));
+    c.axes.add(buildAxes(R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType === 'polar', numerals));
     c.render();
-  }, [R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType]);
+    // numerals: the tick labels are redrawn when the digit style or the interface language changes
+  }, [R, settings.axes3d, settings.grid3d, settings.plane3d, settings.gridType, numerals]);
 
   // objects
   useEffect(() => {
@@ -240,14 +244,14 @@ export function Canvas3D() {
     const planes = clipPlanes(R * 1.0001);
     for (const r of items) {
       try {
-        const o = build(r, R, planes, labelDefault(settings, '3d', r.value?.type === 'point' || r.value?.type === 'point3d'));
+        const o = build(r, R, planes, labelDefault(settings, '3d', r.value?.type === 'point' || r.value?.type === 'point3d'), numerals);
         if (o) c.content.add(o);
       } catch (e) {
         console.warn('3D build failed', r.obj.name, e);
       }
     }
     c.render();
-  }, [items, R, settings.labels]);
+  }, [items, R, settings.labels, numerals]);
 
   // traces of moving points
   useEffect(() => {
