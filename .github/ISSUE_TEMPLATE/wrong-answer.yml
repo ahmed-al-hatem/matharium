@@ -1,0 +1,40 @@
+name: Wrong math answer
+description: Matharium gives an answer that is mathematically wrong. / نتيجة رياضية خاطئة
+labels: ["bug"]
+body:
+  - type: input
+    id: input
+    attributes:
+      label: Input / المدخل
+      description: Exactly what you typed, e.g. Integral(1/x, 1, e)
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: App / الحاسبة
+      options: [Graphing, Geometry, 3D, CAS, Probability, Scientific]
+    validations:
+      required: true
+  - type: input
+    id: got
+    attributes:
+      label: Matharium's answer / نتيجة Matharium
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: Correct answer / النتيجة الصحيحة
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How you know / كيف تأكدت
+      description: Your working, a textbook, or another tool.
+  - type: input
+    id: settings
+    attributes:
+      label: Settings / الإعدادات
+      description: Degrees or radians, decimal places, language. Note that log(x) is base 10 and ln(x) is natural.

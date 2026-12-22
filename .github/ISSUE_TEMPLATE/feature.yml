@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for Matharium. / اقتراح ميزة
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea / الفكرة
+      description: What should Matharium do, and who does it help?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: An example / مثال
+      description: How a student or teacher would use it.
