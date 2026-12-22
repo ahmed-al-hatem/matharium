@@ -14,7 +14,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://matharium.ahmadhatem.dev"><img src="https://img.shields.io/badge/live-matharium.ahmadhatem.dev-E45B45.svg" alt="Live app"></a>
   <img src="https://img.shields.io/badge/PWA-works%20offline-6DC4AA.svg" alt="PWA, works offline">
-  <img src="https://img.shields.io/badge/UI-English%20%7C%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-E1B549.svg" alt="English and Arabic">
+  <img src="https://img.shields.io/badge/UI-English%20%7C%20Arabic%20(RTL)-E1B549.svg" alt="English and Arabic">
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ Text, Space Grotesk, IBM Plex Sans Arabic, JetBrains Mono and Caveat.
 
 <div dir="rtl">
 
-**بالعربية:** Matharium تطبيق رياضيات تفاعلي مفتوح المصدر، فيه ست حاسبات: الرسم البياني، والهندسة، وثلاثية الأبعاد، والجبر الرمزي (CAS)، والاحتمالات، والحاسبة العلمية. الواجهة بالعربية (من اليمين لليسار) وبالإنجليزية، ويمكن كتابة الأوامر بالعربية مثل `حل(…)` والأرقام العربية. يعمل كله داخل المتصفح ودون إنترنت بعد أول زيارة، ويمكن تثبيته كتطبيق.
+**بالعربية:** Matharium تطبيق رياضيات تفاعلي مفتوح المصدر، فيه ست حاسبات: الرسم البياني، والهندسة، وثلاثية الأبعاد، والجبر الرمزي (CAS)، والاحتمالات، والحاسبة العلمية. الواجهة بالعربية (من اليمين لليسار) وبالإنجليزية، ويمكن كتابة الأوامر بالعربية (مثل `حل` و`بسط`) وبالأرقام العربية. يعمل كله داخل المتصفح ودون إنترنت بعد أول زيارة، ويمكن تثبيته كتطبيق.
 
 </div>
 
@@ -85,8 +85,8 @@ Pick an app from the switcher in the top bar, or open it directly: `#/graphing`,
 
 ## Arabic and right-to-left
 
-The whole interface works in Arabic, right to left, on desktop and on phones. Commands can be typed in Arabic
-(`حل(…)`, `بسط(…)`), and results can be shown with Arabic-Indic digits.
+The whole interface works in Arabic, right to left, on desktop and on phones. Commands can be typed with their
+Arabic names, such as `حل` for Solve and `بسط` for Simplify, and results can be shown with Arabic-Indic digits.
 
 <table>
   <tr>
@@ -126,7 +126,7 @@ The whole interface works in Arabic, right to left, on desktop and on phones. Co
 - **Table & spreadsheet**: a table of function values, and a spreadsheet with A1 formulas (`=sum(A1:A5)`, `=f(B2)`). You can plot the A/B columns as points or fit a regression line.
 - **Teacher tools**: text on the graph with `Text("…", (x, y))` or the Text tool (LaTeX between `$…$`, Arabic right-to-left, pinned to the graph or to the screen), a freehand Pen (`Stroke`, simplified with Douglas–Peucker) and Arrows; a printable worksheet (title, vector graph, equations, notes, answer space) saved as PDF from the browser's print dialog; 11 lesson templates in `src/templates/` (New from template), and your own templates saved in the browser.
 - **Files**: New, Open (`.mth`/`.json` projects, `.csv` into the spreadsheet), Save, Save as (File System Access API, with a download fallback), Export PNG/SVG/CSV, a share link, and autosave. The `.mth` format is documented in [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md), with a JSON Schema in [schema/](schema/); a broken file is explained, not loaded.
-- **Arabic throughout**: a right-to-left interface, Arabic command names (`حل(…)`, `بسط(…)`), Arabic-Indic digits and the letters س، ص، ع in input, and an option (Settings → General, in Arabic) to show results with Arabic-Indic digits; copied results keep 0-9.
+- **Arabic throughout**: a right-to-left interface, Arabic command names (`حل` for Solve, `بسط` for Simplify), Arabic-Indic digits and the letters س، ص، ع in input, and an option (Settings → General, in Arabic) to show results with Arabic-Indic digits; copied results keep 0-9.
 - **Live preview**: what you type in the algebra and CAS inputs is typeset under the field as you type, with a hint when it cannot be read yet.
 - **Precise integrals on demand**: a definite integral that hits the time limit says so and offers *Compute more precisely*.
 - Undo/redo, the on-screen math keyboard, keyboard shortcuts (Ctrl+Z/Y/S/Shift+S/O, Delete, Esc), and a responsive layout.
