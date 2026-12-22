@@ -1,8 +1,27 @@
 # Matharium
 
-Interactive math web app: a suite of six calculators (graphing, geometry, 3D, CAS, probability and scientific) to graph functions and equations, solve, build geometric constructions, plot in 3D, compute symbolically and work with distributions. Dark scientific theme from the Matharium style guide (STIX Two Text, Space Grotesk, IBM Plex Sans Arabic, JetBrains Mono, Caveat), with an English/Arabic (RTL) interface.
+[![CI](https://github.com/ahmed-al-hatem/matharium/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ahmed-al-hatem/matharium/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Interactive math web app: a suite of six calculators (graphing, geometry, 3D, CAS, probability and scientific) to graph functions and equations, solve, build geometric constructions, plot in 3D, compute symbolically and work with distributions. Dark scientific theme from the Matharium style guide (STIX Two Text, Space Grotesk, IBM Plex Sans Arabic, JetBrains Mono, Caveat), with an English/Arabic (RTL) interface. It runs entirely in the browser and works offline.
 
 **Live app:** https://matharium.ahmadhatem.dev
+
+<div dir="rtl">
+
+**بالعربية:** Matharium تطبيق رياضيات تفاعلي مفتوح المصدر، فيه ست حاسبات: الرسم البياني، والهندسة، وثلاثية الأبعاد، والجبر الرمزي (CAS)، والاحتمالات، والحاسبة العلمية. الواجهة بالعربية (من اليمين لليسار) وبالإنجليزية، ويمكن كتابة الأوامر بالعربية مثل `حل(…)` والأرقام العربية. يعمل كله داخل المتصفح ودون إنترنت بعد أول زيارة، ويمكن تثبيته كتطبيق.
+
+</div>
+
+## Contents
+- [Install as an app](#install-as-an-app)
+- [Quick start](#quick-start)
+- [Features](#features)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
 
 ## Install as an app
 Matharium is a Progressive Web App and works offline after the first visit.
@@ -11,16 +30,20 @@ Matharium is a Progressive Web App and works offline after the first visit.
 
 Updates download in the background; a *Reload* banner appears when a new version is ready.
 
-## Development
+## Quick start
+Requires Node.js 22 and npm. No backend, keys or environment variables.
 ```bash
-npm install
+git clone https://github.com/ahmed-al-hatem/matharium.git
+cd matharium
+npm ci
 npm run dev      # http://localhost:5173
 npm test         # unit tests (vitest)
 npm run coverage # unit tests with a coverage report in coverage/
 npm run lint     # ESLint (CI fails on errors, warnings are listed)
 npm run e2e      # Playwright: desktop, mobile and offline PWA checks
-npm run build    # production build in dist/
+npm run build    # type-check + production build in dist/
 ```
+More in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Features
 - **Six apps, one switcher**: Graphing, Geometry, 3D, CAS, Probability and Scientific, chosen from the app switcher in the top bar or by deep link (`#/graphing`, `#/cas`, `#/scientific`…, so the browser's Back button works; the installed app has a shortcut for each). Each app keeps its own work in the project file.
@@ -41,16 +64,44 @@ npm run build    # production build in dist/
 - **Table & spreadsheet**: a table of function values, and a spreadsheet with A1 formulas (`=sum(A1:A5)`, `=f(B2)`). You can plot the A/B columns as points or fit a regression line.
 - **Teacher tools**: text on the graph with `Text("…", (x, y))` or the Text tool (LaTeX between `$…$`, Arabic right-to-left, pinned to the graph or to the screen), a freehand Pen (`Stroke`, simplified with Douglas–Peucker) and Arrows; a printable worksheet (title, vector graph, equations, notes, answer space) saved as PDF from the browser's print dialog; 11 lesson templates in `src/templates/` (New from template), and your own templates saved in the browser.
 - **Files**: New, Open (`.mth`/`.json` projects, `.csv` into the spreadsheet), Save, Save as (File System Access API, with a download fallback), Export PNG/SVG/CSV, a share link, and autosave. The `.mth` format is documented in [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md), with a JSON Schema in [schema/](schema/); a broken file is explained, not loaded.
+- **Arabic throughout**: a right-to-left interface, Arabic command names (`حل(…)`, `بسط(…)`), Arabic-Indic digits and the letters س، ص، ع in input, and an option (Settings → General, in Arabic) to show results with Arabic-Indic digits; copied results keep 0-9.
+- **Live preview**: what you type in the algebra and CAS inputs is typeset under the field as you type, with a hint when it cannot be read yet.
+- **Precise integrals on demand**: a definite integral that hits the time limit says so and offers *Compute more precisely*.
 - Undo/redo, the on-screen math keyboard, keyboard shortcuts (Ctrl+Z/Y/S/Shift+S/O, Delete, Esc), and a responsive layout.
 
-## Structure
-- `src/math`: the parser, the expression compiler (mathjs → fast JS), the evaluation engine, solvers and geometry
-- `src/graph2d`: the canvas renderer, marching squares, hit testing and the SVG context
-- `src/graph3d`: the three.js scene and meshes
-- `src/components`: the UI panels, the keyboard and dialogs
-- `src/store`: the project state (zustand)
-- `src/io`: save/open/export
-- `src/apps`: the app registry and switcher routes, and the Scientific, CAS and Probability apps
+## Project structure
+```
+src/
+  apps/        the app registry and URL routes; the Scientific, CAS (with its Web Worker) and Probability apps
+  math/        parser, mathjs → JS compiler, evaluation engine, commands, exact forms, steps, solvers, statistics
+    commands/  command handlers by area; golden/ holds hand-checked answers for every command
+  graph2d/     canvas renderer (also exports SVG), implicit curves, grids, hit testing
+  graph3d/     three.js scene and meshes (loaded only with the 3D view)
+  components/  panels, dialogs, the math keyboard, context menus
+  store/       project state (zustand): workspaces per app, undo/redo, file migrations, animation
+  io/          open/save/export, .mth reader and validator, share links, autosave, PWA, video recording
+  i18n/        every UI text in English and Arabic, error texts, Arabic-Indic digits
+  templates/   lesson templates
+schema/        JSON Schema of the .mth file
+e2e/           Playwright browser tests
+docs/          architecture, development, file format, golden answers, performance, roadmaps
+```
+How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Documentation
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app is built
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): running, testing and debugging
+- [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md): the `.mth` project file
+- [docs/GOLDEN-ANSWERS.md](docs/GOLDEN-ANSWERS.md): reference answers for every command
+- [docs/PERFORMANCE.md](docs/PERFORMANCE.md): bundle sizes and recompute times
+- [AGENTS.md](AGENTS.md): the rules for every change, for people and coding agents
+- Roadmaps (Arabic): [phase 1](docs/ROADMAP.md), [the six-app suite](docs/ROADMAP-SUITE.md)
+
+## Contributing
+Bug reports, wrong answers and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: work goes on a branch from `dev`, and pull requests target `dev`.
+
+## Security
+Please do not report vulnerabilities in public issues. See [SECURITY.md](SECURITY.md).
 
 ## License
 Matharium is released under the [MIT License](LICENSE). The bundled CAS engine, nerdamer, is under the Apache License 2.0 ([public/licenses/nerdamer-LICENSE.txt](public/licenses/nerdamer-LICENSE.txt)).
