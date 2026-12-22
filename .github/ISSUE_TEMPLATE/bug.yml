@@ -1,0 +1,23 @@
+name: Bug report
+description: Something does not work as it should. / مشكلة في التطبيق
+labels: ["bug"]
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps / الخطوات
+      description: What you typed or did, step by step.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual result / المتوقع وما حدث
+      description: A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: App, language, browser and device / الحاسبة واللغة والمتصفح والجهاز
+      placeholder: CAS, Arabic, Chrome 140 on Android
