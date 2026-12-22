@@ -110,7 +110,7 @@ current sizes).
 - `App.tsx` sets `lang` and `dir` on `<html>`; layout uses logical CSS properties so it mirrors in Arabic.
 - Arabic-Indic digits (`numerals.ts`) are for display only: inputs keep what was typed, and copying a result gives
   0-9 digits.
-- Users can type Arabic command names (`حل(…)`, from the `ar` field of `COMMAND_TABLE`) and Arabic digits and letters
+- Users can type Arabic command names (such as `حل` for Solve, from the `ar` field of `COMMAND_TABLE`) and Arabic digits and letters
   (`src/math/arabic.ts`).
 
 ## Files, sharing and the PWA: `src/io/`

@@ -7,6 +7,7 @@
 | [FILE-FORMAT.md](FILE-FORMAT.md) | The `.mth` project file: version 7, migrations, validation, how to change the format. |
 | [GOLDEN-ANSWERS.md](GOLDEN-ANSWERS.md) | Hand-checked reference answers for every command, and how to add one. |
 | [PERFORMANCE.md](PERFORMANCE.md) | Bundle sizes and recompute times, with the commands to measure them again. |
+| [screenshots/](screenshots/) | The images in the README, taken from the live app (WebP). |
 | [ROADMAP.md](ROADMAP.md) | Phase 1 plan (in Arabic): exact values, steps, polar, teacher tools, pro features. Done. |
 | [ROADMAP-SUITE.md](ROADMAP-SUITE.md) | Phase 2 plan (in Arabic): the six-app suite. Steps 0–8 done; step 9 (exam mode) not started. |
 
