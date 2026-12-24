@@ -82,7 +82,7 @@ describe('evaluate', () => {
     const rows = r.structuredContent?.rows as { value?: number; exact?: string }[];
     expect(rows.map((x) => x.value)).toEqual([5, 25, 26, 3, expect.closeTo(1.7475, 4)]);
     expect(rows[4].exact).toBe('(1 + 3√2)/3');
-    expect(r.content[0].text.split('\n')[0]).toBe('a = 5');
+    expect(r.content[0].text!.split('\n')[0]).toBe('a = 5');
   });
 
   it('uses degrees when asked', async () => {
