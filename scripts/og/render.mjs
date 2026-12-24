@@ -6,7 +6,7 @@
  *   public/og/card.gif  the same card with the curves drawing themselves; Telegram and Discord play it
  *
  * Usage: `npm run og` (needs ffmpeg built with librsvg on PATH; no npm packages).
- * The words are outlines from scripts/og/text.json (see text.py), so no font has to be installed.
+ * The words, the Caveat wordmark included, are outlines from scripts/og/text.json (see text.py), so no font has to be installed.
  *
  * Every frame is an SVG string computed here and rasterised by ffmpeg, so the motion is exact and the
  * same on every machine: the timing below is the whole animation.
@@ -129,6 +129,14 @@ function words(key, size, x, y, fill) {
   return `<path transform="translate(${x} ${y}) scale(${n(s * 1000) / 1000})" d="${t.d}" fill="${fill}"/>`;
 }
 
+/** The wordmark as the app's top bar draws it (Caveat, the "a" in coral), at a font size, left edge x and baseline y. */
+function wordmark(size, x, y) {
+  const w = text.wordmark;
+  const s = n((size / w.upm) * 1000) / 1000;
+  const runs = w.runs.map((r) => `<path transform="translate(${r.x} 0)" d="${r.d}" fill="${C[r.colour]}"/>`).join('');
+  return `<g transform="translate(${x} ${y}) scale(${s})">${runs}</g>`;
+}
+
 /** The app icon (public/icon.svg), drawn at size px with its top-left corner at x, y. */
 function logo(x, y, size) {
   const icon = readFileSync(join(root, 'public', 'icon.svg'), 'utf8')
@@ -148,11 +156,10 @@ const staticBack = `
 // the fade sits over the curves, so they seem to come out from behind the words
 const staticFront = `
   <rect width="${W}" height="${H}" fill="url(#fade)"/>
-  ${logo(LEFT, 92, 128)}
-  ${words('wordmark', 104, LEFT - 4, 340, C.white)}
-  ${words('tagline', 36, LEFT, 400, C.equation)}
-  <rect x="${LEFT}" y="446" width="64" height="4" rx="2" fill="${C.mustard}"/>
-  ${words('apps', 24, LEFT, 498, C.muted)}`;
+  ${logo(LEFT, 106, 112)}
+  ${wordmark(140, LEFT - 6, 346)}
+  ${words('tagline', 36, LEFT, 416, C.equation)}
+  ${words('apps', 24, LEFT, 478, C.muted)}`;
 const defs = `
   <defs>
     <radialGradient id="glow" cx="0.78" cy="0.42" r="0.62">

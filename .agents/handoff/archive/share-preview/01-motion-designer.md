@@ -13,3 +13,9 @@
 
 ## For the next role
 - Meta tags must point to /og/card.png (still) and /og/card.gif (moving copy). Keep both out of the PWA precache.
+
+## Follow-up (owner's ask, 2026-12-24)
+- The "Matharium" text is now the app's wordmark ("math" + coral "a" + "rium", Caveat, as `.logo` in the top bar),
+  drawn as outlines from the font at 140 px, so it stays sharp; the icon tile stays above it.
+- The short yellow line under the tagline is gone; the tagline and the apps line moved up to close the gap.
+- Rendered: card.png 180 KB, card.gif 372 KB.
