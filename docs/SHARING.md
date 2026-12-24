@@ -29,13 +29,14 @@ those means moving this rule to Routing Middleware.
 
 ```bash
 npm run og                                   # public/og/card.png and card.gif; needs ffmpeg with librsvg
-python3 -I scripts/og/text.py node_modules/@fontsource/space-grotesk/files   # only after changing a text on the card
+python3 -I scripts/og/text.py node_modules/@fontsource   # only after changing a text on the card
 ```
 
 `scripts/og/render.mjs` draws every frame as SVG from an explicit timeline (curves drawn with easing, the crossing
 points, a hold) and ffmpeg turns them into the GIF. The loop starts and ends on the finished card, so an app that
 shows only the first frame still shows the full design; the still PNG is that same frame (`STILL_AT`). The words are outlines from `scripts/og/text.json`, so no font needs to be
-installed. Budgets: PNG under 300 KB, GIF under 2 MB; `e2e/share-pwa.spec.ts` checks sizes and dimensions.
+installed. The wordmark is the top bar's own (`.logo`: Caveat, the "a" in coral), drawn from the font, so it stays sharp
+at any size. Budgets: PNG under 300 KB, GIF under 2 MB; `e2e/share-pwa.spec.ts` checks sizes and dimensions.
 
 ## Checking a change
 
