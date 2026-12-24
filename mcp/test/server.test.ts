@@ -12,7 +12,7 @@ describe('server', () => {
   it('lists its tools as read-only', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(['cas', 'cas_session', 'evaluate', 'solve_steps']);
+    expect(names).toEqual(['cas', 'cas_session', 'evaluate', 'plot', 'solve_steps']);
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.outputSchema).toBeDefined();

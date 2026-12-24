@@ -7,6 +7,7 @@ import * as z from 'zod/v4';
 import { CAS_COMMAND_SPECS } from '../../src/math/commands/cas';
 import { translate } from '../../src/i18n/strings';
 import type { CasRow, EvalRow, Lang, StepsOut } from './engine';
+import type { PlotOut } from './plot';
 import { DEFAULT_TIMEOUT_MS, TimeoutError, type Runner } from './runner';
 
 declare const __VERSION__: string;
@@ -72,6 +73,15 @@ export function evalText(r: EvalRow): string {
 export function stepsText(o: StepsOut): string {
   if (!o.available) return `${casText(o.row)}\nNo worked steps for this input: Matharium has steps for Solve, Factor and Derivative.`;
   return [casText(o.row), ...o.steps.map((st, i) => `${i + 1}. ${st.note}\n   ${st.tex}`)].join('\n');
+}
+
+export function plotText(o: PlotOut): string {
+  const lines = o.objects.map((x) => `${x.input}${x.error ? ` → error: ${x.error}` : x.value ? `  ${x.value.startsWith('=') ? x.value : `→ ${x.value}`}` : ''}${x.slider ? '  (slider, set to 1)' : ''}`);
+  const v = o.view, r = (n: number) => +n.toPrecision(4);
+  lines.push(`View: x from ${r(v.xmin)} to ${r(v.xmax)}, y from ${r(v.ymin)} to ${r(v.ymax)}.`);
+  if (o.table) lines.push(`Table (${o.table.columns.join(', ')}):`, ...o.table.rows.map((row) => row.map((c) => (c === null ? '—' : c)).join('\t')));
+  lines.push(`Open this graph in Matharium: ${o.link}`);
+  return lines.join('\n');
 }
 
 /** A call that failed outright (time limit, engine crash): an error result the assistant can read. */
@@ -164,6 +174,48 @@ Examples: Solve(2x + 3 = 7), Solve(x^2 - 5x + 6 = 0), Solve({x + y = 3, x - y = 
     try {
       const out = await runner.run('steps', { input, lang: l, digits: d });
       return { content: [{ type: 'text', text: stepsText(out) }], structuredContent: out };
+    } catch (e) {
+      return failure(e, l);
+    }
+  });
+
+  server.registerTool('plot', {
+    title: 'Graph (2D)',
+    description: `Draw a 2D graph with Matharium's Graphing calculator and get it as SVG, the value line of each object, an optional table of function values, and a link that opens the same graph in Matharium in the browser (give the user that link).
+Each object is one Graphing input, as typed in the app: functions (f(x) = x^2 - 3, y = 2x + 1, sin(x)), equations and inequalities (x^2 + y^2 = 9, y < x^2), points (A = (1, 2)), polar curves, lists of points, and Graphing commands (Tangent(1, f), Roots(f), Intersect(f, g), Segment(A, B), Circle(A, 2), Integral(f, 0, 2)…). An undefined name such as a in a*x^2 becomes a slider set to 1.
+Without bounds the view is x from −10 to 10, or fitted to the points when there are some.`,
+    inputSchema: z.object({
+      objects: z.array(z.string().min(1).max(2000)).min(1).max(30).describe('Graphing inputs, one per object, in order.'),
+      xmin: z.number().optional(), xmax: z.number().optional(), ymin: z.number().optional(), ymax: z.number().optional(),
+      width: z.number().int().min(200).max(2000).optional().describe('Image width in pixels, 640 by default.'),
+      height: z.number().int().min(150).max(2000).optional().describe('Image height in pixels, 480 by default.'),
+      theme: z.enum(['light', 'dark']).optional().describe('Light (default) or the app\'s dark look.'),
+      angle: z.enum(['rad', 'deg']).optional(),
+      table: z.object({ start: z.number(), end: z.number(), step: z.number().positive() }).optional()
+        .describe('Also give the functions\' values for x = start, start + step, … end (at most 201 rows).'),
+      digits, lang,
+    }),
+    outputSchema: z.object({
+      svg: z.string().describe('The graph as an SVG document.'),
+      link: z.string().describe('Opens this graph in Matharium.'),
+      view: z.object({ xmin: z.number(), xmax: z.number(), ymin: z.number(), ymax: z.number() }),
+      objects: z.array(z.object({
+        name: z.string(), input: z.string(), type: z.string().optional(), value: z.string().optional(),
+        exact: z.string().optional(), error: z.string().optional(), slider: z.boolean().optional(),
+      })),
+      table: z.object({ columns: z.array(z.string()), rows: z.array(z.array(z.number().nullable())) }).optional(),
+    }),
+    annotations: PURE,
+  }, async ({ lang: l, ...args }) => {
+    try {
+      const out = await runner.run('plot', { ...args, lang: l });
+      return {
+        content: [
+          { type: 'text', text: plotText(out) },
+          { type: 'resource', resource: { uri: 'matharium://plot/graph.svg', mimeType: 'image/svg+xml', text: out.svg } },
+        ],
+        structuredContent: out,
+      };
     } catch (e) {
       return failure(e, l);
     }
