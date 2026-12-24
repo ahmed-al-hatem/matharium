@@ -1,0 +1,29 @@
+# matharium-mcp
+
+[Matharium](https://matharium.ahmadhatem.dev)'s math engine as an [MCP](https://modelcontextprotocol.io) server, so
+Claude and other AI assistants can solve, simplify, differentiate, integrate and evaluate with the same engine and
+the same answers as the app.
+
+> Work in progress: not published to npm yet.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `cas` | One CAS command (Simplify, Expand, Factor, Solve, Substitute, Derivative, Integral, Limit, Sum, Numeric, PartialFractions, GCD, LCM, Divisors, IsPrime…): exact result, LaTeX and numeric value. |
+| `evaluate` | Numeric evaluation with the Scientific calculator: rows in order, names, `ans`, statistics on lists, degrees or radians. |
+
+Errors can come back in English or Arabic (`lang: "ar"`). Every call runs in a worker thread with a 5-second limit, as
+the app's CAS does.
+
+## Develop
+
+The server imports the app's engine from `../src`, so install both:
+
+```bash
+npm ci                 # in the repository root
+npm ci --prefix mcp
+npm test --prefix mcp  # builds dist/ and runs the tests against it
+```
+
+Try it with the MCP Inspector: `npx @modelcontextprotocol/inspector node mcp/dist/index.js`.

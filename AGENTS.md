@@ -48,10 +48,11 @@ UI; CI always runs it.
 | `src/components/` | UI panels, dialogs, the math keyboard, context menus. |
 | `src/store/` | The project state, undo/redo, workspaces per app, file migrations, animation. |
 | `src/io/` | Open/save/export, the `.mth` reader and its JSON Schema validator, PWA registration, video recording. |
-| `src/i18n/` | All UI text in English and Arabic (`i18n.ts`), engine and file error texts, Arabic-Indic digits. |
+| `src/i18n/` | All UI text in English and Arabic (`strings.ts`; the React hooks in `i18n.ts`), engine and file error texts, Arabic-Indic digits. |
 | `src/templates/` | Lesson templates (`.mth`). |
 | `schema/` | JSON Schema of the `.mth` file (published with the app). |
 | `e2e/` | Playwright specs; shared helpers in `e2e/helpers.ts`. |
+| `mcp/` | The MCP server (`matharium-mcp`): its own package that bundles the engine from `src/` for AI assistants. `npm test --prefix mcp`. |
 | `docs/` | Architecture, development guide, file format, golden answers, performance, roadmaps. |
 
 ## Rules for changes
