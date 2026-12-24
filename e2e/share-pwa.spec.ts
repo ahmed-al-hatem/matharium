@@ -16,23 +16,17 @@ test('the build serves the share card, robots.txt and the sitemap', async ({ pag
   expect(pngSize(pngBody)).toEqual([1200, 630]);
   expect(pngBody.length).toBeLessThan(300 * 1024); // WhatsApp drops larger preview images
 
-  const gif = await page.request.get('og/card.gif');
-  expect(gif.ok()).toBe(true);
-  const gifBody = await gif.body();
-  expect(gifBody.subarray(0, 6).toString('latin1')).toBe('GIF89a');
-  expect([gifBody.readUInt16LE(6), gifBody.readUInt16LE(8)]).toEqual([1200, 630]);
-  expect(gifBody.length).toBeLessThan(2 * 1024 * 1024); // well under Telegram's 5 MB limit
+  const mp4 = await page.request.get('og/card.mp4');
+  expect(mp4.ok()).toBe(true);
+  expect(mp4.headers()['content-type']).toContain('video/mp4');
+  const mp4Body = await mp4.body();
+  expect(mp4Body.subarray(4, 8).toString('latin1')).toBe('ftyp'); // an MP4 file
+  expect(mp4Body.length).toBeLessThan(1024 * 1024); // small enough for every preview bot to fetch quickly
 
   expect(await (await page.request.get('robots.txt')).text()).toContain(`Sitemap: ${SITE}/sitemap.xml`);
   expect(await (await page.request.get('sitemap.xml')).text()).toContain(`<loc>${SITE}/</loc>`);
 
-  if (base === '/') {
-    // the copy that vercel.json serves to Telegram's and Discord's preview bots: the same page with the moving card
-    const animated = await (await page.request.get('share/animated.html')).text();
-    expect(animated).toContain(`<meta property="og:image" content="${SITE}/og/card.gif" />`);
-    expect(animated).toContain('<meta property="og:image:type" content="image/gif" />');
-    expect(animated).not.toContain(`${SITE}/og/card.png`);
-  } else {
+  if (base !== '/') {
     // the GitHub Pages mirror stays out of search results and points to the official site
     await page.goto('./');
     await expect(page.locator('head meta[name=robots]')).toHaveAttribute('content', 'noindex');
