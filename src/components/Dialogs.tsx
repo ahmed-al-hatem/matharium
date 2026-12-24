@@ -7,6 +7,7 @@ import { Icon } from './Icons';
 import { helpRows, type HelpGroup } from '../math/commands';
 import { APPS } from '../apps/registry';
 import { NUMERALS, type Numerals } from '../i18n/numerals';
+import { MCP_CONFIG, MCP_GUIDE_URL } from '../io/mcpLinks';
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose(): void; children: React.ReactNode; wide?: boolean }) {
   const t = useT();
@@ -244,14 +245,6 @@ const GROUPS: { key: string; table?: HelpGroup }[] = [
   { key: 'help.geometry', table: 'geometry' }, { key: 'help.stats', table: 'stats' }, { key: 'help.3d', table: '3d' }, { key: 'help.annotate', table: 'annotate' }, { key: 'help.cas' }, { key: 'help.keys' },
 ];
 
-/** What an MCP client needs to start the server (mcp/README.md has the same, per client). */
-export const MCP_CONFIG = `{
-  "mcpServers": {
-    "matharium": { "command": "npx", "args": ["-y", "matharium-mcp"] }
-  }
-}`;
-export const MCP_GUIDE_URL = 'https://github.com/ahmed-al-hatem/matharium/tree/main/mcp#readme';
-
 export function helpContent(lang: 'en' | 'ar'): { key: string; rows: Row[] }[] {
   return GROUPS.map((g) => ({
     key: g.key,
@@ -259,7 +252,7 @@ export function helpContent(lang: 'en' | 'ar'): { key: string; rows: Row[] }[] {
   }));
 }
 
-export function HelpDialog({ onClose }: { onClose(): void }) {
+export function HelpDialog({ onClose, onConnect }: { onClose(): void; onConnect?(): void }) {
   const t = useT();
   const lang = useStore((s) => s.settings.lang);
   const add = (group: string, s: string) => {
@@ -294,6 +287,7 @@ export function HelpDialog({ onClose }: { onClose(): void }) {
       <div className="help-ai">
         <h3>{t('help.ai')}</h3>
         <p>{t('help.ai.text')}</p>
+        {onConnect && <button className="help-ai-connect" onClick={() => { onClose(); onConnect(); }}><Icon.connect />{t('help.ai.connect')}</button>}
         <pre dir="ltr"><code>{MCP_CONFIG}</code></pre>
         <a href={MCP_GUIDE_URL} target="_blank" rel="noopener noreferrer">{t('help.ai.more')}</a>
       </div>
