@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    {
+      "src": "/",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(TelegramBot|Discordbot).*" }],
+      "dest": "/share/animated.html"
+    }
+  ]
+}

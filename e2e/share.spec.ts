@@ -1,0 +1,54 @@
+import { test as plain } from '@playwright/test';
+import { test, expect, open, state } from './helpers';
+
+const SITE = 'https://matharium.ahmadhatem.dev';
+const meta = (page: import('@playwright/test').Page, attr: 'property' | 'name', key: string) =>
+  page.locator(`head meta[${attr}="${key}"]`).getAttribute('content');
+
+test('the page carries the link-preview and search tags, with absolute addresses', async ({ page }) => {
+  await open(page);
+  expect(await page.content()).not.toContain('%SITE_URL%');
+  expect(await page.locator('head link[rel=canonical]').getAttribute('href')).toBe(`${SITE}/`);
+  expect(await meta(page, 'property', 'og:url')).toBe(`${SITE}/`);
+  expect(await meta(page, 'property', 'og:title')).toMatch(/^Matharium/);
+  expect(await meta(page, 'property', 'og:description')).toBeTruthy();
+  expect(await meta(page, 'property', 'og:image')).toBe(`${SITE}/og/card.png`);
+  expect(await meta(page, 'property', 'og:image:width')).toBe('1200');
+  expect(await meta(page, 'property', 'og:image:height')).toBe('630');
+  expect(await meta(page, 'property', 'og:image:alt')).toBeTruthy();
+  expect(await meta(page, 'name', 'twitter:card')).toBe('summary_large_image');
+  expect(await meta(page, 'name', 'twitter:image')).toBe(`${SITE}/og/card.png`);
+  expect(await page.locator('head meta[name=robots]').count()).toBe(0); // the official site is indexed
+  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  expect(ld).toMatchObject({ '@type': 'WebApplication', name: 'Matharium', url: `${SITE}/`, isAccessibleForFree: true });
+});
+
+test('the tab title names the open app, in the interface language', async ({ page }) => {
+  await open(page);
+  expect((await state(page)).mode).toBe('graphing');
+  await expect(page).toHaveTitle('Graphing Calculator — Matharium');
+  await page.goto('/#/cas');
+  await expect(page).toHaveTitle('CAS Calculator — Matharium');
+  await page.evaluate(() => (window as any).__matharium.getState().setSettings({ lang: 'ar' }));
+  await expect(page).toHaveTitle('حاسبة الجبر الرمزي — Matharium');
+});
+
+// the plain test: the app's script is blocked on purpose, so the helpers' console check would fail on that
+plain('a saved Arabic choice turns the page right-to-left before the app loads', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('matharium.lang', 'ar'));
+  await page.route('**/src/main.tsx', (r) => r.abort());
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+});
+
+plain.describe('in an Arabic browser', () => {
+  plain.use({ locale: 'ar-SY' });
+  plain('a first visit stays English and left-to-right', async ({ page }) => {
+    expect(await page.evaluate(() => navigator.language)).toBe('ar-SY');
+    await page.route('**/src/main.tsx', (r) => r.abort());
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+});
