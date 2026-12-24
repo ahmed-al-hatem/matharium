@@ -13,6 +13,7 @@ the same answers as the app.
 | `cas` | One CAS command (Simplify, Expand, Factor, Solve, Substitute, Derivative, Integral, Limit, Sum, Numeric, PartialFractions, GCD, LCM, Divisors, IsPrime…): exact result, LaTeX and numeric value. |
 | `cas_session` | Several CAS rows in order, as in the app's notebook: `$1`, `$`, `f(x) := …`. |
 | `solve_steps` | Worked steps for Solve, Factor and Derivative, with each step's sentence in English or Arabic and its line in LaTeX. |
+| `plot` | A 2D graph from Graphing inputs (functions, equations, points, commands): SVG, each object's value line, an optional table of values, and a link that opens the same graph in Matharium. |
 | `evaluate` | Numeric evaluation with the Scientific calculator: rows in order, names, `ans`, statistics on lists, degrees or radians. |
 
 Errors can come back in English or Arabic (`lang: "ar"`). Every call runs in a worker thread with a 5-second limit, as

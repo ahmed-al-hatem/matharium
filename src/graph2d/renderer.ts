@@ -1,5 +1,6 @@
 import { labelText, shown, type MObj, type PointStyle, type Resolved, type Value, type Vec2, type Vec3 } from '../math/types';
-import { labelDefault, type Mode, type Settings, type View } from '../store/project';
+import type { Mode, Settings, View } from '../store/project';
+import { labelDefault } from '../store/defaults';
 import { fmt } from '../math/solve';
 import { isRtl, labelPlain } from '../math/annotate';
 import { riemannStrip } from '../math/calculus';
