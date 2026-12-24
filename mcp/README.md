@@ -14,7 +14,11 @@ the same answers as the app.
 | `cas_session` | Several CAS rows in order, as in the app's notebook: `$1`, `$`, `f(x) := …`. |
 | `solve_steps` | Worked steps for Solve, Factor and Derivative, with each step's sentence in English or Arabic and its line in LaTeX. |
 | `plot` | A 2D graph from Graphing inputs (functions, equations, points, commands): SVG, each object's value line, an optional table of values, and a link that opens the same graph in Matharium. |
+| `probability` | The Probability calculator's 16 distributions: P(X ≤ b), P(a ≤ X ≤ b), P(X ≥ a), the inverse, mean and variance, density or P(X = x). |
 | `evaluate` | Numeric evaluation with the Scientific calculator: rows in order, names, `ans`, statistics on lists, degrees or radians. |
+
+Resources: `matharium://commands` (every command with its syntaxes and Arabic names, and the distributions) and
+`matharium://schema/mth-v7` (the project file schema). Prompt: `explain_step_by_step` (English or Arabic).
 
 Errors can come back in English or Arabic (`lang: "ar"`). Every call runs in a worker thread with a 5-second limit, as
 the app's CAS does.

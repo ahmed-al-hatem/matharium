@@ -8,6 +8,8 @@ import { CAS_COMMAND_SPECS } from '../../src/math/commands/cas';
 import { translate } from '../../src/i18n/strings';
 import type { CasRow, EvalRow, Lang, StepsOut } from './engine';
 import type { PlotOut } from './plot';
+import { DIST_IDS, type ProbOut } from './probability';
+import { commandReference, PROJECT_SCHEMA } from './catalog';
 import { DEFAULT_TIMEOUT_MS, TimeoutError, type Runner } from './runner';
 
 declare const __VERSION__: string;
@@ -17,7 +19,7 @@ const CAS_NAMES = CAS_COMMAND_SPECS.map((c) => c.name).join(', ');
 
 const INSTRUCTIONS = `Matharium is an open-source math engine (https://matharium.ahmadhatem.dev). Use its tools for exact algebra and calculus, solving equations and numeric evaluation instead of working them out by hand, and quote the results they return.
 Conventions: log(x) is base 10 and ln(x) is natural; implicit products such as 2x and x(x+1) are allowed; pi, e, sqrt() and infinity (or ∞) are known. Arabic command names and Arabic-Indic digits are accepted too.
-Pass lang "ar" to get error messages in Arabic.`;
+Pass lang "ar" to get error messages in Arabic. The resource matharium://commands lists every command with its syntaxes.`;
 
 const lang = z.enum(['en', 'ar']).optional().describe('Language of error messages: "en" (default) or "ar" (Arabic).');
 const digits = z.number().int().min(1).max(15).optional().describe('Decimal places of numeric (≈) results, 4 by default.');
@@ -81,6 +83,17 @@ export function plotText(o: PlotOut): string {
   lines.push(`View: x from ${r(v.xmin)} to ${r(v.xmax)}, y from ${r(v.ymin)} to ${r(v.ymax)}.`);
   if (o.table) lines.push(`Table (${o.table.columns.join(', ')}):`, ...o.table.rows.map((row) => row.map((c) => (c === null ? '—' : c)).join('\t')));
   lines.push(`Open this graph in Matharium: ${o.link}`);
+  return lines.join('\n');
+}
+
+export function probText(o: ProbOut): string {
+  const params = Object.entries(o.params).map(([k, v]) => `${k} = ${v}`).join(', ');
+  if (o.error) return `${o.name} (${params}) → error: ${o.error}`;
+  const n = (v: number | null) => (v === null ? 'undefined' : String(+v.toPrecision(10)));
+  const lines = [`${o.name} (${params}): mean ${n(o.mean)}, variance ${n(o.variance)}, standard deviation ${n(o.sd)}`];
+  if (o.probability) lines.push(`${o.probability.event} = ${n(o.probability.value)}`);
+  if (o.inverse) lines.push(`${o.inverse.event} for ${o.inverse.event.startsWith('P(X ≤') ? 'b' : 'a'} = ${n(o.inverse.bound)}`);
+  for (const d of o.density ?? []) lines.push(`${o.discrete ? `P(X = ${d.x})` : `f(${d.x})`} = ${n(d.value)}`);
   return lines.join('\n');
 }
 
@@ -219,6 +232,68 @@ Without bounds the view is x from −10 to 10, or fitted to the points when ther
     } catch (e) {
       return failure(e, l);
     }
+  });
+
+  server.registerTool('probability', {
+    title: 'Probability distributions',
+    description: `Probabilities, inverse probabilities, mean and variance for the distributions of Matharium's Probability calculator: ${DIST_IDS.join(', ')}.
+Parameters by name (a missing one takes the default): normal {mean, sd}, t {df}, chi2 {df}, f {df1, df2}, exponential {rate}, uniform {lower, upper}, binomial {n, p}, poisson {mean}, hypergeometric {population, successes, sample}… (the matharium://commands resource lists them all).
+mode "left" gives P(X ≤ b), "interval" P(a ≤ X ≤ b), "right" P(X ≥ a); for discrete distributions the bounds are inclusive integers. inverse finds the bound for a probability. For descriptive statistics of a data list use evaluate with stats({…}).
+Example: binomial with params {n: 10, p: 0.3}, mode "interval", a 2, b 4.`,
+    inputSchema: z.object({
+      distribution: z.enum(DIST_IDS as unknown as [string, ...string[]]),
+      params: z.record(z.string(), z.number()).optional().describe('Parameters by name, e.g. {"mean": 100, "sd": 15}.'),
+      mode: z.enum(['left', 'interval', 'right']).optional().describe('Which probability: left P(X ≤ b), interval P(a ≤ X ≤ b), right P(X ≥ a).'),
+      a: z.number().optional().describe('Lower bound (interval, right).'),
+      b: z.number().optional().describe('Upper bound (left, interval).'),
+      inverse: z.object({ side: z.enum(['left', 'right']), p: z.number().min(0).max(1) }).optional()
+        .describe('Find b with P(X ≤ b) = p (left) or a with P(X ≥ a) = p (right).'),
+      at: z.array(z.number()).max(50).optional().describe('Also give the density (or P(X = x) when discrete) at these x.'),
+      lang,
+    }),
+    outputSchema: z.object({
+      distribution: z.string(), name: z.string(), discrete: z.boolean(), params: z.record(z.string(), z.number()),
+      mean: z.number().nullable(), variance: z.number().nullable(), sd: z.number().nullable(),
+      probability: z.object({ event: z.string(), value: z.number() }).optional(),
+      inverse: z.object({ event: z.string(), bound: z.number() }).optional(),
+      density: z.array(z.object({ x: z.number(), value: z.number() })).optional(),
+      error: z.string().optional(),
+    }),
+    annotations: PURE,
+  }, async ({ lang: l, distribution, ...args }) => {
+    try {
+      const out = await runner.run('probability', { ...args, distribution: distribution as ProbOut['distribution'], lang: l });
+      return { content: [{ type: 'text', text: probText(out) }], structuredContent: out };
+    } catch (e) {
+      return failure(e, l);
+    }
+  });
+
+  server.registerResource('commands', 'matharium://commands', {
+    title: 'Matharium command reference',
+    description: 'Every CAS and Graphing command with its syntaxes, Arabic names and examples, and the probability distributions with their parameters.',
+    mimeType: 'text/markdown',
+  }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'text/markdown', text: commandReference() }] }));
+
+  server.registerResource('project-schema', 'matharium://schema/mth-v7', {
+    title: 'Matharium project file schema (.mth, version 7)',
+    description: 'JSON Schema of a saved Matharium project, the format the plot tool\'s link carries.',
+    mimeType: 'application/schema+json',
+  }, async (uri) => ({ contents: [{ uri: uri.href, mimeType: 'application/schema+json', text: PROJECT_SCHEMA }] }));
+
+  server.registerPrompt('explain_step_by_step', {
+    title: 'Explain a math problem step by step',
+    description: 'Solve a math problem with Matharium\'s tools and explain it step by step, in English or Arabic.',
+    argsSchema: z.object({
+      problem: z.string().describe('The problem, e.g. "Solve x^2 - 5x + 6 = 0" or "حل المعادلة 2x + 3 = 7".'),
+      language: z.string().optional().describe('"en" or "ar"; by default the language of the problem.'),
+    }),
+  }, ({ problem, language }) => {
+    const ar = language === 'ar' || (!language && /[\u0600-\u06FF]/.test(problem));
+    const text = ar
+      ? `حل هذه المسألة خطوة بخطوة باللغة العربية: ${problem}\nاستعمل أدوات Matharium للحساب ولا تحسب النتائج يدوياً: solve_steps لخطوات الحل والتحليل والاشتقاق، وcas للنتيجة الدقيقة، وplot للرسم مع إعطاء رابط فتحه في Matharium. اكتب كل خطوة بجملة واضحة ثم معادلتها، واذكر الجواب النهائي في آخر سطر.`
+      : `Solve this problem step by step: ${problem}\nUse Matharium's tools for every computation instead of working results out by hand: solve_steps for the steps of solving, factoring and differentiating, cas for exact results, and plot for a graph (share its Matharium link). Write each step as a clear sentence followed by its line of maths, and end with the final answer.`;
+    return { messages: [{ role: 'user' as const, content: { type: 'text' as const, text } }] };
   });
 
   return server;
