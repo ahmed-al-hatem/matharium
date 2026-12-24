@@ -6,8 +6,8 @@ import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { CAS_COMMAND_SPECS } from '../../src/math/commands/cas';
 import { translate } from '../../src/i18n/strings';
-import type { CasRow, EvalRow, Lang } from './engine';
-import { TimeoutError, type Runner } from './runner';
+import type { CasRow, EvalRow, Lang, StepsOut } from './engine';
+import { DEFAULT_TIMEOUT_MS, TimeoutError, type Runner } from './runner';
 
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0-dev';
@@ -69,6 +69,11 @@ export function evalText(r: EvalRow): string {
   return s;
 }
 
+export function stepsText(o: StepsOut): string {
+  if (!o.available) return `${casText(o.row)}\nNo worked steps for this input: Matharium has steps for Solve, Factor and Derivative.`;
+  return [casText(o.row), ...o.steps.map((st, i) => `${i + 1}. ${st.note}\n   ${st.tex}`)].join('\n');
+}
+
 /** A call that failed outright (time limit, engine crash): an error result the assistant can read. */
 function failure(e: unknown, l: Lang | undefined) {
   const text = e instanceof TimeoutError ? translate(l ?? 'en', 'cas.err.timeout') : `Error: ${(e as Error)?.message ?? e}`;
@@ -116,6 +121,49 @@ Examples: sqrt(2) + 1/3, 5!, nCr(10, 3), sin(30) with angle "deg", log(1000), ln
     try {
       const rows = await runner.run('evaluate', { inputs: expressions, angle, digits: d, significant: sig, lang: l });
       return { content: [{ type: 'text', text: rows.map(evalText).join('\n') }], structuredContent: { rows } };
+    } catch (e) {
+      return failure(e, l);
+    }
+  });
+
+  server.registerTool('cas_session', {
+    title: 'CAS notebook (several rows)',
+    description: `Run several CAS rows top to bottom, as in Matharium's CAS notebook. A row can use earlier results: $1 is row 1's result, $ the row above, and f(x) := … or a := … defines a name for the rows below.
+Example rows: ["f(x) := x^3 - 3x", "Derivative(f(x))", "Solve($2 = 0)", "f(1)"].`,
+    inputSchema: z.object({
+      rows: z.array(z.string().max(2000)).min(1).max(50).describe('The rows, in order.'),
+      lang, digits, significant,
+    }),
+    outputSchema: z.object({ rows: z.array(casRowSchema) }),
+    annotations: PURE,
+  }, async ({ rows: inputs, lang: l, digits: d, significant: sig }) => {
+    try {
+      // the whole notebook gets one time limit per row, as the app gives each row its own
+      const rows = await runner.run('cas', { inputs, lang: l, digits: d, significant: sig }, DEFAULT_TIMEOUT_MS * inputs.length);
+      return { content: [{ type: 'text', text: rows.map((r, i) => `${i + 1}. ${casText(r)}`).join('\n') }], structuredContent: { rows } };
+    } catch (e) {
+      return failure(e, l);
+    }
+  });
+
+  server.registerTool('solve_steps', {
+    title: 'Worked steps',
+    description: `Show how a result is reached, step by step, the way Matharium's "Show steps" does: for Solve (one equation or a linear system), Factor (polynomials) and Derivative. Each step has a sentence (in English or Arabic) and a line of maths in LaTeX.
+Examples: Solve(2x + 3 = 7), Solve(x^2 - 5x + 6 = 0), Solve({x + y = 3, x - y = 1}, {x, y}), Factor(x^2 - 5x + 6), Derivative(x^2 sin(x)).`,
+    inputSchema: z.object({
+      input: z.string().min(1).max(2000).describe('A Solve, Factor or Derivative command.'),
+      lang, digits,
+    }),
+    outputSchema: z.object({
+      row: casRowSchema,
+      available: z.boolean().describe('False when there are no worked steps for this input.'),
+      steps: z.array(z.object({ note: z.string(), tex: z.string() })),
+    }),
+    annotations: PURE,
+  }, async ({ input, lang: l, digits: d }) => {
+    try {
+      const out = await runner.run('steps', { input, lang: l, digits: d });
+      return { content: [{ type: 'text', text: stepsText(out) }], structuredContent: out };
     } catch (e) {
       return failure(e, l);
     }

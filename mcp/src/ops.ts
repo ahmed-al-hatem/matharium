@@ -1,9 +1,10 @@
 /** The operations the worker thread runs, by name. Each takes plain JSON arguments and returns plain JSON. */
-import { runCas, runEvaluate } from './engine';
+import { runCas, runEvaluate, runSteps } from './engine';
 
 export const OPS = {
   cas: runCas,
   evaluate: runEvaluate,
+  steps: runSteps,
 };
 
 export type OpName = keyof typeof OPS;

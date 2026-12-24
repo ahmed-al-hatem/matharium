@@ -12,7 +12,7 @@ describe('server', () => {
   it('lists its tools as read-only', async () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
-    expect(names).toEqual(['cas', 'evaluate']);
+    expect(names).toEqual(['cas', 'cas_session', 'evaluate', 'solve_steps']);
     for (const t of tools) {
       expect(t.annotations?.readOnlyHint).toBe(true);
       expect(t.outputSchema).toBeDefined();
@@ -98,5 +98,58 @@ describe('evaluate', () => {
   it('names an undefined variable', async () => {
     const rows = (await call(client, 'evaluate', { expressions: ['q + 1'] })).structuredContent?.rows as { error: string }[];
     expect(rows[0].error).toBe('Undefined variable: q');
+  });
+});
+
+describe('cas_session', () => {
+  it('lets rows use earlier results and definitions', async () => {
+    const r = await call(client, 'cas_session', { rows: ['f(x) := x^3 - 3x', 'Derivative(f(x))', 'Solve($2 = 0)', 'f(2)'] });
+    const rows = r.structuredContent?.rows as { kind: string; result?: string; roots?: string[] }[];
+    expect(rows[1].result).toBe('3x² − 3');
+    expect(rows[2].roots?.slice().sort()).toEqual(['-1', '1']);
+    expect(rows[3].result).toBe('2');
+    expect(r.content[0].text).toMatch(/^1\. /);
+  });
+
+  it('runs the example in its description', async () => {
+    const { tools } = await client.listTools();
+    const desc = tools.find((t) => t.name === 'cas_session')!.description!;
+    const rows = JSON.parse(desc.split('Example rows: ')[1].replace(/\.$/, '')) as string[];
+    const out = (await call(client, 'cas_session', { rows })).structuredContent?.rows as { kind: string }[];
+    expect(out.map((x) => x.kind)).not.toContain('error');
+  });
+});
+
+describe('solve_steps', () => {
+  it('shows the steps of a linear equation', async () => {
+    const r = await call(client, 'solve_steps', { input: 'Solve(2x + 3 = 7)' });
+    const out = r.structuredContent as { available: boolean; steps: { note: string; tex: string }[]; row: { roots: string[] } };
+    expect(out.available).toBe(true);
+    expect(out.row.roots).toEqual(['2']);
+    expect(out.steps.length).toBeGreaterThan(1);
+    expect(out.steps.at(-1)!.tex).toMatch(/x\s*=\s*2/);
+    for (const st of out.steps) expect(st.note).not.toMatch(/^steps\.|\{\w+\}/);
+  });
+
+  it('writes the notes in Arabic when asked', async () => {
+    const out = (await call(client, 'solve_steps', { input: 'Factor(x^2 - 5x + 6)', lang: 'ar' })).structuredContent as { steps: { note: string }[] };
+    expect(out.steps.length).toBeGreaterThan(0);
+    expect(out.steps[0].note).toMatch(/[\u0600-\u06FF]/);
+  });
+
+  it('runs every example in its description', async () => {
+    const { tools } = await client.listTools();
+    const desc = tools.find((t) => t.name === 'solve_steps')!.description!;
+    const examples = desc.split('Examples: ')[1].replace(/\.$/, '').split(/, (?=[A-Z])/);
+    for (const ex of examples) {
+      const out = (await call(client, 'solve_steps', { input: ex })).structuredContent as { available: boolean };
+      expect(out.available, ex).toBe(true);
+    }
+  });
+
+  it('says when there are no steps', async () => {
+    const r = await call(client, 'solve_steps', { input: 'Integral(x e^x)' });
+    expect(r.structuredContent).toMatchObject({ available: false, steps: [] });
+    expect(r.content[0].text).toMatch(/No worked steps/);
   });
 });
