@@ -60,3 +60,19 @@ test('help dialog shows how to use Matharium with AI assistants (MCP), in both l
   // the configuration stays left-to-right inside the Arabic dialog
   await expect(ai.locator('pre')).toHaveCSS('direction', 'ltr');
 });
+
+test('the Connect button and a #connect link open the AI install dialog, with an install link per app', async ({ page }) => {
+  await open(page);
+  await page.locator('.topbar .connect-btn').click();
+  const dialog = page.getByRole('dialog', { name: 'Connect Matharium to your AI assistant' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('link', { name: 'Install Cursor' })).toHaveAttribute('href', /^https:\/\/cursor\.com\/install-mcp\?name=matharium&config=/);
+  await expect(dialog.getByRole('link', { name: 'Install VS Code' })).toHaveAttribute('href', /^https:\/\/vscode\.dev\/redirect\?url=vscode%3Amcp%2Finstall/);
+  await expect(dialog.getByRole('link', { name: 'Download Claude Desktop' })).toHaveAttribute('href', /matharium-mcp\.mcpb$/);
+  await expect(dialog).toContainText('claude mcp add matharium -- npx -y matharium-mcp');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  await page.goto('/#connect');
+  await expect(page.getByRole('dialog', { name: 'Connect Matharium to your AI assistant' })).toBeVisible();
+});

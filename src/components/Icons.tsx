@@ -57,6 +57,8 @@ export const Icon = {
   check: () => <I><path d="m5 12.5 4.5 4.5L19 7.5" strokeWidth={2.4} /></I>,
   lock: () => <I><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></I>,
   eye: () => <I><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></I>,
+  /** Connect to an AI app: an arrow leaving a box, with a spark. */
+  connect: () => <I><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" /><path d="M7 10.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="currentColor" stroke="none" /></I>,
   rotate: () => <I><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v4.5h-4.5" /></I>,
   camera: () => <I><path d="M4 8h3l2-2.5h6L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></I>,
   fit: () => <I><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /><circle cx="9" cy="10" r="1.3" fill="currentColor" /><circle cx="15" cy="14.5" r="1.3" fill="currentColor" /></I>,

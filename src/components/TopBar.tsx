@@ -9,7 +9,7 @@ import { startRecording, stopRecording } from '../io/record';
 import { APPS, appList } from '../apps/registry';
 import { AppSwitcher } from './AppSwitcher';
 
-export function TopBar({ displayName, onHelp, onTemplates, onWorksheet }: { displayName: string; onHelp(): void; onTemplates(): void; onWorksheet(): void }) {
+export function TopBar({ displayName, onHelp, onTemplates, onWorksheet, onConnect }: { displayName: string; onHelp(): void; onTemplates(): void; onWorksheet(): void; onConnect(): void }) {
   const t = useT();
   const mode = useStore((s) => s.mode);
   const fileName = useStore((s) => s.fileName);
@@ -54,6 +54,7 @@ export function TopBar({ displayName, onHelp, onTemplates, onWorksheet }: { disp
       <AppSwitcher />
       <div className="spacer" />
       <span className="file-name" title={displayName}>{displayName}{dirty ? ' •' : ''}</span>
+      <button className="connect-btn" onClick={onConnect} aria-label={t('connect')} title={t('connect.title')}><Icon.connect /><span className="hide-sm">{t('connect')}</span></button>
       <button className="icon-btn hide-sm" onClick={() => saveProject()} aria-label={t('save')} title={`${t('save')} (${mod}S)`}><Icon.save /></button>
       {showInstall && <button className="icon-btn" onClick={install} aria-label={t('install')} title={t('install')}><Icon.download /></button>}
       <button className="icon-btn" onClick={shareLink} aria-label={t('share')} title={t('share')}><Icon.share /></button>
@@ -99,6 +100,7 @@ export function TopBar({ displayName, onHelp, onTemplates, onWorksheet }: { disp
             {showInstall && <button onClick={run(install)}><Icon.download />{t('install')}</button>}
             <button onClick={run(() => st.openSettings())}><Icon.gear />{t('settings')}</button>
             <button onClick={run(shareLink)}><Icon.share />{t('share')}</button>
+            <button onClick={run(onConnect)}><Icon.connect />{t('connect')}</button>
             <button onClick={run(onHelp)}><Icon.help />{t('help')}</button>
           </nav>
         </>
