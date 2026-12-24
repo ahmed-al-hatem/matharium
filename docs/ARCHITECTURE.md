@@ -126,6 +126,23 @@ current sizes).
 The PWA itself is configured in `vite.config.ts` (manifest, one shortcut per app, precached files, font caching), which
 also publishes `schema/*.schema.json` with the build.
 
+## The MCP server: `mcp/`
+
+`matharium-mcp` exposes the engine to AI assistants over the Model Context Protocol (stdio). It is its own npm package
+in `mcp/`, but it does not copy the engine: esbuild bundles `src/apps/cas/engine.ts`, `src/apps/scientific/calc.ts`,
+`src/math/`, the 2D renderer and `src/i18n/strings.ts` into `mcp/dist/`.
+
+- `server.ts` declares the tools (`cas`, `cas_session`, `solve_steps`, `plot`, `probability`, `evaluate`), the
+  resources and the prompt; `index.ts` connects it to stdio.
+- `runner.ts` sends every call to `worker.ts` (a worker thread) with a time limit (5 s, like the CAS's `ROW_TIMEOUT`);
+  past it the thread is ended and a fresh one serves the next call.
+- `plot.ts` builds objects the way `addObject` does, draws them with `draw()` into `SvgCtx` (the Export SVG path) and
+  writes a `#p=` link in the share-link format.
+- Code the server uses must not import React or the store: that is why the strings live in `src/i18n/strings.ts` and
+  the default settings, palette and naming rules in `src/store/defaults.ts`.
+- Its tests (`npm test --prefix mcp`, a CI job of its own) run every golden case through the server and the engine and
+  require the same answer.
+
 ## Build and deployment
 
 - `npm run build` type-checks with `tsc --noEmit`, then Vite builds `dist/`. `BASE_PATH` sets the base URL (default `/`).
