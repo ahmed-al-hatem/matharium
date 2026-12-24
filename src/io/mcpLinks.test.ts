@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { claudeCodeCommand, cursorLink, lmStudioLink, MCP_CONFIG, MCPB_URL, vscodeLink } from './mcpLinks';
+import { agentPrompt, claudeCodeCommand, codexCommand, cursorLink, lmStudioLink, localItems, MCP_CONFIG, MCPB_URL, vscodeLink } from './mcpLinks';
 
 const config = (b64: string) => JSON.parse(atob(decodeURIComponent(b64)));
 
@@ -31,5 +31,23 @@ describe('MCP install links', () => {
     expect(claudeCodeCommand('https://mcp.example.com/mcp')).toBe('claude mcp add --transport http matharium https://mcp.example.com/mcp');
     expect(MCPB_URL).toBe('https://github.com/ahmed-al-hatem/matharium/releases/latest/download/matharium-mcp.mcpb');
     expect(JSON.parse(MCP_CONFIG)).toEqual({ mcpServers: { matharium: { command: 'npx', args: ['-y', 'matharium-mcp'] } } });
+  });
+
+  it('Codex: codex mcp add, with stdio after --', () => {
+    expect(codexCommand()).toBe('codex mcp add matharium -- npx -y matharium-mcp');
+  });
+
+  it('a ready prompt for each agent that checks Node, adds the server once, verifies it and says how to try it', () => {
+    for (const [app, add, list] of [['claudeCode', claudeCodeCommand(), 'claude mcp list'], ['codex', codexCommand(), 'codex mcp list']] as const) {
+      for (const lang of ['en', 'ar'] as const) {
+        const lines = agentPrompt(app, lang).split('\n');
+        expect(lines).toContain(add);
+        expect(lines).toContain(list);
+        expect(agentPrompt(app, lang)).toContain('node --version');
+        expect(agentPrompt(app, lang)).toContain('x^4 - 1');
+      }
+    }
+    expect(agentPrompt('codex', 'ar')).toMatch(/ثبّت لي/);
+    expect(localItems('ar').find((i) => i.id === 'codex')).toMatchObject({ kind: 'copy', text: codexCommand(), prompt: agentPrompt('codex', 'ar') });
   });
 });

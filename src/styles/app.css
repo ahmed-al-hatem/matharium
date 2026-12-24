@@ -409,11 +409,13 @@ select.field { font-family: inherit; font-size: 13px; }
 .connect-text pre { margin: 4px 0 0; background: var(--bg-raised); border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 10px; overflow-x: auto; text-align: left; }
 .connect-text pre code, .connect-code { font-family: var(--font-mono); font-size: 12px; color: var(--text-highlight); overflow-wrap: anywhere; text-align: left; }
 .connect-action { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-blue-text); border: 1px solid var(--line-strong); font-weight: 500; font-size: 13px; text-decoration: none; }
+.connect-actions { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.connect-actions .connect-action { justify-content: center; }
 .connect-action:hover { color: var(--text-ui-white); }
 .connect-action .icon { width: 16px; height: 16px; }
 .connect-note { font-size: 12.5px; color: var(--text-muted-axes); margin: 8px 0 0; }
 .connect-guide { display: inline-block; margin-top: 16px; font-size: 13px; color: var(--accent-blue-text); }
-@media (max-width: 520px) { .connect-row { flex-direction: column; align-items: stretch; } .connect-action { justify-content: center; } }
+@media (max-width: 520px) { .connect-row { flex-direction: column; align-items: stretch; } .connect-action { justify-content: center; } .connect-actions { flex-direction: row; } .connect-actions .connect-action { flex: 1; } }
 
 /* ---------- text annotations ---------- */
 .text-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
