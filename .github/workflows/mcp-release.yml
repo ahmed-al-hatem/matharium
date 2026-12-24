@@ -1,0 +1,71 @@
+name: Release matharium-mcp
+
+# Publishes the MCP server in mcp/ to npm and attaches the Claude Desktop bundle (.mcpb) to a GitHub Release.
+# It runs when a tag mcp-vX.Y.Z is pushed; the tag must match mcp/package.json and point at a commit on main.
+# Publishing uses npm Trusted Publishing (OIDC): no npm token is stored in the repository. See mcp/RELEASING.md.
+on:
+  push:
+    tags: ['mcp-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: write   # the GitHub Release
+      id-token: write   # npm Trusted Publishing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mcp/package-lock.json
+
+      # Trusted Publishing needs npm 11.5.1 or later; Node 22 ships npm 10
+      - name: Update npm
+        run: npm install -g npm@11
+
+      - name: Check the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./mcp/package.json').version")"
+          manifest="$(node -p "require('./mcp/manifest.json').version")"
+          if [ "$TAG" != "mcp-v$version" ]; then echo "::error::tag $TAG does not match mcp/package.json $version"; exit 1; fi
+          if [ "$manifest" != "$version" ]; then echo "::error::mcp/manifest.json $manifest differs from package.json $version"; exit 1; fi
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then echo "::error::$TAG is not on main"; exit 1; fi
+
+      - name: Install dependencies
+        run: npm ci && npm ci --prefix mcp
+
+      - name: Type-check, build and test
+        run: npm run typecheck --prefix mcp && npm test --prefix mcp
+
+      - name: Publish to npm
+        working-directory: mcp
+        run: npm publish --access public
+
+      - name: Build the Claude Desktop bundle
+        run: npm run bundle --prefix mcp
+
+      - name: GitHub Release with the bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" mcp/matharium-mcp.mcpb \
+            --title "matharium-mcp ${TAG#mcp-v}" \
+            --notes "matharium-mcp ${TAG#mcp-v} on npm: https://www.npmjs.com/package/matharium-mcp. For Claude Desktop, download matharium-mcp.mcpb and open it. Set-up: https://github.com/ahmed-al-hatem/matharium/tree/main/mcp#readme"
