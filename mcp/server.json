@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ahmed-al-hatem/matharium",
+  "title": "Matharium",
+  "description": "Exact algebra, calculus, equation solving with steps, graphing and probability from Matharium.",
+  "version": "0.1.2",
+  "websiteUrl": "https://matharium.ahmadhatem.dev",
+  "repository": {
+    "url": "https://github.com/ahmed-al-hatem/matharium",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "icons": [
+    { "src": "https://matharium.ahmadhatem.dev/icon.svg", "mimeType": "image/svg+xml", "sizes": ["any"] },
+    { "src": "https://matharium.ahmadhatem.dev/pwa-512x512.png", "mimeType": "image/png", "sizes": ["512x512"] },
+    { "src": "https://matharium.ahmadhatem.dev/pwa-192x192.png", "mimeType": "image/png", "sizes": ["192x192"] }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "matharium-mcp",
+      "version": "0.1.2",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}
