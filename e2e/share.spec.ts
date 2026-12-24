@@ -12,12 +12,20 @@ test('the page carries the link-preview and search tags, with absolute addresses
   expect(await meta(page, 'property', 'og:url')).toBe(`${SITE}/`);
   expect(await meta(page, 'property', 'og:title')).toMatch(/^Matharium/);
   expect(await meta(page, 'property', 'og:description')).toBeTruthy();
-  expect(await meta(page, 'property', 'og:image')).toBe(`${SITE}/og/card.png`);
+  // the card's address carries a hash of its files, so chat apps fetch a changed card instead of a cached one
+  const image = (await meta(page, 'property', 'og:image'))!;
+  expect(image).toMatch(new RegExp(`^${SITE}/og/card\\.png\\?v=[0-9a-f]{8}$`));
+  const version = image.split('?v=')[1];
+  expect(await meta(page, 'property', 'og:video')).toBe(`${SITE}/og/card.mp4?v=${version}`);
+  expect(await meta(page, 'property', 'og:video:secure_url')).toBe(`${SITE}/og/card.mp4?v=${version}`);
+  expect(await meta(page, 'property', 'og:video:type')).toBe('video/mp4');
+  expect(await meta(page, 'property', 'og:video:width')).toBe('1200');
+  expect(await meta(page, 'property', 'og:video:height')).toBe('630');
   expect(await meta(page, 'property', 'og:image:width')).toBe('1200');
   expect(await meta(page, 'property', 'og:image:height')).toBe('630');
   expect(await meta(page, 'property', 'og:image:alt')).toBeTruthy();
   expect(await meta(page, 'name', 'twitter:card')).toBe('summary_large_image');
-  expect(await meta(page, 'name', 'twitter:image')).toBe(`${SITE}/og/card.png`);
+  expect(await meta(page, 'name', 'twitter:image')).toBe(image);
   expect(await page.locator('head meta[name=robots]').count()).toBe(0); // the official site is indexed
   const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
   expect(ld).toMatchObject({ '@type': 'WebApplication', name: 'Matharium', url: `${SITE}/`, isAccessibleForFree: true });
