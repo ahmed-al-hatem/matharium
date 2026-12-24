@@ -67,6 +67,12 @@ Arabic command names (`حل`, `بسط`…) and Arabic-Indic digits work. Pass `l
 Every call runs in a worker thread with a 5-second limit, as the app's CAS does; the environment variable
 `MATHARIUM_TIMEOUT_MS` changes it (for example `"env": { "MATHARIUM_TIMEOUT_MS": "15000" }` in the client's config).
 
+## Hosted server
+
+`npx -y matharium-mcp --http` serves the same tools over Streamable HTTP at `/mcp`, for apps that only reach a server
+on the internet (Claude on the web and phone, ChatGPT). [HOSTING.md](HOSTING.md) compares three free hosts and gives the
+steps for each.
+
 ## Develop
 
 The server imports the app's engine from `../src`, so install both:

@@ -4,17 +4,13 @@
  */
 import { Worker } from 'node:worker_threads';
 import type { OpArgs, OpName, OpResult } from './ops';
+import { DEFAULT_TIMEOUT_MS, TimeoutError, type Exec } from './exec';
 
-/** The app's CAS gives a row 5 s (ROW_TIMEOUT in src/apps/cas/client.ts); the server does the same. */
-export const DEFAULT_TIMEOUT_MS = 5000;
-
-export class TimeoutError extends Error {
-  constructor(public ms: number) { super(`Stopped after ${ms / 1000} s`); }
-}
+export { DEFAULT_TIMEOUT_MS, TimeoutError };
 
 interface Reply { id: number; ok: boolean; result?: unknown; error?: string }
 
-export class Runner {
+export class Runner implements Exec {
   private worker: Worker | undefined;
   private nextId = 1;
   /** Calls run one after another: the engine keeps per-call settings (angle unit, rounding) in module state. */

@@ -1,0 +1,16 @@
+# Cloudflare Workers settings for the hosted server (src/remote-worker.ts). See HOSTING.md before you deploy:
+# the free plan gives each request 10 ms of CPU, which is too little for some algebra and graphs.
+name = "matharium-mcp"
+main = "dist-remote/worker.js"
+compatibility_date = "2026-12-01"
+# the bundle is built by `npm run build`; wrangler deploys it as it is
+no_bundle = true
+
+# One budget of requests per client address (60 a minute). Remove this block if your account does not offer it.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 60
+  period = 60

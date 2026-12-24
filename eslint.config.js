@@ -8,7 +8,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 // CI fails on errors only. Rules set to 'warn' below flag patterns that already exist in the code base
 // and are not bugs today; they stay visible in `npm run lint` so they can be paid down file by file.
 export default defineConfig(
-  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results', 'public', 'mcp/dist', 'mcp/node_modules']),
+  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results', 'public', 'mcp/dist', 'mcp/dist-remote', 'mcp/.wrangler', 'mcp/node_modules']),
   {
     files: ['**/*.{js,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
