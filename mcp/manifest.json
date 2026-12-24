@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "matharium-mcp",
   "display_name": "Matharium",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Exact algebra, calculus, equation solving with worked steps, graphing and probability, with Matharium's own engine.",
   "long_description": "Matharium (https://matharium.ahmadhatem.dev) is an open-source math app. This bundle runs its engine on your computer so Claude can simplify, factor, solve (with worked steps), differentiate, integrate, evaluate, draw graphs and compute probabilities with exactly the app's answers, and give a link that opens each graph in Matharium. Answers and messages in English or Arabic. It reads nothing on your computer and makes no network requests.",
   "author": { "name": "Ahmed Al-Hatem", "url": "https://ahmadhatem.dev" },
