@@ -94,6 +94,10 @@ jobs:
       - name: Build and test
         run: npm test --prefix mcp
 
+      # the Claude Desktop bundle: manifest valid, versions in step, pack succeeds
+      - name: Bundle
+        run: npm run bundle --prefix mcp
+
   deploy:
     # publish to GitHub Pages only from main, and only after the tests pass
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -12,7 +12,9 @@ It runs on your computer over stdio, needs no account or API key, and makes no n
 
 You need [Node.js](https://nodejs.org) 20 or later. The assistant starts the server itself with `npx -y matharium-mcp`.
 
-**Claude Desktop:** Settings → Developer → Edit Config, then add to `claude_desktop_config.json` and restart Claude:
+**Claude Desktop:** the easiest way is the bundle: download `matharium-mcp.mcpb` from the latest
+[release](https://github.com/ahmed-al-hatem/matharium/releases) and open it. Or Settings → Developer → Edit Config, add
+to `claude_desktop_config.json` and restart Claude:
 
 ```json
 {
@@ -74,6 +76,8 @@ npm ci                 # in the repository root
 npm ci --prefix mcp
 npm test --prefix mcp  # builds dist/ and runs the tests against it
 ```
+
+`npm run bundle --prefix mcp` builds the Claude Desktop bundle (`mcp/matharium-mcp.mcpb`). Releasing: [RELEASING.md](RELEASING.md).
 
 The tests run every hand-checked golden answer of the app (`src/math/golden/answers.ts`) through the server and through
 the app's engine, and the two must agree. Try the server by hand with the MCP Inspector:
