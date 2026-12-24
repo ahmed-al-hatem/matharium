@@ -55,6 +55,8 @@ The maintainer reviews every pull request and merges it into `dev`; releases go 
 https://matharium.ahmadhatem.dev.
 
 Using a coding agent? [AGENTS.md](AGENTS.md) and the skills in [.agents/skills/](.agents/skills/) are written for it.
+Running several agents as a team (lead, designers, developers, reviewer, QA)? Follow [docs/TEAM.md](docs/TEAM.md): one
+worktree per role, hand-off files in `.agents/handoff/`, and a gate of build, review and QA before the lead merges.
 
 ## Licence of contributions
 

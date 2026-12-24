@@ -56,6 +56,11 @@ export default defineConfig(
     },
   },
   {
+    // the team helper (scripts/team.js): Node only
+    files: ['scripts/**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
     // the MCP server (mcp/): Node only
     files: ['mcp/**/*.{js,mjs,ts}'],
     languageOptions: { globals: globals.node },
