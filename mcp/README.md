@@ -21,7 +21,10 @@ Resources: `matharium://commands` (every command with its syntaxes and Arabic na
 `matharium://schema/mth-v7` (the project file schema). Prompt: `explain_step_by_step` (English or Arabic).
 
 Errors can come back in English or Arabic (`lang: "ar"`). Every call runs in a worker thread with a 5-second limit, as
-the app's CAS does.
+the app's CAS does; `MATHARIUM_TIMEOUT_MS` changes it.
+
+The tests run every hand-checked golden answer of the app (`src/math/golden/answers.ts`) through the server and through
+the app's engine, and the two must agree.
 
 ## Develop
 
