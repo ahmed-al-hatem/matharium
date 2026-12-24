@@ -11,6 +11,10 @@ import type { PlotOut } from './plot';
 import { DIST_IDS, type ProbOut } from './probability';
 import { commandReference, PROJECT_SCHEMA } from './catalog';
 import { DEFAULT_TIMEOUT_MS, TimeoutError, type Exec } from './exec';
+import { ICONS } from './icon';
+
+/** One line on what the server does; server.json and the npm description say the same. */
+export const DESCRIPTION = 'Exact algebra, calculus, equation solving with steps, graphing and probability from Matharium.';
 
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0-dev';
@@ -110,7 +114,7 @@ export interface ServerDeps { runner: Exec; hosted?: 'limited' | 'full' }
 
 export function createServer({ runner, hosted }: ServerDeps): McpServer {
   const instructions = hosted === 'limited' ? `${INSTRUCTIONS}\n${HOSTED_NOTE}` : INSTRUCTIONS;
-  const server = new McpServer({ name: 'matharium', title: 'Matharium', version: VERSION, websiteUrl: 'https://matharium.ahmadhatem.dev' }, { instructions });
+  const server = new McpServer({ name: 'matharium', title: 'Matharium', version: VERSION, description: DESCRIPTION, websiteUrl: 'https://matharium.ahmadhatem.dev', icons: ICONS }, { instructions });
 
   server.registerTool('cas', {
     title: 'Exact algebra and calculus (CAS)',

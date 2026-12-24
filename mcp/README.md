@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/ahmed-al-hatem/matharium/main/public/pwa-192x192.png" alt="Matharium logo" width="96" height="96">
+
 # matharium-mcp
 
 [Matharium](https://matharium.ahmadhatem.dev)'s math engine as an [MCP](https://modelcontextprotocol.io) server. Claude
