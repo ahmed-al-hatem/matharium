@@ -3,7 +3,7 @@
  * Renders the link-preview card (1200x630) that chat apps show when someone shares Matharium:
  *
  *   public/og/card.png  the still card every app shows (WhatsApp, LinkedIn, X, Facebook, Slack, …)
- *   public/og/card.gif  the same card with the curves drawing themselves; Telegram and Discord play it
+ *   public/og/card.mp4  the same card with the curves drawing themselves (og:video); Telegram and iMessage play it
  *
  * Usage: `npm run og` (needs ffmpeg built with librsvg on PATH; no npm packages).
  * The words, the Caveat wordmark included, are outlines from scripts/og/text.json (see text.py), so no font has to be installed.
@@ -48,13 +48,13 @@ const curves = [
 ];
 
 // --- the timeline, in seconds ---------------------------------------------------------------------
-const FPS = 20;
+const FPS = 30;
 // A loop that starts and ends on the finished card, so an app that shows only the first frame still shows the card:
 // hold, fade the curves, a breath of empty grid, draw them again, the crossing pops in, hold until the loop restarts.
 const DURATION = 5.0;
 const FADE_OUT = [0.9, 1.3];
 const DOTS_IN = [3.7, 4.0];
-const STILL_AT = 0; // the frame saved as card.png: everything drawn, at rest (the same as the GIF's first frame)
+const STILL_AT = 0; // the frame saved as card.png: everything drawn, at rest (the same as the video's first frame)
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const progress = (t, [a, b]) => clamp((t - a) / (b - a));
@@ -217,13 +217,13 @@ try {
   writeFileSync(join(work, 'still.svg'), frame(STILL_AT));
 
   ffmpeg(['-c:v', 'librsvg', '-i', join(work, 'still.svg'), '-frames:v', '1', '-compression_level', '9', join(out, 'card.png')]);
-  // one palette for the whole loop keeps colours steady between frames; the diff mode re-encodes only what moved
+  // H.264 in yuv420p with the index at the front (faststart): what chat apps' players and Safari expect; no sound
   ffmpeg([
     '-framerate', String(FPS), '-c:v', 'librsvg', '-i', join(work, 'f%03d.svg'),
-    '-vf', 'split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle',
-    '-loop', '0', join(out, 'card.gif'),
+    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'slow', '-crf', '20', '-tune', 'animation',
+    '-movflags', '+faststart', '-an', join(out, 'card.mp4'),
   ]);
-  for (const f of ['card.png', 'card.gif']) console.log(`${f}: ${(statSync(join(out, f)).size / 1024).toFixed(0)} KB`);
+  for (const f of ['card.png', 'card.mp4']) console.log(`${f}: ${(statSync(join(out, f)).size / 1024).toFixed(0)} KB`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

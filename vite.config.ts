@@ -1,5 +1,5 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -21,9 +21,18 @@ const SITE_URL = 'https://matharium.ahmadhatem.dev';
 const base = process.env.BASE_PATH ?? '/';
 
 /**
- * Share and search tags (docs/SHARING.md): fills %SITE_URL% in index.html, keeps the GitHub Pages mirror out of
- * search results, and writes share/animated.html, the copy of the page whose preview image moves. vercel.json serves
- * that copy to Telegram's and Discord's link-preview bots only; everyone else gets the still card.
+ * A short hash of the share card's files. Chat apps keep a preview image or video by its address, often for weeks, so
+ * the card's address changes whenever the card does (`card.png?v=<hash>`), and a new card is fetched at once.
+ */
+const ogVersion = createHash('sha256')
+  .update(readFileSync(new URL('./public/og/card.png', import.meta.url)))
+  .update(readFileSync(new URL('./public/og/card.mp4', import.meta.url)))
+  .digest('hex')
+  .slice(0, 8);
+
+/**
+ * Share and search tags (docs/SHARING.md): fills %SITE_URL% and %OG_V% in index.html, and keeps the GitHub Pages
+ * mirror out of search results.
  */
 const sharePreview: Plugin = {
   name: 'matharium-share-preview',
@@ -31,18 +40,10 @@ const sharePreview: Plugin = {
   transformIndexHtml: {
     order: 'pre',
     handler(html) {
-      html = html.replaceAll('%SITE_URL%', SITE_URL);
+      html = html.replaceAll('%SITE_URL%', SITE_URL).replaceAll('%OG_V%', ogVersion);
       // the mirror is a copy: its canonical link already names the official site, and noindex keeps it out of results
       return base === '/' ? html : html.replace('</title>', '</title>\n    <meta name="robots" content="noindex" />');
     },
-  },
-  writeBundle(options) {
-    if (base !== '/' || !options.dir) return;
-    const html = readFileSync(join(options.dir, 'index.html'), 'utf8')
-      .replaceAll(`${SITE_URL}/og/card.png`, `${SITE_URL}/og/card.gif`)
-      .replace('content="image/png"', 'content="image/gif"');
-    mkdirSync(join(options.dir, 'share'), { recursive: true });
-    writeFileSync(join(options.dir, 'share', 'animated.html'), html);
   },
 };
 
@@ -88,7 +89,7 @@ export default defineConfig({
         // app code (incl. the lazy 3D chunk), KaTeX fonts and the latin/arabic font subsets work offline
         globPatterns: ['**/*.{js,css,html,svg,png,ico}', 'assets/KaTeX_*.woff2', 'assets/*-latin-*.woff2', 'assets/*-arabic-*.woff2'],
         // the link-preview card is for chat apps, not for the app: keep it out of every visitor's offline cache
-        globIgnores: ['**/node_modules/**/*', 'og/**', 'share/**'],
+        globIgnores: ['**/node_modules/**/*', 'og/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
