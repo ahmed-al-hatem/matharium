@@ -27,10 +27,14 @@ const base = process.env.BASE_PATH ?? '/';
  */
 const sharePreview: Plugin = {
   name: 'matharium-share-preview',
-  transformIndexHtml(html) {
-    html = html.replaceAll('%SITE_URL%', SITE_URL);
-    // the mirror is a copy: its canonical link already names the official site, and noindex keeps it out of results
-    return base === '/' ? html : html.replace('</title>', '</title>\n    <meta name="robots" content="noindex" />');
+  // 'pre': before Vite's own %ENV% replacement, which would warn that SITE_URL is not an env variable
+  transformIndexHtml: {
+    order: 'pre',
+    handler(html) {
+      html = html.replaceAll('%SITE_URL%', SITE_URL);
+      // the mirror is a copy: its canonical link already names the official site, and noindex keeps it out of results
+      return base === '/' ? html : html.replace('</title>', '</title>\n    <meta name="robots" content="noindex" />');
+    },
   },
   writeBundle(options) {
     if (base !== '/' || !options.dir) return;
@@ -84,7 +88,7 @@ export default defineConfig({
         // app code (incl. the lazy 3D chunk), KaTeX fonts and the latin/arabic font subsets work offline
         globPatterns: ['**/*.{js,css,html,svg,png,ico}', 'assets/KaTeX_*.woff2', 'assets/*-latin-*.woff2', 'assets/*-arabic-*.woff2'],
         // the link-preview card is for chat apps, not for the app: keep it out of every visitor's offline cache
-        globIgnores: ['og/**', 'share/**'],
+        globIgnores: ['**/node_modules/**/*', 'og/**', 'share/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,

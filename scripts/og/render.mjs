@@ -27,7 +27,7 @@ const W = 1200;
 const H = 630;
 const C = {
   bg: '#0D0E0D',
-  line: 'rgba(120,121,120,0.16)',
+  line: 'rgba(120,121,120,0.24)',
   axis: 'rgba(120,121,120,0.55)',
   white: '#F5F5F5',
   equation: '#C4C5C4',
@@ -38,21 +38,23 @@ const C = {
 };
 
 /** The graph: origin and scale on the card, in px per unit. */
-const O = { x: 840, y: 330 };
+const O = { x: 900, y: 330 };
 const UNIT = 48;
-const X_MIN = (600 - O.x) / UNIT; // curves start under the fade, so they appear to come from behind the text
+const X_MIN = (680 - O.x) / UNIT; // curves start under the fade, so they appear to come from behind the text
 const X_MAX = (W + 20 - O.x) / UNIT;
 const curves = [
-  { color: C.coral, f: (x) => 2 * Math.sin(1.1 * x), start: 0.25, end: 2.05 },
-  { color: C.teal, f: (x) => 0.12 * x * x - 2.4, start: 0.85, end: 2.65 },
+  { color: C.coral, f: (x) => 2 * Math.sin(1.1 * x), start: 1.45, end: 3.25 },
+  { color: C.teal, f: (x) => 0.12 * x * x - 2.4, start: 1.9, end: 3.7 },
 ];
 
 // --- the timeline, in seconds ---------------------------------------------------------------------
 const FPS = 20;
-const DURATION = 4.8; // a loop: the last frame leads straight back into the first
-const DOTS_IN = [2.65, 2.95]; // the intersections pop in once both curves are drawn
-const FADE_OUT = [4.05, 4.55]; // then everything drawn fades, and the empty grid waits for the next pass
-const STILL_AT = 3.6; // the frame saved as card.png: everything drawn, at rest
+// A loop that starts and ends on the finished card, so an app that shows only the first frame still shows the card:
+// hold, fade the curves, a breath of empty grid, draw them again, the crossing pops in, hold until the loop restarts.
+const DURATION = 5.0;
+const FADE_OUT = [0.9, 1.3];
+const DOTS_IN = [3.7, 4.0];
+const STILL_AT = 0; // the frame saved as card.png: everything drawn, at rest (the same as the GIF's first frame)
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const progress = (t, [a, b]) => clamp((t - a) / (b - a));
@@ -104,7 +106,7 @@ function intersections() {
       let hi = x + step;
       for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (Math.sign(h(mid)) === Math.sign(h(lo))) lo = mid; else hi = mid; }
       const xm = (lo + hi) / 2;
-      if (px(xm) > 740) found.push({ x: px(xm), y: py(a.f(xm)) }); // only where the text fade has ended
+      if (px(xm) > 800) found.push({ x: px(xm), y: py(a.f(xm)) }); // only where the text fade has ended
     }
   }
   return found;
@@ -146,12 +148,11 @@ const staticBack = `
 // the fade sits over the curves, so they seem to come out from behind the words
 const staticFront = `
   <rect width="${W}" height="${H}" fill="url(#fade)"/>
-  ${logo(LEFT, 112, 104)}
+  ${logo(LEFT, 92, 128)}
   ${words('wordmark', 104, LEFT - 4, 340, C.white)}
-  ${words('tagline', 31, LEFT, 398, C.equation)}
-  ${words('apps', 21, LEFT, 484, C.muted)}
-  ${words('offline', 21, LEFT, 520, C.muted)}
-  <rect x="${LEFT}" y="440" width="56" height="3" rx="1.5" fill="${C.mustard}"/>`;
+  ${words('tagline', 36, LEFT, 400, C.equation)}
+  <rect x="${LEFT}" y="446" width="64" height="4" rx="2" fill="${C.mustard}"/>
+  ${words('apps', 24, LEFT, 498, C.muted)}`;
 const defs = `
   <defs>
     <radialGradient id="glow" cx="0.78" cy="0.42" r="0.62">
@@ -160,8 +161,8 @@ const defs = `
     </radialGradient>
     <linearGradient id="fade" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0" stop-color="${C.bg}" stop-opacity="1"/>
-      <stop offset="0.5" stop-color="${C.bg}" stop-opacity="0.97"/>
-      <stop offset="0.64" stop-color="${C.bg}" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="${C.bg}" stop-opacity="0.97"/>
+      <stop offset="0.69" stop-color="${C.bg}" stop-opacity="0"/>
     </linearGradient>
     <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
     <filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="9"/></filter>
@@ -169,10 +170,12 @@ const defs = `
 
 // --- one frame ------------------------------------------------------------------------------------
 function frame(t) {
-  const fade = 1 - easeInOut(progress(t, FADE_OUT));
+  // before the fade the curves are the previous pass, fully drawn; after it they draw again
+  const redrawn = t >= FADE_OUT[1];
+  const fade = redrawn ? 1 : 1 - easeInOut(progress(t, FADE_OUT));
   let drawn = '';
   for (const c of sampled) {
-    const p = easeInOut(progress(t, [c.start, c.end]));
+    const p = redrawn ? easeInOut(progress(t, [c.start, c.end])) : 1;
     if (p <= 0) continue;
     const pts = partial(c.pts, p);
     const path = d(pts);
@@ -186,8 +189,8 @@ function frame(t) {
     }
     drawn += '</g>';
   }
-  const pop = easeOutBack(progress(t, DOTS_IN));
-  if (progress(t, DOTS_IN) > 0) {
+  const pop = redrawn ? easeOutBack(progress(t, DOTS_IN)) : 1;
+  if (pop > 0) {
     for (const p of dots) {
       const r = 9 * pop;
       drawn += `<g opacity="${n(fade * 100) / 100}"><circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r * 2.2)}" fill="${C.mustard}" opacity="0.3" filter="url(#halo)"/>` +

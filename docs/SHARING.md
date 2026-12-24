@@ -22,6 +22,8 @@ Only Telegram and Discord play a moving preview, and a page can name one `og:ima
 of the page, `share/animated.html`, whose image is `og/card.gif`, and `vercel.json` serves that copy at `/` to
 requests whose user agent contains `TelegramBot` or `Discordbot`. Everyone else, people included, gets the normal page.
 It is a `routes` entry, not a rewrite, because Vercel checks the file system before rewrites, and `/` is a file.
+Vercel does not allow `routes` together with `rewrites`, `redirects`, `headers` or `cleanUrls`: a later need for one of
+those means moving this rule to Routing Middleware.
 
 ## Rendering the card again
 
@@ -31,8 +33,8 @@ python3 -I scripts/og/text.py node_modules/@fontsource/space-grotesk/files   # o
 ```
 
 `scripts/og/render.mjs` draws every frame as SVG from an explicit timeline (curves drawn with easing, the crossing
-points, a hold, a fade back to the start) and ffmpeg turns them into the GIF; the still PNG is the frame at
-`STILL_AT`, so both show the same design. The words are outlines from `scripts/og/text.json`, so no font needs to be
+points, a hold) and ffmpeg turns them into the GIF. The loop starts and ends on the finished card, so an app that
+shows only the first frame still shows the full design; the still PNG is that same frame (`STILL_AT`). The words are outlines from `scripts/og/text.json`, so no font needs to be
 installed. Budgets: PNG under 300 KB, GIF under 2 MB; `e2e/share-pwa.spec.ts` checks sizes and dimensions.
 
 ## Checking a change

@@ -23,7 +23,6 @@ TEXTS = {
     'wordmark': ('Matharium', 600),
     'tagline': ('Graph, solve, construct and plot.', 500),
     'apps': ('Graphing \u00b7 Geometry \u00b7 3D \u00b7 CAS \u00b7 Probability \u00b7 Scientific', 500),
-    'offline': ('Free \u00b7 Works offline \u00b7 English and Arabic', 400),
 }
 
 

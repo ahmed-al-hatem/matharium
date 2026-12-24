@@ -42,9 +42,13 @@ plain('a saved Arabic choice turns the page right-to-left before the app loads',
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
 });
 
-plain('a first visit stays English and left-to-right', async ({ page }) => {
-  await page.route('**/src/main.tsx', (r) => r.abort());
-  await page.goto('/');
-  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+plain.describe('in an Arabic browser', () => {
+  plain.use({ locale: 'ar-SY' });
+  plain('a first visit stays English and left-to-right', async ({ page }) => {
+    expect(await page.evaluate(() => navigator.language)).toBe('ar-SY');
+    await page.route('**/src/main.tsx', (r) => r.abort());
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
 });
