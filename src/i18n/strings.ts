@@ -181,6 +181,9 @@ export const en: Record<string, string> = {
   playAll: 'Play all', stopAll: 'Stop all', trace: 'Trace', clearTrace: 'Clear trace',
   recordVideo: 'Record video (WebM)', stopRecording: 'Stop', recorded: 'Video saved', recordUnsupported: 'This browser cannot record video',
   'help.polar': 'Polar coordinates', 'help.fit': 'Regression', 'help.cas': 'CAS (symbolic)',
+  'help.ai': 'Use with AI assistants',
+  'help.ai.text': 'Claude and other AI assistants can use Matharium’s engine through MCP (Model Context Protocol): they solve, simplify, differentiate, integrate and draw graphs with the same answers as this app, and give you a link that opens their graph here. Add this server to the assistant’s MCP settings:',
+  'help.ai.more': 'Setup for Claude Desktop, Claude Code, Cursor and VS Code',
   'fit.FitLine': 'Linear', 'fit.FitPoly2': 'Quadratic', 'fit.FitPoly3': 'Cubic', 'fit.FitExp': 'Exponential', 'fit.FitLog': 'Logarithmic',
   'fit.FitPow': 'Power', 'fit.FitSin': 'Sine', 'sheet.fitNeed': 'Put at least two points in columns A and B',
   // Solve results without a list of roots (engine.ts solveMessage)
@@ -468,6 +471,9 @@ export const ar: Record<string, string> = {
   playAll: 'تشغيل الكل', stopAll: 'إيقاف الكل', trace: 'ترك أثر', clearTrace: 'مسح الأثر',
   recordVideo: 'تسجيل فيديو (WebM)', stopRecording: 'إيقاف', recorded: 'تم حفظ الفيديو', recordUnsupported: 'هذا المتصفح لا يدعم تسجيل الفيديو',
   'help.polar': 'الإحداثيات القطبية', 'help.fit': 'الانحدار', 'help.cas': 'الجبر الرمزي',
+  'help.ai': 'الاستخدام مع مساعدات الذكاء الاصطناعي',
+  'help.ai.text': 'يستطيع Claude ومساعدات الذكاء الاصطناعي الأخرى استخدام محرك Matharium عبر MCP (بروتوكول سياق النموذج): فتحلّ وتبسّط وتشتق وتكامل وترسم بالإجابات نفسها التي يعطيها هذا التطبيق، وتعطيك رابطًا يفتح رسمها هنا. أضف هذا الخادم إلى إعدادات MCP في المساعد:',
+  'help.ai.more': 'طريقة الإعداد في Claude Desktop وClaude Code وCursor وVS Code',
   'fit.FitLine': 'خطي', 'fit.FitPoly2': 'تربيعي', 'fit.FitPoly3': 'تكعيبي', 'fit.FitExp': 'أسي', 'fit.FitLog': 'لوغاريتمي',
   'fit.FitPow': 'قوة', 'fit.FitSin': 'جيبي', 'sheet.fitNeed': 'ضع نقطتين على الأقل في العمودين A وB',
   // نتائج Solve التي ليست قائمة جذور

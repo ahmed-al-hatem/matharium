@@ -43,3 +43,20 @@ test('help dialog inserts examples', async ({ page }) => {
   expect(await err.evaluate((el) => getComputedStyle(el).direction)).toBe('rtl');
   expect(await err.evaluate((el) => getComputedStyle(el).textAlign)).toMatch(/^(start|right)$/);
 });
+
+test('help dialog shows how to use Matharium with AI assistants (MCP), in both languages', async ({ page }) => {
+  await open(page);
+  await page.locator('.rail button', { hasText: 'Help' }).click();
+  const ai = page.locator('.help-ai');
+  await expect(ai.locator('h3')).toHaveText('Use with AI assistants');
+  await expect(ai.locator('pre')).toContainText('"args": ["-y", "matharium-mcp"]');
+  await expect(ai.locator('pre')).toHaveAttribute('dir', 'ltr');
+  await expect(ai.locator('a')).toHaveAttribute('href', 'https://github.com/ahmed-al-hatem/matharium/tree/main/mcp#readme');
+  await expect(ai.locator('a')).toHaveAttribute('rel', 'noopener noreferrer');
+  await page.keyboard.press('Escape');
+  await setLanguage(page, 'ar');
+  await page.locator('.rail button').filter({ hasText: /مساعدة|Help/ }).first().click();
+  await expect(ai.locator('h3')).toHaveText('الاستخدام مع مساعدات الذكاء الاصطناعي');
+  // the configuration stays left-to-right inside the Arabic dialog
+  await expect(ai.locator('pre')).toHaveCSS('direction', 'ltr');
+});

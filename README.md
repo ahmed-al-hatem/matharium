@@ -44,6 +44,7 @@ Text, Space Grotesk, IBM Plex Sans Arabic, JetBrains Mono and Caveat.
 - [Arabic and right-to-left](#arabic-and-right-to-left)
 - [Highlights](#highlights)
 - [Install as an app](#install-as-an-app)
+- [Use with AI assistants (MCP)](#use-with-ai-assistants-mcp)
 - [Quick start](#quick-start)
 - [Tech stack](#tech-stack)
 - [Project structure](#project-structure)
@@ -140,6 +141,29 @@ Matharium is a Progressive Web App and works offline after the first visit.
 
 Updates download in the background; a *Reload* banner appears when a new version is ready.
 
+## Use with AI assistants (MCP)
+Claude and other AI assistants can use Matharium's engine through the [Model Context Protocol](https://modelcontextprotocol.io):
+the `matharium-mcp` server gives them tools to simplify, factor, solve (with worked steps), differentiate, integrate,
+evaluate, draw graphs and compute probabilities, with exactly the answers this app gives, plus a link that opens each
+graph in Matharium. It runs on your computer and needs no account or internet connection. Add it to your assistant's MCP
+settings:
+
+```json
+{
+  "mcpServers": {
+    "matharium": { "command": "npx", "args": ["-y", "matharium-mcp"] }
+  }
+}
+```
+
+Setup for each assistant (Claude Desktop, Claude Code, Cursor, VS Code) and the list of tools: [mcp/README.md](mcp/README.md).
+
+<div dir="rtl">
+
+**بالعربية:** يستطيع Claude ومساعدات الذكاء الاصطناعي الأخرى استخدام محرك Matharium عبر خادم MCP اسمه `matharium-mcp`، فتحلّ وتشتق وتكامل وترسم بالإجابات نفسها التي يعطيها التطبيق. يعمل الخادم على جهازك دون حساب ودون إنترنت. طريقة الإعداد في [mcp/README.md](mcp/README.md).
+
+</div>
+
 ## Quick start
 Requires Node.js 22 and npm. No backend, keys or environment variables.
 ```bash
@@ -191,6 +215,7 @@ How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [docs/FILE-FORMAT.md](docs/FILE-FORMAT.md): the `.mth` project file
 - [docs/GOLDEN-ANSWERS.md](docs/GOLDEN-ANSWERS.md): reference answers for every command
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md): bundle sizes and recompute times
+- [mcp/README.md](mcp/README.md): the MCP server for AI assistants
 - [AGENTS.md](AGENTS.md): the rules for every change, for people and coding agents
 - Roadmaps (Arabic): [phase 1](docs/ROADMAP.md), [the six-app suite](docs/ROADMAP-SUITE.md)
 
