@@ -15,6 +15,7 @@
 - [ ] New command or syntax has a hand-checked golden case
 - [ ] File format change follows docs/FILE-FORMAT.md (version, migration, schema)
 - [ ] Docs updated (README, docs/, AGENTS.md) where this changes them
+- [ ] Team task: `npm run team -- gate <task-id>` passes (reviewer APPROVED and QA PASS on this commit); hand-offs archived
 
 ## Screenshots
 <!-- For UI changes: English and Arabic. -->

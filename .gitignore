@@ -6,3 +6,5 @@ playwright-report
 *.log
 .env*
 coverage
+# live team task folders (docs/TEAM.md); finished ones are archived in .agents/handoff/archive/
+.agents/handoff/tasks/
