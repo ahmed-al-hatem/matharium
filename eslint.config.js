@@ -8,7 +8,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 // CI fails on errors only. Rules set to 'warn' below flag patterns that already exist in the code base
 // and are not bugs today; they stay visible in `npm run lint` so they can be paid down file by file.
 export default defineConfig(
-  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results', 'public']),
+  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results', 'public', 'mcp/dist', 'mcp/node_modules']),
   {
     files: ['**/*.{js,ts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
@@ -54,5 +54,10 @@ export default defineConfig(
       // `(window as any).__matharium` is how the specs reach the dev-only store
       '@typescript-eslint/no-explicit-any': 'off',
     },
+  },
+  {
+    // the MCP server (mcp/): Node only
+    files: ['mcp/**/*.{js,mjs,ts}'],
+    languageOptions: { globals: globals.node },
   },
 );

@@ -1,0 +1,33 @@
+{
+  "manifest_version": "0.3",
+  "name": "matharium-mcp",
+  "display_name": "Matharium",
+  "version": "0.1.0",
+  "description": "Exact algebra, calculus, equation solving with worked steps, graphing and probability, with Matharium's own engine.",
+  "long_description": "Matharium (https://matharium.ahmadhatem.dev) is an open-source math app. This bundle runs its engine on your computer so Claude can simplify, factor, solve (with worked steps), differentiate, integrate, evaluate, draw graphs and compute probabilities with exactly the app's answers, and give a link that opens each graph in Matharium. Answers and messages in English or Arabic. It reads nothing on your computer and makes no network requests.",
+  "author": { "name": "Ahmed Al-Hatem", "url": "https://ahmadhatem.dev" },
+  "repository": { "type": "git", "url": "https://github.com/ahmed-al-hatem/matharium" },
+  "homepage": "https://matharium.ahmadhatem.dev",
+  "documentation": "https://github.com/ahmed-al-hatem/matharium/tree/main/mcp#readme",
+  "support": "https://github.com/ahmed-al-hatem/matharium/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "dist/index.js",
+    "mcp_config": { "command": "node", "args": ["${__dirname}/dist/index.js"] }
+  },
+  "tools": [
+    { "name": "cas", "description": "Exact algebra and calculus: Simplify, Factor, Solve, Derivative, Integral, Limit, Sum and more." },
+    { "name": "cas_session", "description": "Several CAS rows in order, like the app's notebook." },
+    { "name": "solve_steps", "description": "Worked steps for Solve, Factor and Derivative, in English or Arabic." },
+    { "name": "plot", "description": "A 2D graph as SVG, with a link that opens it in Matharium." },
+    { "name": "probability", "description": "Probabilities, inverses, mean and variance for 16 distributions." },
+    { "name": "evaluate", "description": "Numeric evaluation and statistics with the Scientific calculator." }
+  ],
+  "prompts": [
+    { "name": "explain_step_by_step", "description": "Solve a problem with the tools and explain it step by step.", "arguments": ["problem", "language"], "text": "Solve this problem step by step with Matharium's tools: ${arguments.problem} (language: ${arguments.language})" }
+  ],
+  "keywords": ["math", "cas", "algebra", "calculus", "graphing", "probability", "arabic"],
+  "license": "MIT",
+  "compatibility": { "platforms": ["darwin", "win32", "linux"], "runtimes": { "node": ">=20.0.0" } }
+}

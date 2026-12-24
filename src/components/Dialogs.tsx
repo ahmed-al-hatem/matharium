@@ -244,6 +244,14 @@ const GROUPS: { key: string; table?: HelpGroup }[] = [
   { key: 'help.geometry', table: 'geometry' }, { key: 'help.stats', table: 'stats' }, { key: 'help.3d', table: '3d' }, { key: 'help.annotate', table: 'annotate' }, { key: 'help.cas' }, { key: 'help.keys' },
 ];
 
+/** What an MCP client needs to start the server (mcp/README.md has the same, per client). */
+export const MCP_CONFIG = `{
+  "mcpServers": {
+    "matharium": { "command": "npx", "args": ["-y", "matharium-mcp"] }
+  }
+}`;
+export const MCP_GUIDE_URL = 'https://github.com/ahmed-al-hatem/matharium/tree/main/mcp#readme';
+
 export function helpContent(lang: 'en' | 'ar'): { key: string; rows: Row[] }[] {
   return GROUPS.map((g) => ({
     key: g.key,
@@ -283,6 +291,12 @@ export function HelpDialog({ onClose }: { onClose(): void }) {
           </div>
         </div>
       ))}
+      <div className="help-ai">
+        <h3>{t('help.ai')}</h3>
+        <p>{t('help.ai.text')}</p>
+        <pre dir="ltr"><code>{MCP_CONFIG}</code></pre>
+        <a href={MCP_GUIDE_URL} target="_blank" rel="noopener noreferrer">{t('help.ai.more')}</a>
+      </div>
     </Modal>
   );
 }

@@ -1,14 +1,16 @@
 import { create } from 'zustand';
-import { categorize, splitDefinition } from '../math/parser';
+import { splitDefinition } from '../math/parser';
 import { missingSymbols } from '../math/engine';
 import { legacyLogs } from '../math/compile';
 import { EQ_FORMS, LABEL_TEXTS, LINE_STYLES, POINT_STYLES, type MObj, type Vec3 } from '../math/types';
 import { APPS, isAppId, panelFor, type AppId } from '../apps/registry';
 import type { FileIssue } from '../io/mthFile';
 import type { Numerals } from '../i18n/numerals';
+import { DEFAULT_SETTINGS, DEFAULT_VIEW, freeName, nextColor } from './defaults';
 
-export const PALETTE = ['#E45B45', '#6DC4AA', '#E1B549', '#3282F6'];
-export const EXTRA_COLORS = ['#DCDCDC', '#B07CE8', '#E87CB0', '#8FCB5A'];
+// the defaults, colours and naming rules live in defaults.ts, which needs neither React nor the app registry
+export { DEFAULT_SETTINGS, DEFAULT_VIEW, EXTRA_COLORS, freeName, labelDefault, PALETTE } from './defaults';
+
 
 /** The open app of the suite (see src/apps/registry.ts). */
 export type Mode = AppId;
@@ -73,15 +75,9 @@ export interface TableCfg { ids: string[]; start: number; end: number; step: num
 /** A file (or shared link) that could not be opened, and why (shown by FileErrorDialog). */
 export interface OpenError { source: { kind: 'file'; name: string } | { kind: 'link' }; issues: FileIssue[] }
 
-export const DEFAULT_VIEW: View = { ox: 0, oy: 0, sx: 50, sy: 50 };
 const DEFAULT_TABLE: TableCfg = { ids: [], start: -5, end: 5, step: 1 };
 
 interface ParkedWorkspace extends Workspace { past: Snapshot[]; future: Snapshot[] }
-export const DEFAULT_SETTINGS: Settings = {
-  grid: true, axes: true, snap: true, axisLabels: { x: 'x', y: 'y' }, gridType: 'majorMinor',
-  labels: 'auto', digits: 4, sigFigs: false, angle: 'rad', fontSize: 14, exact: true, showAux: false,
-  axes3d: true, plane3d: true, grid3d: true, range3d: 6, projection: 'perspective', lang: 'en', numerals: 'latin',
-};
 
 /**
  * File versions: v1 had boolean labels and shared 2D/3D axes and grid; v2 split them; v3 added grid type and projection;
@@ -240,15 +236,6 @@ export function migrateProject(raw: Record<string, unknown>): ProjectFile {
   return out as unknown as ProjectFile;
 }
 
-/** Whether an object shows its label when it has no explicit choice of its own. */
-export function labelDefault(s: Pick<Settings, 'labels'>, mode: Mode, isPoint: boolean) {
-  switch (s.labels) {
-    case 'all': return true;
-    case 'none': return false;
-    case 'points': return isPoint;
-    default: return mode === 'geometry' || isPoint;
-  }
-}
 
 interface State {
   mode: Mode;
@@ -342,41 +329,6 @@ interface State {
 
 let idSeq = Date.now();
 export const newId = () => (idSeq++).toString(36);
-
-const RESERVED = new Set(['x', 'y', 'z', 't', 'e', 'i', 'pi']);
-const SEQ: Record<string, string[]> = {
-  function: ['f', 'g', 'h', 'p', 'q', 'r', 's', 'u', 'v', 'w', 'k'],
-  path: ['f', 'g', 'h', 'p', 'q', 'r', 's', 'u', 'v', 'w', 'k'],
-  number: ['a', 'b', 'c', 'd', 'k', 'm', 'n'],
-  point: 'ABCDEFGHIJKLMNOPQRSTUVWZ'.split(''),
-  surface: ['f', 'g', 'h', 'p', 'q', 'r'],
-};
-
-export function freeName(objects: MObj[], input: string): string {
-  const used = new Set(objects.map((o) => o.name));
-  const cat = categorize(input);
-  const take = (base: string[]) => {
-    for (let n = 0; ; n++) for (const b of base) {
-      const name = n ? `${b}${n}` : b;
-      if (!used.has(name) && !RESERVED.has(name)) return name;
-    }
-  };
-  const numbered = (p: string) => { for (let n = 1; ; n++) if (!used.has(p + n)) return p + n; };
-  if (cat === 'equation') return numbered('eq');
-  if (cat === 'list' || cat === 'text') return numbered('l');
-  if (cat === 'label') return numbered('text');
-  if (cat === 'stroke') return numbered('pen');
-  if (cat === 'arrow') return numbered('arrow');
-  return take(SEQ[cat] ?? SEQ.function);
-}
-
-function nextColor(objects: MObj[], input: string) {
-  const cat = categorize(input);
-  if (cat === 'point' || cat === 'number') return '#3282F6';
-  if (cat === 'label') return '#DCDCDC';
-  const n = objects.filter((o) => !['point', 'number'].includes(categorize(o.input))).length;
-  return PALETTE[n % PALETTE.length];
-}
 
 const snap = (s: State): Snapshot => ({ objects: s.objects, sheet: s.sheet });
 

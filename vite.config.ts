@@ -76,7 +76,7 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1600 },
   test: {
     environment: 'node',
-    exclude: ['e2e/**', 'node_modules/**'],
+    exclude: ['e2e/**', 'node_modules/**', 'mcp/**'],
     // `npm run coverage`: app code only (no thresholds yet; CI reports the numbers)
     coverage: {
       provider: 'v8',

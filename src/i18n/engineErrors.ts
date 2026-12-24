@@ -1,6 +1,6 @@
 import { COMMAND_BY_NAME, signature } from '../math/commands';
 import type { EngineErr } from '../math/errors';
-import { isolate, translate } from './i18n';
+import { isolate, translate } from './strings';
 
 function fill(template: string, args: string[], lang: 'en' | 'ar') {
   return template.replace(/\{(\d)\}/g, (_m, i: string) => {

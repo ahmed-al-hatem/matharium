@@ -1,0 +1,54 @@
+{
+  "name": "matharium-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for Matharium: exact algebra, calculus, equation solving, graphing and probability for AI assistants, using the same engine as matharium.ahmadhatem.dev.",
+  "license": "MIT",
+  "author": "Ahmed Al-Hatem (https://ahmadhatem.dev)",
+  "type": "module",
+  "bin": {
+    "matharium-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ahmed-al-hatem/matharium.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://matharium.ahmadhatem.dev",
+  "bugs": "https://github.com/ahmed-al-hatem/matharium/issues",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "math",
+    "cas",
+    "algebra",
+    "calculus",
+    "graphing",
+    "arabic"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && vitest run",
+    "start": "node dist/index.js",
+    "bundle": "node scripts/bundle.mjs",
+    "prepublishOnly": "npm test"
+  },
+  "devDependencies": {
+    "@anthropic-ai/mcpb": "2.1.2",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "typescript": "5.6.3",
+    "vitest": "2.1.3",
+    "zod": "4.6.7"
+  }
+}

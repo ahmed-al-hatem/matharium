@@ -1,0 +1,98 @@
+# matharium-mcp
+
+[Matharium](https://matharium.ahmadhatem.dev)'s math engine as an [MCP](https://modelcontextprotocol.io) server. Claude
+and other AI assistants get tools to simplify, factor, solve, differentiate, integrate, evaluate, graph and compute
+probabilities, with exactly the answers the app gives, and a link that opens each graph in Matharium.
+
+It runs on your computer over stdio, needs no account or API key, and makes no network requests.
+
+> العربية: [في الأسفل](#بالعربية).
+
+## Set up
+
+You need [Node.js](https://nodejs.org) 20 or later. The assistant starts the server itself with `npx -y matharium-mcp`.
+
+**Claude Desktop:** the easiest way is the bundle: download `matharium-mcp.mcpb` from the latest
+[release](https://github.com/ahmed-al-hatem/matharium/releases) and open it. Or Settings → Developer → Edit Config, add
+to `claude_desktop_config.json` and restart Claude:
+
+```json
+{
+  "mcpServers": {
+    "matharium": { "command": "npx", "args": ["-y", "matharium-mcp"] }
+  }
+}
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add matharium -- npx -y matharium-mcp
+```
+
+**Cursor:** the same `mcpServers` block in `~/.cursor/mcp.json` (all projects) or `.cursor/mcp.json` (one project).
+
+**VS Code:** in `.vscode/mcp.json`:
+
+```json
+{
+  "servers": {
+    "matharium": { "type": "stdio", "command": "npx", "args": ["-y", "matharium-mcp"] }
+  }
+}
+```
+
+Then ask, for example: *"Factor x⁴ − 1"*, *"Solve 2x + 3 = 7 step by step"*, *"Graph sin(x) and its tangent at x = 1"*,
+*"P(2 ≤ X ≤ 4) for a binomial with n = 10, p = 0.3"*, or in Arabic: *«حل المعادلة x² − 5x + 6 = 0 خطوة بخطوة»*.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `cas` | One CAS command (Simplify, Expand, Factor, Solve, Substitute, Derivative, Integral, Limit, Sum, Numeric, PartialFractions, GCD, LCM, Divisors, IsPrime…): exact result, LaTeX and numeric value. |
+| `cas_session` | Several CAS rows in order, as in the app's notebook: `$1`, `$`, `f(x) := …`. |
+| `solve_steps` | Worked steps for Solve, Factor and Derivative, with each step's sentence in English or Arabic and its line in LaTeX. |
+| `plot` | A 2D graph from Graphing inputs (functions, equations, points, commands): SVG, each object's value line, an optional table of values, and a link that opens the same graph in Matharium. |
+| `probability` | The Probability calculator's 16 distributions: P(X ≤ b), P(a ≤ X ≤ b), P(X ≥ a), the inverse, mean and variance, density or P(X = x). |
+| `evaluate` | Numeric evaluation with the Scientific calculator: rows in order, names, `ans`, statistics on lists, degrees or radians. |
+
+All tools only compute: they read nothing on your computer and change nothing.
+
+Resources: `matharium://commands` (every command with its syntaxes and Arabic names, and the distributions) and
+`matharium://schema/mth-v7` (the project file schema). Prompt: `explain_step_by_step` (English or Arabic).
+
+Conventions are the app's: `log(x)` is base 10 and `ln(x)` natural; `2x` and `x(x+1)` are products; `infinity` or `∞`.
+Arabic command names (`حل`, `بسط`…) and Arabic-Indic digits work. Pass `lang: "ar"` for messages in Arabic.
+
+Every call runs in a worker thread with a 5-second limit, as the app's CAS does; the environment variable
+`MATHARIUM_TIMEOUT_MS` changes it (for example `"env": { "MATHARIUM_TIMEOUT_MS": "15000" }` in the client's config).
+
+## Develop
+
+The server imports the app's engine from `../src`, so install both:
+
+```bash
+npm ci                 # in the repository root
+npm ci --prefix mcp
+npm test --prefix mcp  # builds dist/ and runs the tests against it
+```
+
+`npm run bundle --prefix mcp` builds the Claude Desktop bundle (`mcp/matharium-mcp.mcpb`). Releasing: [RELEASING.md](RELEASING.md).
+
+The tests run every hand-checked golden answer of the app (`src/math/golden/answers.ts`) through the server and through
+the app's engine, and the two must agree. Try the server by hand with the MCP Inspector:
+`npx @modelcontextprotocol/inspector node mcp/dist/index.js`.
+
+<div dir="rtl">
+
+## بالعربية
+
+`matharium-mcp` خادم MCP يتيح لـ Claude ولمساعدات الذكاء الاصطناعي الأخرى استخدام محرك Matharium: التبسيط والتحليل وحل المعادلات مع خطوات الحل، والاشتقاق والتكامل والنهايات، والحساب العددي، والرسم البياني، والاحتمالات. الإجابات هي نفسها التي يعطيها التطبيق، ومع كل رسم رابط يفتحه في Matharium.
+
+يعمل الخادم على جهازك، ولا يحتاج إلى حساب أو مفتاح API، ولا يتصل بالإنترنت. يلزمه Node.js الإصدار 20 أو أحدث.
+
+للإعداد في Claude Desktop: من الإعدادات ← Developer ← Edit Config، أضف كتلة `mcpServers` المكتوبة في الأعلى إلى الملف `claude_desktop_config.json` ثم أعد تشغيل Claude. وفي Claude Code يكفي الأمر `claude mcp add matharium -- npx -y matharium-mcp`.
+
+بعد ذلك اطلب مثلًا: «حل المعادلة x² − 5x + 6 = 0 خطوة بخطوة» أو «ارسم sin(x) ومماسها عند x = 1». الأوامر العربية مثل `حل` و`بسط` والأرقام العربية مقبولة، ورسائل الخطأ تأتي بالعربية عند تمرير `lang: "ar"`.
+
+</div>
