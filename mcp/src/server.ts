@@ -1,0 +1,125 @@
+/**
+ * The MCP server: Matharium's tools, described for AI assistants. The tools only read their arguments and
+ * compute; they never touch files or the network.
+ */
+import { McpServer } from '@modelcontextprotocol/server';
+import * as z from 'zod/v4';
+import { CAS_COMMAND_SPECS } from '../../src/math/commands/cas';
+import { translate } from '../../src/i18n/strings';
+import type { CasRow, EvalRow, Lang } from './engine';
+import { TimeoutError, type Runner } from './runner';
+
+declare const __VERSION__: string;
+export const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0-dev';
+
+const CAS_NAMES = CAS_COMMAND_SPECS.map((c) => c.name).join(', ');
+
+const INSTRUCTIONS = `Matharium is an open-source math engine (https://matharium.ahmadhatem.dev). Use its tools for exact algebra and calculus, solving equations and numeric evaluation instead of working them out by hand, and quote the results they return.
+Conventions: log(x) is base 10 and ln(x) is natural; implicit products such as 2x and x(x+1) are allowed; pi, e, sqrt() and infinity (or ∞) are known. Arabic command names and Arabic-Indic digits are accepted too.
+Pass lang "ar" to get error messages in Arabic.`;
+
+const lang = z.enum(['en', 'ar']).optional().describe('Language of error messages: "en" (default) or "ar" (Arabic).');
+const digits = z.number().int().min(1).max(15).optional().describe('Decimal places of numeric (≈) results, 4 by default.');
+const significant = z.boolean().optional().describe('Round numeric results to `digits` significant figures instead of decimal places.');
+
+/** Read-only, no side effects, same answer every time. */
+const PURE = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+
+const casRowSchema = z.object({
+  input: z.string(),
+  kind: z.enum(['empty', 'value', 'solutions', 'bool', 'define', 'error']),
+  result: z.string().optional().describe('Exact result as Matharium shows it.'),
+  tex: z.string().optional().describe('The exact result in LaTeX.'),
+  approx: z.string().optional().describe('Numeric value when it differs from the exact result.'),
+  roots: z.array(z.string()).optional().describe('Real solutions of Solve.'),
+  systemRoots: z.array(z.record(z.string(), z.string())).optional().describe('Solutions of a system, one map per solution.'),
+  bool: z.boolean().optional(),
+  graph: z.string().optional().describe('An expression the Graphing app can draw.'),
+  error: z.string().optional(),
+  errorCode: z.string().optional(),
+});
+
+const evalRowSchema = z.object({
+  input: z.string(),
+  kind: z.string().describe('number, list, function, stats, empty or error'),
+  name: z.string().optional().describe('Name the row defines (a = 5, f(x) = …).'),
+  value: z.number().optional(),
+  values: z.array(z.number()).optional(),
+  display: z.string().optional().describe('The value rounded as requested.'),
+  exact: z.string().optional().describe('Exact form (fraction, root, π multiple) when there is a simple one.'),
+  stats: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
+  error: z.string().optional(),
+});
+
+/** One line of text per CAS row, for clients that read only the text content. */
+export function casText(r: CasRow): string {
+  if (r.kind === 'error') return `${r.input} → error: ${r.error}`;
+  if (r.kind === 'empty') return `${r.input} → (empty)`;
+  let s = `${r.input} = ${r.result ?? ''}`;
+  if (r.approx) s += `  ≈ ${r.approx}`;
+  return s;
+}
+
+export function evalText(r: EvalRow): string {
+  if (r.kind === 'error') return `${r.input} → error: ${r.error}`;
+  if (r.kind === 'stats') return `${r.input}\n${(r.stats ?? []).map((l) => `  ${l.label}: ${l.value}`).join('\n')}`;
+  if (r.kind === 'function') return `${r.input}  (defines ${r.display})`;
+  let s = r.name ? `${r.name} = ${r.display ?? ''}` : `${r.input} = ${r.display ?? ''}`;
+  if (r.exact) s += `  (exact: ${r.exact})`;
+  return s;
+}
+
+/** A call that failed outright (time limit, engine crash): an error result the assistant can read. */
+function failure(e: unknown, l: Lang | undefined) {
+  const text = e instanceof TimeoutError ? translate(l ?? 'en', 'cas.err.timeout') : `Error: ${(e as Error)?.message ?? e}`;
+  return { content: [{ type: 'text' as const, text }], isError: true };
+}
+
+export interface ServerDeps { runner: Runner }
+
+export function createServer({ runner }: ServerDeps): McpServer {
+  const server = new McpServer({ name: 'matharium', title: 'Matharium', version: VERSION, websiteUrl: 'https://matharium.ahmadhatem.dev' }, { instructions: INSTRUCTIONS });
+
+  server.registerTool('cas', {
+    title: 'Exact algebra and calculus (CAS)',
+    description: `Run one Matharium CAS command and get the exact result, its LaTeX and a numeric value. Commands: ${CAS_NAMES}.
+Examples: Factor(x^4 - 1), Solve(x^2 - 5x + 6 = 0), Solve({x + y = 3, x - y = 1}, {x, y}), Derivative(sin(x)^2), Integral(x e^x), Integral(1/x^2, x, 1, infinity), Limit(sin(x)/x, 0), Sum(k^2, k, 1, n), PartialFractions(1/(x^2 - 1)).
+A plain expression without a command is simplified.`,
+    inputSchema: z.object({
+      input: z.string().min(1).max(2000).describe('One command, e.g. "Integral(x^2, 0, 3)".'),
+      lang, digits, significant,
+      precise: z.boolean().optional().describe('Give definite integrals a longer time limit (the app\'s "Compute more precisely").'),
+    }),
+    outputSchema: casRowSchema,
+    annotations: PURE,
+  }, async ({ input, lang: l, digits: d, significant: sig, precise }) => {
+    try {
+      const [row] = await runner.run('cas', { inputs: [input], lang: l, digits: d, significant: sig, precise });
+      return { content: [{ type: 'text', text: casText(row) }], structuredContent: row };
+    } catch (e) {
+      return failure(e, l);
+    }
+  });
+
+  server.registerTool('evaluate', {
+    title: 'Numeric evaluation',
+    description: `Evaluate expressions to numbers with Matharium's Scientific calculator. Rows run in order: a row can define a name (a = 5, f(x) = x^2) that later rows use, and ans is the last result. Statistics commands such as mean({1, 2, 3}) and stats({…}) work on lists.
+Examples: sqrt(2) + 1/3, 5!, nCr(10, 3), sin(30) with angle "deg", log(1000), ln(e^2).`,
+    inputSchema: z.object({
+      expressions: z.array(z.string().max(2000)).min(1).max(50).describe('One or more rows, evaluated top to bottom.'),
+      angle: z.enum(['rad', 'deg']).optional().describe('Angle unit for trigonometry, radians by default.'),
+      digits, significant, lang,
+    }),
+    outputSchema: z.object({ rows: z.array(evalRowSchema) }),
+    annotations: PURE,
+  }, async ({ expressions, angle, digits: d, significant: sig, lang: l }) => {
+    try {
+      const rows = await runner.run('evaluate', { inputs: expressions, angle, digits: d, significant: sig, lang: l });
+      return { content: [{ type: 'text', text: rows.map(evalText).join('\n') }], structuredContent: { rows } };
+    } catch (e) {
+      return failure(e, l);
+    }
+  });
+
+  return server;
+}
