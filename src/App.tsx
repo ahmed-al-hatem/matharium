@@ -9,6 +9,8 @@ import { TablePanel } from './components/TablePanel';
 import { SpreadsheetPanel } from './components/SpreadsheetPanel';
 import { MathKeyboard } from './components/MathKeyboard';
 import { HelpDialog, SettingsDialog } from './components/Dialogs';
+import { ConnectDialog } from './components/ConnectDialog';
+import { CONNECT_EVENT, takeConnectAtStart } from './apps/route';
 import { PropertiesPanel } from './components/PropertiesPanel';
 import { TemplatesDialog } from './components/TemplatesDialog';
 import { FileErrorDialog } from './components/FileErrorDialog';
@@ -46,6 +48,13 @@ export default function App() {
   const dirty = useStore((s) => s.dirty);
   const updateReady = useStore((s) => s.pwa.updateReady);
   const [help, setHelp] = useState(false);
+  // the Connect dialog also opens from a link to …/#connect (README buttons, the MCP guide)
+  const [connect, setConnect] = useState(takeConnectAtStart);
+  useEffect(() => {
+    const open = () => setConnect(true);
+    window.addEventListener(CONNECT_EVENT, open);
+    return () => window.removeEventListener(CONNECT_EVENT, open);
+  }, []);
   const [templates, setTemplates] = useState(false);
   const [worksheet, setWorksheet] = useState(false);
   const [width, setWidth] = useState(400);
@@ -119,7 +128,7 @@ export default function App() {
   return (
     <div className={`app${keyboardOpen && app.keyboard ? ' kb-open' : ''}`}>
       <LiveRegion />
-      <TopBar displayName={displayName} onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} />
+      <TopBar displayName={displayName} onHelp={() => setHelp(true)} onTemplates={() => setTemplates(true)} onWorksheet={() => setWorksheet(true)} onConnect={() => setConnect(true)} />
       <div className="main">
         <nav className={`rail${app.rail.length ? '' : ' empty'}`} aria-label={t('views')}>
           {app.rail.map((id) => ({ id, icon: PANEL_ICONS[id] })).map(({ id, icon: Ic }) => (
@@ -145,7 +154,8 @@ export default function App() {
       {keyboardOpen && app.keyboard && <MathKeyboard />}
       {settingsTab && <SettingsDialog tab={settingsTab} />}
       <ContextMenuHost />
-      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {help && <HelpDialog onClose={() => setHelp(false)} onConnect={() => setConnect(true)} />}
+      {connect && <ConnectDialog onClose={() => setConnect(false)} />}
       {templates && <TemplatesDialog onClose={() => setTemplates(false)} />}
       <FileErrorDialog />
       {worksheet && <Worksheet onClose={() => setWorksheet(false)} />}

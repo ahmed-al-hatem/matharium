@@ -1,6 +1,7 @@
 {
   "name": "matharium-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
+  "mcpName": "io.github.ahmed-al-hatem/matharium",
   "description": "MCP server for Matharium: exact algebra, calculus, equation solving, graphing and probability for AI assistants, using the same engine as matharium.ahmadhatem.dev.",
   "license": "MIT",
   "author": "Ahmed Al-Hatem (https://ahmadhatem.dev)",

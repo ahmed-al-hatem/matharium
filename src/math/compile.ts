@@ -321,7 +321,8 @@ export function compileFn(node: MathNode, params: string[], scope: Scope): (...a
     const fn = new Function('H', 'S', `return function(${params.map((p) => 'p_' + p).join(',')}){return ${body};}`)(H, scope);
     return fn as (...a: number[]) => number;
   } catch (e) {
-    if (!(e instanceof Unsupported)) throw e;
+    // EvalError: the page or runtime forbids new Function (a strict Content-Security-Policy, Cloudflare Workers)
+    if (!(e instanceof Unsupported) && !(e instanceof EvalError)) throw e;
     const code = node.compile();
     const deg = angleScope();
     return (...a: number[]) => {

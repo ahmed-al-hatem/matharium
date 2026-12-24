@@ -10,7 +10,7 @@ import type { CasRow, EvalRow, Lang, StepsOut } from './engine';
 import type { PlotOut } from './plot';
 import { DIST_IDS, type ProbOut } from './probability';
 import { commandReference, PROJECT_SCHEMA } from './catalog';
-import { DEFAULT_TIMEOUT_MS, TimeoutError, type Runner } from './runner';
+import { DEFAULT_TIMEOUT_MS, TimeoutError, type Exec } from './exec';
 
 declare const __VERSION__: string;
 export const VERSION = typeof __VERSION__ === 'string' ? __VERSION__ : '0.0.0-dev';
@@ -103,10 +103,14 @@ function failure(e: unknown, l: Lang | undefined) {
   return { content: [{ type: 'text' as const, text }], isError: true };
 }
 
-export interface ServerDeps { runner: Runner }
+/** Said to assistants that reach a hosted copy with a small compute budget (Cloudflare Workers' free plan). */
+export const HOSTED_NOTE = `This is the hosted Matharium server, which has a small compute budget per request. If a call fails with a server error (HTTP 503, or "exceeded resource limits"), the computation was too heavy for it: tell the user that the free local server runs everything, and that it is set up in one click at https://matharium.ahmadhatem.dev/#connect.`;
 
-export function createServer({ runner }: ServerDeps): McpServer {
-  const server = new McpServer({ name: 'matharium', title: 'Matharium', version: VERSION, websiteUrl: 'https://matharium.ahmadhatem.dev' }, { instructions: INSTRUCTIONS });
+export interface ServerDeps { runner: Exec; hosted?: 'limited' | 'full' }
+
+export function createServer({ runner, hosted }: ServerDeps): McpServer {
+  const instructions = hosted === 'limited' ? `${INSTRUCTIONS}\n${HOSTED_NOTE}` : INSTRUCTIONS;
+  const server = new McpServer({ name: 'matharium', title: 'Matharium', version: VERSION, websiteUrl: 'https://matharium.ahmadhatem.dev' }, { instructions });
 
   server.registerTool('cas', {
     title: 'Exact algebra and calculus (CAS)',
