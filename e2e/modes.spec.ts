@@ -70,6 +70,9 @@ test('the Connect button and a #connect link open the AI install dialog, with an
   await expect(dialog.getByRole('link', { name: 'Install VS Code' })).toHaveAttribute('href', /^https:\/\/vscode\.dev\/redirect\?url=vscode%3Amcp%2Finstall/);
   await expect(dialog.getByRole('link', { name: 'Download Claude Desktop' })).toHaveAttribute('href', /matharium-mcp\.mcpb$/);
   await expect(dialog).toContainText('claude mcp add matharium -- npx -y matharium-mcp');
+  await expect(dialog).toContainText('codex mcp add matharium -- npx -y matharium-mcp');
+  await expect(dialog.getByRole('button', { name: 'Copy prompt Claude Code' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Copy prompt Codex' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

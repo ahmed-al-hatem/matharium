@@ -52,16 +52,54 @@ export function claudeCodeCommand(remote = ''): string {
   return remote ? `claude mcp add --transport http ${MCP_NAME} ${remote}` : `claude mcp add ${MCP_NAME} -- npx -y ${MCP_PACKAGE}`;
 }
 
-/** One way to connect an app: a link the app opens, or text the person copies. */
+/** OpenAI Codex, in a terminal. The Codex CLI, its IDE extension and the ChatGPT desktop app share this setting. */
+export function codexCommand(): string {
+  return `codex mcp add ${MCP_NAME} -- npx -y ${MCP_PACKAGE}`;
+}
+
+/** A coding agent that can install the server itself when it is asked to. */
+export type AgentApp = 'claudeCode' | 'codex';
+
+const AGENT = {
+  claudeCode: { name: 'Claude Code', add: claudeCodeCommand, list: 'claude mcp list', session: { en: 'start a new Claude Code session', ar: 'أبدأ جلسة Claude Code جديدة' } },
+  codex: { name: 'Codex', add: codexCommand, list: 'codex mcp list', session: { en: 'start a new Codex session', ar: 'أبدأ جلسة Codex جديدة' } },
+} as const;
+
+/**
+ * A request to paste into the agent, which then installs the server, checks it and says how to try it.
+ * The commands sit on lines of their own so that they stay readable in Arabic text.
+ */
+export function agentPrompt(app: AgentApp, lang: 'en' | 'ar' = 'en'): string {
+  const a = AGENT[app];
+  if (lang === 'ar') {
+    return `ثبّت لي خادم MCP الخاص بـMatharium (رياضيات: جبر وتفاضل وتكامل ورسم واحتمالات) في ${a.name}:
+1. تأكد أن Node.js 20 أو أحدث مثبّت بالأمر node --version. إذا لم يكن مثبّتًا فتوقف وأخبرني.
+2. إذا لم يكن هناك خادم باسم ${MCP_NAME}، شغّل:
+${a.add()}
+3. شغّل الأمر التالي وتأكد أن ${MCP_NAME} متصل:
+${a.list}
+4. أخبرني أن ${a.session.ar} لتظهر أدواته، ثم أجرّب: حلّل x^4 - 1 باستخدام Matharium.`;
+  }
+  return `Install Matharium's MCP server (math: algebra, calculus, graphs and probability) in ${a.name} for me:
+1. Check that Node.js 20 or later is installed with node --version. If it isn't, stop and tell me.
+2. If there is no server named ${MCP_NAME} yet, run:
+${a.add()}
+3. Run this and check that ${MCP_NAME} is connected:
+${a.list}
+4. Tell me to ${a.session.en} so its tools load, then to try: Factor x^4 - 1 with Matharium.`;
+}
+
+/** One way to connect an app: a link the app opens, or text the person copies, with a ready request for an agent where it can install the server itself. */
 export type ConnectItem =
   | { id: string; name: string; kind: 'link'; href: string; action: 'install' | 'download' }
-  | { id: string; name: string; kind: 'copy'; text: string; block?: boolean };
+  | { id: string; name: string; kind: 'copy'; text: string; block?: boolean; prompt?: string };
 
 /** The apps that run the server on the person's own computer (npx matharium-mcp). */
-export function localItems(): ConnectItem[] {
+export function localItems(lang: 'en' | 'ar' = 'en'): ConnectItem[] {
   return [
     { id: 'claudeDesktop', name: 'Claude Desktop', kind: 'link', href: MCPB_URL, action: 'download' },
-    { id: 'claudeCode', name: 'Claude Code', kind: 'copy', text: claudeCodeCommand() },
+    { id: 'claudeCode', name: 'Claude Code', kind: 'copy', text: claudeCodeCommand(), prompt: agentPrompt('claudeCode', lang) },
+    { id: 'codex', name: 'Codex', kind: 'copy', text: codexCommand(), prompt: agentPrompt('codex', lang) },
     { id: 'cursor', name: 'Cursor', kind: 'link', href: cursorLink(), action: 'install' },
     { id: 'vscode', name: 'VS Code', kind: 'link', href: vscodeLink(), action: 'install' },
     { id: 'lmstudio', name: 'LM Studio', kind: 'link', href: lmStudioLink(), action: 'install' },

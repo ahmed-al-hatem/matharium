@@ -24,9 +24,17 @@ export function ConnectView({ lang, onClose, remoteUrl = REMOTE_MCP_URL, onCopy 
             aria-label={`${t(`connect.${item.action}`)} ${item.name}`}>
             {item.action === 'download' ? <Icon.download /> : <Icon.connect />}{t(`connect.${item.action}`)}
           </a>
-        : <button className="connect-action" onClick={() => copy(item.text)} aria-label={`${t('connect.copy')} ${item.name}`}>
-            <Icon.copy />{t('connect.copy')}
-          </button>}
+        : <div className="connect-actions">
+            <button className="connect-action" onClick={() => copy(item.text)} aria-label={`${t('connect.copy')} ${item.name}`}>
+              <Icon.copy />{t('connect.copy')}
+            </button>
+            {item.prompt && (
+              <button className="connect-action" onClick={() => copy(item.prompt!)} aria-label={`${t('connect.copyPrompt')} ${item.name}`}
+                title={t('connect.prompt.hint')}>
+                <Icon.copy />{t('connect.copyPrompt')}
+              </button>
+            )}
+          </div>}
     </li>
   );
   const remote = remoteItems(remoteUrl);
@@ -34,7 +42,7 @@ export function ConnectView({ lang, onClose, remoteUrl = REMOTE_MCP_URL, onCopy 
     <Modal title={t('connect.title')} onClose={onClose}>
       <p className="connect-intro">{t('connect.intro')}</p>
       <h3>{t('connect.local')}</h3>
-      <ul className="connect-list">{localItems().map(row)}</ul>
+      <ul className="connect-list">{localItems(lang).map(row)}</ul>
       <p className="connect-note">{t('connect.local.note')}</p>
       <h3>{t('connect.web')}</h3>
       {remote.length ? <ul className="connect-list">{remote.map(row)}</ul> : <p className="connect-note">{t('connect.web.soon')}</p>}
