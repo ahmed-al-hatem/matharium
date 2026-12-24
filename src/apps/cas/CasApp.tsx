@@ -5,16 +5,14 @@ import { MathField } from '../../components/MathField';
 import { Icon } from '../../components/Icons';
 import { StepsList, Tex } from '../../components/StepsList';
 import { Canvas2D } from '../../graph2d/Canvas2D';
-import { parseExpr } from '../../math/compile';
-import { polyCoefficients } from '../../math/exact';
-import { derivativeSteps, factorSteps, solveSteps, systemSteps, type Step } from '../../math/steps';
 import type { MObj } from '../../math/types';
 import { useCasResults } from './client';
 import { PreciseButton } from '../../components/PreciseButton';
 import { CAS_COMMANDS, emptyCasData, migrateCasData, rowId, type CasData, type CasRow } from './data';
 import { CAS_COMMAND_SPECS } from '../../math/commands/cas';
 import { signature } from '../../math/commands';
-import type { CasResult, StepsRef } from './engine';
+import type { CasResult } from './engine';
+import { loadSteps } from './steps';
 import { announce, resultMessage } from '../../components/announce';
 import './cas.css';
 
@@ -40,16 +38,6 @@ function useCasData(): [CasData, (patch: Partial<CasData>) => void] {
 }
 
 /** Steps of the phase-1 code for a CAS row (null: none for this input). */
-function loadSteps(ref: StepsRef): Step[] | null {
-  const p = (s: string) => parseExpr(s, {}, [ref.kind === 'system' ? 'x' : ref.v]);
-  switch (ref.kind) {
-    case 'solve': return solveSteps(p(ref.lhs), p(ref.rhs), ref.v);
-    case 'system': return systemSteps(ref.eqs.map(([l, r]) => [parseExpr(l), parseExpr(r)]));
-    case 'factor': { const poly = polyCoefficients(p(ref.expr), ref.v); return poly ? factorSteps(poly, ref.v) : null; }
-    case 'derivative': return derivativeSteps(p(ref.expr), ref.v);
-  }
-}
-
 /** What a screen reader hears when row `n` is entered: "Row n: result" or "Row n: error". Nothing for an empty row (null). */
 export function casAnnouncement(r: CasResult | undefined, n: number, approx: boolean, t: T): string | null {
   if (!r || r.kind === 'empty') return null;

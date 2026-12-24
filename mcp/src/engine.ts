@@ -9,6 +9,8 @@ import type { AngleUnit } from '../../src/math/compile';
 import { toExact } from '../../src/math/exact';
 import { fmt } from '../../src/math/solve';
 import { translate } from '../../src/i18n/strings';
+import { loadSteps } from '../../src/apps/cas/steps';
+import { formatNote } from '../../src/math/steps';
 
 export type Lang = 'en' | 'ar';
 
@@ -109,4 +111,28 @@ export function runEvaluate(a: EvalArgs): EvalRow[] {
     }
     return row;
   });
+}
+
+export interface StepsArgs { input: string; lang?: Lang; digits?: number }
+
+export interface StepsOut {
+  /** The CAS row the steps belong to. */
+  row: CasRow;
+  /** False when Matharium has no worked steps for this input (only Solve, Factor and Derivative have them). */
+  available: boolean;
+  steps: { note: string; tex: string }[];
+}
+
+/**
+ * Worked steps for Solve (one equation or a linear system), Factor and Derivative, as the app's "Show steps"
+ * shows them: a sentence in the requested language and the line of maths in LaTeX.
+ */
+export function runSteps(a: StepsArgs): StepsOut {
+  const lang = a.lang ?? 'en';
+  const [r] = casRows([a.input], { digits: a.digits });
+  const row = toRow(a.input, r, lang);
+  const steps = r.kind !== 'error' && r.steps ? loadSteps(r.steps) : null;
+  if (!steps) return { row, available: false, steps: [] };
+  const t = (key: string) => translate(lang, key);
+  return { row, available: true, steps: steps.map((s) => ({ note: formatNote(s, t, lang === 'ar' ? '، ' : ', '), tex: s.tex })) };
 }
