@@ -19,9 +19,23 @@ repository settings so that each publish waits for a click.
 
 ## Each release
 
-1. On a branch from `dev`, raise `version` in **both** `mcp/package.json` and `mcp/manifest.json` (and the lock file:
+1. On a branch from `dev`, raise `version` in `mcp/package.json`, `mcp/manifest.json` and `mcp/server.json` (twice there) (and the lock file:
    `npm install --prefix mcp --package-lock-only`), with a PR into `dev`.
 2. Once that is released to `main`, tag the merge commit on `main` and push the tag:
    `git tag mcp-v0.2.0 origin/main && git push origin mcp-v0.2.0`.
 3. The workflow checks that the tag matches both files and is on `main`, runs the tests, publishes to npm, builds the
    bundle and creates the GitHub Release.
+
+## Listing in the MCP Registry (the owner, once he decides)
+
+`mcp/server.json` describes the server for the official MCP Registry (https://registry.modelcontextprotocol.io): its
+title, description, the Matharium logo and the npm package. `mcpName` in `package.json` must equal its `name`, and the
+registry checks that against the version on npm, so list a version only after it is published.
+
+1. Install the publisher: https://github.com/modelcontextprotocol/registry/releases (`mcp-publisher`).
+2. `cd mcp && mcp-publisher login github` (as `ahmed-al-hatem`, which owns the `io.github.ahmed-al-hatem/` names).
+3. `mcp-publisher publish`.
+
+Listing is what makes the install pages complete. VS Code shows a logo, description and README only for servers in its
+gallery, which GitHub fills from this registry; an install link alone shows the name and the command. Once listed, the
+VS Code button can add `"gallery": true` with the name `io.github.ahmed-al-hatem/matharium` to open the full page.
