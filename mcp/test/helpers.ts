@@ -6,9 +6,9 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 export const SERVER = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 export const WORKER = fileURLToPath(new URL('../dist/worker.js', import.meta.url));
 
-export async function connect(): Promise<Client> {
+export async function connect(env: Record<string, string> = {}): Promise<Client> {
   const client = new Client({ name: 'matharium-mcp-tests', version: '1.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER] }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [SERVER], env: { ...process.env as Record<string, string>, ...env } }));
   return client;
 }
 
