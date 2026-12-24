@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -15,19 +16,46 @@ const publishSchemas: Plugin = {
   },
 };
 
+/** The official site. Link previews and search engines need absolute addresses, and every copy points here. */
+const SITE_URL = 'https://matharium.ahmadhatem.dev';
+const base = process.env.BASE_PATH ?? '/';
+
+/**
+ * Share and search tags (docs/SHARING.md): fills %SITE_URL% in index.html, keeps the GitHub Pages mirror out of
+ * search results, and writes share/animated.html, the copy of the page whose preview image moves. vercel.json serves
+ * that copy to Telegram's and Discord's link-preview bots only; everyone else gets the still card.
+ */
+const sharePreview: Plugin = {
+  name: 'matharium-share-preview',
+  transformIndexHtml(html) {
+    html = html.replaceAll('%SITE_URL%', SITE_URL);
+    // the mirror is a copy: its canonical link already names the official site, and noindex keeps it out of results
+    return base === '/' ? html : html.replace('</title>', '</title>\n    <meta name="robots" content="noindex" />');
+  },
+  writeBundle(options) {
+    if (base !== '/' || !options.dir) return;
+    const html = readFileSync(join(options.dir, 'index.html'), 'utf8')
+      .replaceAll(`${SITE_URL}/og/card.png`, `${SITE_URL}/og/card.gif`)
+      .replace('content="image/png"', 'content="image/gif"');
+    mkdirSync(join(options.dir, 'share'), { recursive: true });
+    writeFileSync(join(options.dir, 'share', 'animated.html'), html);
+  },
+};
+
 export default defineConfig({
   // "/" for the official site on Vercel (matharium.ahmadhatem.dev); the GitHub Pages mirror builds with BASE_PATH=/matharium/
-  base: process.env.BASE_PATH ?? '/',
+  base,
   plugins: [
     react(),
     publishSchemas,
+    sharePreview,
     VitePWA({
       registerType: 'prompt',
       injectRegister: false, // registered in src/io/pwa.ts so the UI can offer updates
       manifest: {
         name: 'Matharium',
         short_name: 'Matharium',
-        description: 'A suite of math calculators: graphing, geometry, 3D, CAS, probability and scientific. Works offline.',
+        description: 'Free math calculators: graphing, geometry, 3D, CAS, probability and scientific. Works offline, in English and Arabic.',
         start_url: '.',
         scope: '.',
         display: 'standalone',
@@ -55,6 +83,8 @@ export default defineConfig({
       workbox: {
         // app code (incl. the lazy 3D chunk), KaTeX fonts and the latin/arabic font subsets work offline
         globPatterns: ['**/*.{js,css,html,svg,png,ico}', 'assets/KaTeX_*.woff2', 'assets/*-latin-*.woff2', 'assets/*-arabic-*.woff2'],
+        // the link-preview card is for chat apps, not for the app: keep it out of every visitor's offline cache
+        globIgnores: ['og/**', 'share/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,

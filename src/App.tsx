@@ -75,7 +75,9 @@ export default function App() {
 
   useEffect(() => { document.documentElement.style.setProperty('--font-k', String(fontSize / 14)); }, [fontSize]);
 
-  useEffect(() => { document.title = `${dirty ? '• ' : ''}${displayName} — Matharium`; }, [displayName, dirty]);
+  // an unnamed project is titled by its app ("Graphing Calculator — Matharium"), so tabs, bookmarks and history say what is open
+  const titleName = fileName === 'Untitled' ? t(`app.${mode}.title`) : displayName;
+  useEffect(() => { document.title = `${dirty ? '• ' : ''}${titleName} — Matharium`; }, [titleName, dirty]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
