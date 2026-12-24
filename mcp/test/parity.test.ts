@@ -7,7 +7,7 @@ import { displayIn } from '../../src/math/types';
 import { engineErrorString } from '../../src/i18n/engineErrors';
 import { translate } from '../../src/i18n/strings';
 import { buildObjects } from '../src/plot';
-import { call, connect } from './helpers';
+import { call, connect, connectHttp } from './helpers';
 
 /**
  * The server gives the app's answers: every golden case (src/math/golden/answers.ts, the hand-checked reference
@@ -15,14 +15,17 @@ import { call, connect } from './helpers';
  * Whether the app's answer is right is the root suite's job (golden.test.ts); this checks that nothing is lost or
  * changed on the way through the server.
  */
-let client: Client;
-beforeAll(async () => { client = await connect(); }, 30_000);
-afterAll(async () => { await client?.close(); });
+// the local server (stdio) and the hosted one on Node (`--http`); the Workers build is checked in remote.test.ts
+const SERVERS: [string, () => Promise<Client>][] = [['local', connect], ['hosted on Node', () => connectHttp({ MATHARIUM_RATE_PER_MINUTE: '100000' })]];
 
 const casCases = GOLDEN.filter((k) => k.app === 'cas');
 const graphingCases = GOLDEN.filter((k) => k.app === 'graphing');
 
-describe('parity with the app', () => {
+describe.each(SERVERS)('parity with the app (%s server)', (_name, open) => {
+  let client: Client;
+  beforeAll(async () => { client = await open(); }, 30_000);
+  afterAll(async () => { await client?.close(); (client as Client & { stopHost?(): void })?.stopHost?.(); });
+
   it(`gives the CAS's answer for all ${casCases.length} CAS golden cases`, async () => {
     expect(casCases.length).toBeGreaterThan(50);
     for (const k of casCases) {
