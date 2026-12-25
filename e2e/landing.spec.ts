@@ -32,6 +32,9 @@ test('/#connect from the README lands on the AI section, with the same install l
   await expect(page.locator('#connect h2')).toBeInViewport();
   await expect(page.locator('#connect a[data-mcp="cursor"]')).toHaveAttribute('href', /^https:\/\/cursor\.com\/install-mcp\?name=matharium&config=/);
   await expect(page.locator('#connect')).toContainText('Codex');
+  // the ready request for an agent, as in the app's Connect dialog
+  await expect(page.locator('#connect [data-click="copyCodePrompt"]')).toHaveText('Copy prompt');
+  await expect(page.locator('#connect [data-click="copyCodexPrompt"]')).toHaveText('Copy prompt');
 });
 
 test('the questions open one at a time', async ({ page }) => {
