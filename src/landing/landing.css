@@ -2,6 +2,9 @@
    these are the rules that need selectors, states or container queries. */
 html { background: #0D0E0D; scroll-padding-top: 76px; }
 body { margin: 0; background: #0D0E0D; }
+/* the steps grow past the window as they pass the camera: clip them so the page never scrolls sideways,
+   also on a jump to #connect. clip (not hidden) keeps the sticky header and steps working */
+.mh-root { overflow-x: clip; }
 a { color: #F5F5F5; }
 a:hover { color: #ffffff; }
 a:focus-visible, button:focus-visible { outline: 2px solid #F5F5F5; outline-offset: 3px; border-radius: 6px; }
