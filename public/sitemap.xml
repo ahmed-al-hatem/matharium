@@ -8,4 +8,16 @@
     <loc>https://matharium.ahmadhatem.dev/app/</loc>
     <changefreq>weekly</changefreq>
   </url>
+  <url>
+    <loc>https://matharium.ahmadhatem.dev/ar/</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://matharium.ahmadhatem.dev/privacy/</loc>
+    <changefreq>yearly</changefreq>
+  </url>
+  <url>
+    <loc>https://matharium.ahmadhatem.dev/ar/privacy/</loc>
+    <changefreq>yearly</changefreq>
+  </url>
 </urlset>

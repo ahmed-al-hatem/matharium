@@ -10,10 +10,62 @@ test('links from before the move open the calculator in app/', async ({ page }) 
   expect((await state(page)).mode).toBe('cas');
 });
 
-test('the root opens the landing page, which links to the calculator', async ({ page }) => {
+test('the landing page opens the calculator, and each app by its link', async ({ page }) => {
   await page.goto('/');
   expect(new URL(page.url()).pathname).toBe('/');
-  await page.getByRole('link', { name: 'Open calculator' }).first().click();
+  await expect(page.locator('h1')).toContainText('Write an equation.');
+  await expect(page.locator('#mh-graphing-en a')).toHaveAttribute('href', 'app/#/graphing');
+  await page.locator('#mh-intro-en [data-open-app]').click();
   await page.waitForFunction(() => !!(window as any).__matharium);
   expect(new URL(page.url()).pathname).toBe('/app/');
+});
+
+test('an app dot glides to its step, and the background follows', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'CAS', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'CAS', exact: true })).toHaveAttribute('aria-current', 'step');
+  await expect(page.locator('#mh-cas-en h2')).toBeInViewport();
+});
+
+test('/#connect from the README lands on the AI section, with the same install links as the app', async ({ page }) => {
+  await page.goto('/#connect');
+  await expect(page.locator('#connect h2')).toBeInViewport();
+  await expect(page.locator('#connect a[data-mcp="cursor"]')).toHaveAttribute('href', /^https:\/\/cursor\.com\/install-mcp\?name=matharium&config=/);
+  await expect(page.locator('#connect')).toContainText('Codex');
+});
+
+test('the questions open one at a time', async ({ page }) => {
+  await page.goto('/');
+  const q = (n: number) => page.locator(`#faq-b${n}-en`);
+  await expect(q(0)).toHaveAttribute('aria-expanded', 'true');
+  await q(2).click();
+  await expect(q(2)).toHaveAttribute('aria-expanded', 'true');
+  await expect(q(0)).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the Arabic landing page is right to left, and opens the calculator in Arabic', async ({ page }) => {
+  await page.goto('/ar/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  await expect(page.locator('h1')).toContainText('اكتب معادلة،');
+  await page.locator('#mh-intro-ar [data-open-app]').click();
+  await page.waitForFunction(() => !!(window as any).__matharium);
+  expect(new URL(page.url()).pathname).toBe('/app/');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+});
+
+test('the privacy pages exist in both languages and link to each other', async ({ page }) => {
+  await page.goto('/privacy/');
+  await expect(page.locator('h1')).toHaveText('Privacy');
+  await page.locator('a.mh-lang').click();
+  await expect(page).toHaveURL(/\/ar\/privacy\/$/);
+  await expect(page.locator('h1')).toHaveText('الخصوصية');
+});
+
+test('the landing page carries its own canonical address and the English preview', async ({ page }) => {
+  const SITE = 'https://matharium.ahmadhatem.dev';
+  await page.goto('/ar/');
+  await expect(page.locator('head link[rel=canonical]')).toHaveAttribute('href', `${SITE}/ar/`);
+  await expect(page.locator('head link[rel=alternate][hreflang=en]')).toHaveAttribute('href', `${SITE}/`);
+  await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', /^Matharium: graphing/);
 });
