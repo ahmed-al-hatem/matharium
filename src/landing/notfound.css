@@ -1,0 +1,18 @@
+/* The page for addresses that have no page (404.html, docs/LANDING.md). It holds both languages; the inline script in
+   its head marks <html data-nf> before the first paint and only that one shows. */
+html:not([data-nf]) .nf-ar, html[data-nf='en'] .nf-ar, html[data-nf='ar'] .nf-en { display: none; }
+.nf-sm { display: none; }
+
+/* the curve draws itself towards 404, the open circle and its label appear, then the curve goes on after the hole */
+.nf-a, .nf-b { stroke-dasharray: 1; }
+@keyframes nf-draw { from { stroke-dashoffset: 1; } }
+@keyframes nf-pop { from { opacity: 0; } }
+.nf-a { animation: nf-draw 1.4s cubic-bezier(.45, 0, .35, 1) .3s both; }
+.nf-c { animation: nf-pop .35s ease 1.7s both; }
+.nf-b { animation: nf-draw 1.3s cubic-bezier(.45, 0, .35, 1) 2.05s both; }
+/* reduced motion: the last frame, at once */
+@media (prefers-reduced-motion: reduce) { .nf-a, .nf-b, .nf-c { animation: none !important; } }
+
+@container mh (max-width: 1000px) { .nf-text { grid-column: 1 / -1 !important; } }
+/* phones: the headline may wrap, and the graph zooms in on 402 to 406 */
+@container mh (max-width: 760px) { .nf-text h1 { white-space: normal !important; } .nf-lg { display: none; } .nf-sm { display: block; } }
