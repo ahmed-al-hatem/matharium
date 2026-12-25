@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -13,6 +14,27 @@ const publishSchemas: Plugin = {
     for (const f of readdirSync(schemaDir).filter((n) => n.endsWith('.schema.json'))) {
       this.emitFile({ type: 'asset', fileName: `schema/${f}`, source: readFileSync(new URL(f, schemaDir), 'utf8') });
     }
+  },
+};
+
+/**
+ * `vite preview` answers like Vercel and GitHub Pages: an address with no file gets 404.html with status 404, so the
+ * end-to-end tests see what visitors see (docs/LANDING.md).
+ */
+const notFoundPage: Plugin = {
+  name: 'matharium-404',
+  configurePreviewServer(server) {
+    const out = resolve(server.config.root, server.config.build.outDir), b = server.config.base;
+    server.middlewares.use((req, res, next) => {
+      const url = decodeURIComponent((req.url ?? '/').split(/[?#]/)[0]);
+      if (!url.startsWith(b) || !(req.headers.accept ?? '').includes('text/html')) return next();
+      const rel = url.slice(b.length);
+      const hit = [rel, join(rel, 'index.html'), `${rel}.html`].some((p) => { const f = join(out, p); return f.startsWith(out) && existsSync(f) && statSync(f).isFile(); });
+      if (hit || rel === '') return next();
+      res.statusCode = 404;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.end(readFileSync(join(out, '404.html')));
+    });
   },
 };
 
@@ -54,6 +76,7 @@ export default defineConfig({
     react(),
     publishSchemas,
     sharePreview,
+    notFoundPage,
     VitePWA({
       registerType: 'prompt',
       injectRegister: false, // registered in src/io/pwa.ts so the UI can offer updates
@@ -114,7 +137,7 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1600,
     // the landing page at the root and the calculator in app/ (docs/LANDING.md)
-    rollupOptions: { input: { landing: 'index.html', 'landing-ar': 'ar/index.html', privacy: 'privacy/index.html', 'privacy-ar': 'ar/privacy/index.html', app: 'app/index.html' } },
+    rollupOptions: { input: { landing: 'index.html', 'landing-ar': 'ar/index.html', privacy: 'privacy/index.html', 'privacy-ar': 'ar/privacy/index.html', notfound: '404.html', app: 'app/index.html' } },
   },
   test: {
     environment: 'node',
