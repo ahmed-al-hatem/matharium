@@ -4,7 +4,7 @@ What a chat app or a search engine sees when someone shares or looks up Mathariu
 
 ## What each app shows
 
-The tags are in `index.html`; `vite.config.ts` (the `matharium-share-preview` plugin) fills in the site address and
+The tags are in `index.html` (the landing page) and `app/index.html` (the calculator); `vite.config.ts` (the `matharium-share-preview` plugin) fills in the site address and
 the card's version.
 Every address is absolute (`https://matharium.ahmadhatem.dev/...`), because preview bots do not resolve relative ones.
 
@@ -12,7 +12,7 @@ Every address is absolute (`https://matharium.ahmadhatem.dev/...`), because prev
 |---|---|---|
 | Telegram, iMessage | `og:video` | the card with the curves drawing themselves (`og/card.mp4`) |
 | WhatsApp, LinkedIn, Facebook, X, Slack, Discord, Signal | `og:image` | the still card (`og/card.png`) |
-| Google and other search engines | `index.html`, `robots.txt`, `sitemap.xml` | the title, the description, and the `WebApplication` data (JSON-LD) |
+| Google and other search engines | `index.html`, `app/index.html`, `robots.txt`, `sitemap.xml` | the title, the description, and the `WebApplication` data (JSON-LD) |
 
 Preview bots do not run JavaScript, so everything they need is in the HTML itself. Everything after `#` in a link
 (`#/cas`, `#p=...`) never reaches a server, so every link to the app gets the same preview for now.

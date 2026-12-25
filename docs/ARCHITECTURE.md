@@ -9,7 +9,7 @@ Matharium is a single-page React app with no server: everything (parsing, evalua
 saving) runs in the browser, and the service worker keeps it working offline.
 
 ```
-index.html → src/main.tsx
+app/index.html → src/main.tsx      (the landing page is index.html at the root: docs/LANDING.md)
                ├─ startAutosave()   restore the last project (or a #p= share link) from localStorage
                ├─ startRouter()     #/graphing, #/cas … ↔ the open app
                ├─ initPwa()         service worker, install prompt, "Reload" banner, .mth file handler

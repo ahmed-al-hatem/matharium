@@ -6,6 +6,7 @@
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Running, testing and debugging locally. |
 | [FILE-FORMAT.md](FILE-FORMAT.md) | The `.mth` project file: version 7, migrations, validation, how to change the format. |
 | [GOLDEN-ANSWERS.md](GOLDEN-ANSWERS.md) | Hand-checked reference answers for every command, and how to add one. |
+| [LANDING.md](LANDING.md) | The landing page at the root, the calculator in `app/`, and which address opens what. |
 | [SHARING.md](SHARING.md) | Link previews in chat apps (the still and the moving card), search tags, and how to check them. |
 | [PERFORMANCE.md](PERFORMANCE.md) | Bundle sizes and recompute times, with the commands to measure them again. |
 | [screenshots/](screenshots/) | The images in the README, taken from the live app (WebP). |

@@ -3,71 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#000000" />
-    <!-- the saved language applies before the first paint, so an Arabic visitor never sees the page flip from LTR -->
+    <meta name="theme-color" content="#0D0E0D" />
+    <!-- links made before the app moved to app/ (…/#/cas, …/#p=…) and the installed app still open the calculator -->
     <script>
-      try {
-        if (localStorage.getItem('matharium.lang') === 'ar') {
-          document.documentElement.lang = 'ar';
-          document.documentElement.dir = 'rtl';
-        }
-      } catch (e) { /* storage unavailable: stay English */ }
+      (function () {
+        var h = location.hash;
+        var standalone = false;
+        try { standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { /* old browser */ }
+        if (/^#\/[\w-]+\/?$/.test(h) || /^#p=/.test(h) || standalone) location.replace('app/' + location.search + h);
+      })();
     </script>
     <title>Matharium: graphing, geometry, 3D and CAS calculators</title>
     <meta name="description" content="Free math calculators in your browser: graph functions, solve equations, build geometry, plot in 3D and work with a CAS. Works offline, in English and Arabic." />
     <link rel="canonical" href="%SITE_URL%/" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
-
-    <!-- link previews in chat apps and social sites; docs/SHARING.md says what each one reads -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Matharium" />
-    <meta property="og:title" content="Matharium: graphing, geometry, 3D and CAS calculators" />
-    <meta property="og:description" content="Graph functions, solve equations, build geometry and plot in 3D. Free, works offline, in English and Arabic." />
-    <meta property="og:url" content="%SITE_URL%/" />
-    <meta property="og:locale" content="en_US" />
-    <meta property="og:locale:alternate" content="ar_AR" />
-    <meta property="og:image" content="%SITE_URL%/og/card.png?v=%OG_V%" />
-    <meta property="og:image:type" content="image/png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The Matharium icon and wordmark beside a coral sine curve and a teal parabola crossing on a dark graph grid." />
-    <!-- the same card with the curves drawing themselves: Telegram and iMessage play it, the other apps show og:image -->
-    <meta property="og:video" content="%SITE_URL%/og/card.mp4?v=%OG_V%" />
-    <meta property="og:video:secure_url" content="%SITE_URL%/og/card.mp4?v=%OG_V%" />
-    <meta property="og:video:type" content="video/mp4" />
-    <meta property="og:video:width" content="1200" />
-    <meta property="og:video:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Matharium: graphing, geometry, 3D and CAS calculators" />
-    <meta name="twitter:description" content="Graph functions, solve equations, build geometry and plot in 3D. Free, works offline, in English and Arabic." />
-    <meta name="twitter:image" content="%SITE_URL%/og/card.png?v=%OG_V%" />
-    <meta name="twitter:image:alt" content="The Matharium icon and wordmark beside a coral sine curve and a teal parabola crossing on a dark graph grid." />
-
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "Matharium",
-        "url": "%SITE_URL%/",
-        "description": "Free math calculators in your browser: graphing, geometry, 3D, CAS, probability and scientific. Works offline, in English and Arabic.",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "Any (web browser)",
-        "browserRequirements": "Requires JavaScript",
-        "inLanguage": ["en", "ar"],
-        "isAccessibleForFree": true,
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "image": "%SITE_URL%/og/card.png",
-        "license": "https://opensource.org/licenses/MIT"
-      }
-    </script>
   </head>
-  <body>
-    <div id="root"></div>
-    <noscript>
-      <p>Matharium is a suite of free math calculators: graphing, geometry, 3D, CAS, probability and scientific. It needs JavaScript to run.</p>
-      <p dir="rtl" lang="ar">Matharium مجموعة حاسبات رياضيات مجانية، وتحتاج إلى تفعيل JavaScript لتعمل.</p>
-    </noscript>
-    <script type="module" src="/src/main.tsx"></script>
+  <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0D0E0D;color:#F5F5F5;font-family:system-ui,sans-serif">
+    <p><a href="app/" style="color:#F5F5F5">Open calculator</a></p>
   </body>
 </html>

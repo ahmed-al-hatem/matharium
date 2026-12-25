@@ -58,16 +58,16 @@ test('the switcher lists six apps, and each app keeps its own work', async ({ pa
 });
 
 test('deep links open an app, and Back / Forward move between apps', async ({ page }) => {
-  await page.goto('/#/cas');
+  await page.goto('/app/#/cas');
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expectApp(page, APPS[3]);
 
-  await page.goto('/#/geometry');
+  await page.goto('/app/#/geometry');
   await expectApp(page, APPS[1]);
-  await page.goto('/#/3d');
+  await page.goto('/app/#/3d');
   await expectApp(page, APPS[2]);
   // an unknown app shows the open one again
-  await page.goto('/#/nope');
+  await page.goto('/app/#/nope');
   await expect.poll(() => hash(page)).toBe('#/3d');
 
   await setMode(page, 'Graphing');

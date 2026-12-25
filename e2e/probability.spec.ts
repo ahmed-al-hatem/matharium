@@ -9,7 +9,7 @@ async function setLanguage(page: Page, lang: 'en' | 'ar') {
 }
 
 async function openProb(page: Page) {
-  await page.goto('/#/probability');
+  await page.goto('/app/#/probability');
   await page.waitForFunction(() => !!(window as any).__matharium);
   await expect(page.locator('.prob-app .pp-plot svg')).toBeVisible();
 }
