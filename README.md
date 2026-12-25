@@ -1,8 +1,11 @@
-<p align="center">
-  <a href="https://matharium.ahmadhatem.dev"><img src="public/icon.svg" alt="Matharium logo" width="96" height="96"></a>
-</p>
-
-<h1 align="center">Matharium</h1>
+<h1 align="center">
+  <a href="https://matharium.ahmadhatem.dev">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="brand/logo/lockup-horizontal-on-dark.svg">
+      <img src="brand/logo/lockup-horizontal-on-light.svg" alt="Matharium" width="360">
+    </picture>
+  </a>
+</h1>
 
 <p align="center">
   <strong>Six math calculators in one offline web app, in English and Arabic.</strong><br>

@@ -12,7 +12,8 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "e2e": "playwright test",
-    "og": "node scripts/og/render.mjs"
+    "og": "node scripts/og/render.mjs",
+    "brand": "node scripts/brand/render.mjs"
   },
   "dependencies": {
     "@fontsource/aref-ruqaa": "^5.3.1",

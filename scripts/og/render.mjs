@@ -151,7 +151,6 @@ function logo(x, y, size) {
 const LEFT = 76;
 const staticBack = `
   <rect width="${W}" height="${H}" fill="${C.bg}"/>
-  <rect width="${W}" height="${H}" fill="url(#glow)"/>
   ${grid()}`;
 // the fade sits over the curves, so they seem to come out from behind the words
 const staticFront = `
@@ -162,17 +161,11 @@ const staticFront = `
   ${words('apps', 24, LEFT, 478, C.muted)}`;
 const defs = `
   <defs>
-    <radialGradient id="glow" cx="0.78" cy="0.42" r="0.62">
-      <stop offset="0" stop-color="#1b2622" stop-opacity="1"/>
-      <stop offset="1" stop-color="${C.bg}" stop-opacity="0"/>
-    </radialGradient>
     <linearGradient id="fade" x1="0" x2="1" y1="0" y2="0">
       <stop offset="0" stop-color="${C.bg}" stop-opacity="1"/>
       <stop offset="0.55" stop-color="${C.bg}" stop-opacity="0.97"/>
       <stop offset="0.69" stop-color="${C.bg}" stop-opacity="0"/>
     </linearGradient>
-    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>
-    <filter id="halo" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="9"/></filter>
   </defs>`;
 
 // --- one frame ------------------------------------------------------------------------------------
@@ -187,12 +180,10 @@ function frame(t) {
     const pts = partial(c.pts, p);
     const path = d(pts);
     drawn += `<g opacity="${n(fade * 100) / 100}">` +
-      `<path d="${path}" fill="none" stroke="${c.color}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.35" filter="url(#soft)"/>` +
       `<path d="${path}" fill="none" stroke="${c.color}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
-    if (p < 1) { // the pen: a bright tip with a halo while the curve is being drawn
+    if (p < 1) { // the pen: a bright tip while the curve is being drawn (no glow, like the landing page)
       const tip = pts.at(-1);
-      drawn += `<circle cx="${n(tip.x)}" cy="${n(tip.y)}" r="16" fill="${c.color}" opacity="0.45" filter="url(#halo)"/>` +
-        `<circle cx="${n(tip.x)}" cy="${n(tip.y)}" r="6.5" fill="${C.white}"/>`;
+      drawn += `<circle cx="${n(tip.x)}" cy="${n(tip.y)}" r="6.5" fill="${C.white}"/>`;
     }
     drawn += '</g>';
   }
@@ -200,7 +191,7 @@ function frame(t) {
   if (pop > 0) {
     for (const p of dots) {
       const r = 9 * pop;
-      drawn += `<g opacity="${n(fade * 100) / 100}"><circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r * 2.2)}" fill="${C.mustard}" opacity="0.3" filter="url(#halo)"/>` +
+      drawn += `<g opacity="${n(fade * 100) / 100}">` +
         `<circle cx="${n(p.x)}" cy="${n(p.y)}" r="${n(r)}" fill="${C.mustard}" stroke="${C.bg}" stroke-width="3"/></g>`;
     }
   }

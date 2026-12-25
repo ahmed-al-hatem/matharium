@@ -21,7 +21,8 @@ from fontTools.ttLib import TTFont
 # key: (text, weight), in Space Grotesk, the interface font
 TEXTS = {
     'tagline': ('Graph, solve, construct and plot.', 500),
-    'apps': ('Graphing \u00b7 Geometry \u00b7 3D \u00b7 CAS \u00b7 Probability \u00b7 Scientific', 500),
+    # the apps are set apart by space alone, no separator dots (the landing page dropped them too)
+    'apps': ('Graphing   Geometry   3D   CAS   Probability   Scientific', 500),
 }
 
 
