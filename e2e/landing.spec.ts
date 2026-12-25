@@ -63,6 +63,12 @@ test('the privacy pages exist in both languages and link to each other', async (
   await page.locator('a.mh-lang').click();
   await expect(page).toHaveURL(/\/ar\/privacy\/$/);
   await expect(page.locator('h1')).toHaveText('الخصوصية');
+  // the page starts at its title; the way back is the logo in the header
+  for (const path of ['/privacy/', '/ar/privacy/']) {
+    await page.goto(path);
+    await expect(page.locator('.pv-head > :first-child')).toHaveJSProperty('tagName', 'H1');
+    await expect(page.locator('header a[href="../"], header a[href="../../"]').first()).toBeVisible();
+  }
 });
 
 test('the landing page carries its own canonical address and the English preview', async ({ page }) => {
