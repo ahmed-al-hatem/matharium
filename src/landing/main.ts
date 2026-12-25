@@ -20,6 +20,8 @@ interface State {
 
 const APPS = ['graphing', 'geometry', '3d', 'cas', 'probability', 'scientific'] as const;
 const STEPS = ['intro', 'graphing', 'geometry', '3d', 'cas', 'probability', 'scientific', 'ai', 'ar', 'install', 'oss', 'faq', 'final'];
+// steps full of text and controls: the background drawing stays faint behind them
+const DENSE = new Set(['ai', 'ar', 'install', 'oss', 'faq']);
 const MINH: Record<string, string> = { intro: '100vh', ai: 'auto', ar: 'auto', install: 'auto', oss: 'auto', faq: 'auto', final: '90vh' };
 const NAMES: Record<string, Record<string, string>> = {
   en: { graphing: 'Graphing', geometry: 'Geometry', '3d': '3D Graphing', cas: 'CAS', probability: 'Probability', scientific: 'Scientific' },
@@ -142,26 +144,53 @@ function stopAttract() {
 // ---------- actions ----------
 
 let glide = 0;
-function pick(id: string) {
-  // glide to the app, so its depth entrance and the background change play on the way
-  const el = document.getElementById(`mh-${id}-${lang}`);
-  if (!el) return;
+// where a step reads best: a held step at the middle of its hold (fully in focus), any other step
+// with its content just under the header, not at its padding and not mid-way through the step before
+function focusTop(el: HTMLElement): number {
   const sc = document.scrollingElement || document.documentElement;
-  const vh = innerHeight;
-  const target = sc.scrollTop + el.getBoundingClientRect().top + (el.offsetHeight - vh) / 2;
+  const top = sc.scrollTop + el.getBoundingClientRect().top;
+  if (st.info[el.dataset.mhStep!]?.pin) return Math.round(top + (el.offsetHeight - innerHeight) / 2);
+  const grid = el.firstElementChild as HTMLElement | null, col = el.querySelector<HTMLElement>('[data-mh-col]');
+  const head = document.querySelector('header')?.offsetHeight ?? 68;
+  return Math.max(0, Math.round(top + (grid?.offsetTop ?? 0) + (col?.offsetTop ?? 0) - head - 24));
+}
+function glideTo(el: HTMLElement) {
+  // glide, so the depth entrances and the background change play on the way
+  const sc = document.scrollingElement || document.documentElement;
+  const target = focusTop(el);
+  cancelAnimationFrame(glide);
   if (st.rm) { sc.scrollTop = target; return; }
   const from = sc.scrollTop, dist = target - from, dur = Math.min(1600, Math.max(600, Math.abs(dist) * 0.35));
   const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   let t0 = 0;
-  cancelAnimationFrame(glide);
   const tick = (now: number) => {
     if (!t0) t0 = now;
     const k = Math.min(1, (now - t0) / dur);
     sc.scrollTop = from + dist * ease(k);
-    glide = k < 1 ? requestAnimationFrame(tick) : 0;
+    // the steps above may change their hold while we pass them: aim again at the end
+    if (k >= 1) { glide = 0; const t = focusTop(el); if (Math.abs(t - sc.scrollTop) > 2) sc.scrollTop = t; return; }
+    glide = requestAnimationFrame(tick);
   };
   glide = requestAnimationFrame(tick);
 }
+function pick(id: string) {
+  const el = document.getElementById(`mh-${id}-${lang}`);
+  if (el) glideTo(el);
+}
+// links to a part of the page (header, footer, the logo) land on the step composed, like the app dots
+function stepOf(hash: string): HTMLElement | null {
+  const t = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+  return t ? t.closest<HTMLElement>('[data-mh-step]') : null;
+}
+document.addEventListener('click', (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#"]');
+  const el = a && stepOf(a.getAttribute('href')!);
+  if (!a || !el) return;
+  e.preventDefault();
+  if (location.hash !== a.getAttribute('href')) history.pushState(null, '', a.getAttribute('href'));
+  glideTo(el);
+});
 
 function copy(text: string, key: string) {
   navigator.clipboard?.writeText(text).then(() => setState({ copied: key }), () => { /* clipboard not allowed */ });
@@ -288,7 +317,7 @@ function render(): Out {
   const ORD = ['graphing', 'geometry', '3d', 'cas', 'probability', 'scientific', 'rest', 'final'];
   const ci = ORD.indexOf(scene);
   for (const s of ['graphing', 'geometry', '3d', 'cas', 'probability', 'scientific', 'final']) {
-    o['sc_' + s] = scene === s ? 1 : 0;
+    o['sc_' + s] = scene === s ? (DENSE.has(step) ? 0.22 : 1) : 0;
     const si = ORD.indexOf(s);
     o['ss_' + s] = rm ? 1 : scene === s ? Math.round((1 + 0.1 * bp) * 1000) / 1000 : si < ci ? 1.25 : 0.82;
   }
@@ -465,7 +494,14 @@ if (isLanding) {
   wireMcp();
   wireInstall();
   // a link to a section (#connect from the README) lands after the layout above it has settled
-  if (location.hash.length > 1) requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(location.hash.slice(1))?.scrollIntoView()));
+  const land = () => {
+    const el = stepOf(location.hash);
+    if (!el) return;
+    measure(true);
+    (document.scrollingElement || document.documentElement).scrollTop = focusTop(el);
+  };
+  if (location.hash.length > 1) requestAnimationFrame(() => requestAnimationFrame(land));
+  addEventListener('popstate', land);
 } else {
   // the privacy page: only the header changes as you scroll
   const onScroll = () => {
