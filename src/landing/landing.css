@@ -1,0 +1,71 @@
+/* The landing and privacy pages (docs/LANDING.md). Most of the look is inline in the HTML, as the design has it;
+   these are the rules that need selectors, states or container queries. */
+html { background: #0D0E0D; scroll-padding-top: 76px; }
+body { margin: 0; background: #0D0E0D; }
+a { color: #F5F5F5; }
+a:hover { color: #ffffff; }
+a:focus-visible, button:focus-visible { outline: 2px solid #F5F5F5; outline-offset: 3px; border-radius: 6px; }
+
+.mh-grid { --cols: 12; --gut: clamp(16px, 1.8cqi, 28px); }
+.mh-s5 { grid-column: 1 / span 5; }
+.mh-s6 { grid-column: 1 / span 6; }
+.mh-s7 { grid-column: 1 / span 7; }
+.mh-s8 { grid-column: 1 / span 8; }
+.mh-s9 { grid-column: 1 / span 9; }
+.mh-s12 { grid-column: 1 / -1; }
+.mh-two { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); column-gap: var(--gut); row-gap: 36px; align-items: center; }
+.mh-two > .mh-side:first-child { grid-column: 1 / span 5; grid-row: 1; }
+.mh-two > .mh-side:last-child { grid-column: 7 / span 6; grid-row: 1; }
+.mh-flip > .mh-side:first-child { grid-column: 8 / span 5; }
+.mh-flip > .mh-side:last-child { grid-column: 1 / span 6; }
+.mh-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+
+/* the app dots: the name shows on hover and focus only */
+.mh-tip { position: absolute; inset-inline-end: 100%; top: 50%; transform: translateY(-50%); margin-inline-end: 6px; padding: 4px 9px; border-radius: 6px; background: rgba(13, 14, 13, .88); color: #F5F5F5; font-size: 13px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.mh-dot:hover .mh-tip, .mh-dot:focus-visible .mh-tip { opacity: 1; }
+.mh-dot:focus-visible { outline: 2px solid #F5F5F5; outline-offset: 2px; border-radius: 50%; }
+.mh-lang:hover { color: #F5F5F5 !important; }
+
+.mh-btn, .mh-btn2, .mh-mini { transition: filter .2s ease, background-color .2s ease; }
+.mh-btn:hover { filter: brightness(1.1); color: #0D0E0D; }
+.mh-btn2:hover, .mh-mini:hover { background-color: #1d1e1d !important; }
+
+/* the hero graph draws itself once, after the page has painted */
+.mh-draw, .mh-draw2 { stroke-dasharray: 1; }
+@keyframes mh-draw { from { stroke-dashoffset: 1; } }
+@keyframes mh-pop { from { opacity: 0; } }
+.mh-draw { animation: mh-draw 1.8s cubic-bezier(.65, 0, .35, 1) .5s both; }
+.mh-draw2 { animation: mh-draw 1.8s cubic-bezier(.65, 0, .35, 1) 1.1s both; }
+.mh-pop { animation: mh-pop .5s ease 2.7s both; }
+
+@container mh (max-width: 1000px) {
+  .mh-grid { --cols: 8; }
+  .mh-s5, .mh-s6, .mh-s7 { grid-column: 1 / span 6; }
+  .mh-s8, .mh-s9, .mh-s12 { grid-column: 1 / -1; }
+  .mh-two > .mh-side:first-child, .mh-two > .mh-side:last-child { grid-column: 1 / -1 !important; grid-row: auto !important; }
+}
+@container mh (max-width: 760px) {
+  .mh-grid { --cols: 4; }
+  .mh-s5, .mh-s6, .mh-s7, .mh-s8, .mh-s9, .mh-s12 { grid-column: 1 / -1; }
+  .mh-navlinks, .mh-hide-sm { display: none !important; }
+  .mh-scrim { background: rgba(13, 14, 13, .74) !important; }
+  .mh-rail { inset-inline-end: auto !important; inset-inline-start: 50% !important; top: auto !important; bottom: 14px; transform: translateX(-50%) !important; flex-direction: row !important; }
+  [dir=rtl] .mh-rail { transform: translateX(50%) !important; }
+  .mh-tip { inset-inline-end: auto !important; inset-inline-start: 50% !important; top: auto !important; bottom: 100% !important; transform: translateX(-50%) !important; margin: 0 0 4px !important; }
+  [dir=rtl] .mh-tip { transform: translateX(50%) !important; }
+  .mh-col { max-width: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mh-draw, .mh-draw2, .mh-pop { animation: none !important; }
+}
+
+/* privacy page */
+.pv-toc a:hover { color: #F5F5F5 !important; }
+section { scroll-margin-top: 96px; }
+@container mh (max-width: 1000px) {
+  .pv-head, .pv-body { grid-column: 1 / -1 !important; }
+  .pv-side { display: none; }
+}
+@container mh (max-width: 760px) {
+  .pv-grid { padding-top: 120px !important; }
+}

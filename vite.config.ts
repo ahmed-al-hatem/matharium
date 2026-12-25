@@ -114,7 +114,7 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 1600,
     // the landing page at the root and the calculator in app/ (docs/LANDING.md)
-    rollupOptions: { input: { landing: 'index.html', app: 'app/index.html' } },
+    rollupOptions: { input: { landing: 'index.html', 'landing-ar': 'ar/index.html', privacy: 'privacy/index.html', 'privacy-ar': 'ar/privacy/index.html', app: 'app/index.html' } },
   },
   test: {
     environment: 'node',
