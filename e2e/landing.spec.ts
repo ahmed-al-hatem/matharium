@@ -122,3 +122,59 @@ for (const path of ['/', '/ar/']) {
     }
   });
 }
+
+// A link to a part of the page lands with that part composed: in focus, under the header, readable
+async function settled(page: import('@playwright/test').Page) {
+  await expect.poll(async () => {
+    const a = await page.evaluate(() => scrollY);
+    await page.waitForTimeout(250);
+    return (await page.evaluate(() => scrollY)) === a;
+  }, { timeout: 6000 }).toBe(true);
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+}
+async function composed(page: import('@playwright/test').Page, href: string) {
+  const r = await page.evaluate((h) => {
+    const step = document.getElementById(h.slice(1))!.closest('[data-mh-step]')!;
+    const head = step.querySelector('h1, h2')!.getBoundingClientRect();
+    const col = step.querySelector<HTMLElement>('[data-mh-col]')!;
+    const d = document.documentElement;
+    return {
+      top: head.top, bottom: head.bottom, header: document.querySelector('header')!.getBoundingClientRect().bottom, vh: innerHeight,
+      opacity: parseFloat(getComputedStyle(col).opacity), filter: getComputedStyle(col).filter, sw: d.scrollWidth, cw: d.clientWidth, x: scrollX,
+    };
+  }, href);
+  expect(r.top, `${href}: heading under the header`).toBeGreaterThanOrEqual(r.header - 1);
+  expect(r.bottom, `${href}: heading on screen`).toBeLessThanOrEqual(r.vh);
+  expect(r.opacity, `${href}: in focus`).toBeGreaterThan(0.95);
+  expect(r.filter, `${href}: not blurred`).toBe('none');
+  expect(r.sw).toBeLessThanOrEqual(r.cw);
+  expect(r.x).toBe(0);
+}
+for (const path of ['/', '/ar/']) {
+  for (const [width, motion] of [[1920, 'no-preference'], [1280, 'no-preference'], [390, 'no-preference'], [1280, 'reduce']] as const) {
+    test(`${path} header links land on their part composed at ${width}px, motion ${motion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 });
+      await page.goto(path);
+      const links = page.locator('header a[href^="#"], footer a[href^="#"]');
+      for (let i = 0; i < await links.count(); i++) {
+        const link = links.nth(i);
+        if (!(await link.isVisible())) continue;
+        const href = (await link.getAttribute('href'))!;
+        await link.click();
+        await settled(page);
+        await composed(page, href);
+        expect(await page.evaluate(() => location.hash)).toBe(href);
+      }
+    });
+  }
+  test(`${path}#connect opened directly lands on the AI part composed, its background faint`, async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(`${path}#connect`);
+    await settled(page);
+    await composed(page, '#connect');
+    // no app drawing at full strength behind the list of tools
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll<SVGGElement>('svg g[style*="scale("]')]
+      .filter((g) => parseFloat(getComputedStyle(g).opacity) > 0.5).length)).toBe(0);
+  });
+}
