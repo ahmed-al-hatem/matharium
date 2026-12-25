@@ -21,6 +21,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid #F5F5F5; outline-offs
 .mh-two > .mh-side:last-child { grid-column: 7 / span 6; grid-row: 1; }
 .mh-flip > .mh-side:first-child { grid-column: 8 / span 5; }
 .mh-flip > .mh-side:last-child { grid-column: 1 / span 6; }
+/* the AI step: the headline starts at the top, beside the list, with no gap above it */
+#connect .mh-two { align-items: start; }
 .mh-side { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
 
 /* the app dots: the name shows on hover and focus only */
