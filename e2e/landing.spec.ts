@@ -72,3 +72,47 @@ test('the landing page carries its own canonical address and the English preview
   await expect(page.locator('head link[rel=alternate][hreflang=en]')).toHaveAttribute('href', `${SITE}/`);
   await expect(page.locator('head meta[property="og:title"]')).toHaveAttribute('content', /^Matharium: graphing/);
 });
+
+// The steps grow past the window as they pass the camera, and the screenshots keep their own shape
+for (const path of ['/', '/ar/']) {
+  for (const width of [1920, 1280, 390]) {
+    test(`${path} never scrolls sideways at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width < 600 ? 844 : 1000 });
+      await page.goto(path);
+      const total = await page.evaluate(() => document.documentElement.scrollHeight);
+      for (let y = 0; y < total; y += 400) {
+        const r = await page.evaluate(async (top) => {
+          window.scrollTo(0, top);
+          await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+          const d = document.documentElement;
+          return { sw: d.scrollWidth, cw: d.clientWidth, x: window.scrollX };
+        }, y);
+        expect(r.sw, `page width at y=${y}`).toBeLessThanOrEqual(r.cw);
+        expect(r.x).toBe(0);
+      }
+    });
+  }
+
+  test(`${path}#connect lands on the AI section without moving the page sideways`, async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(`${path}#connect`);
+    await expect(page.locator('#connect h2')).toBeInViewport();
+    expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    for (const link of await page.locator('header a[href^="#"]').all()) {
+      await link.click();
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => window.scrollX)).toBe(0);
+    }
+  });
+
+  test(`${path} shows the screenshots in their own proportions`, async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.goto(path);
+    for (const img of await page.locator('img').all()) {
+      await img.scrollIntoViewIfNeeded();
+      await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+      const r = await img.evaluate((el: HTMLImageElement) => ({ shown: el.clientWidth / el.clientHeight, own: el.naturalWidth / el.naturalHeight }));
+      expect(Math.abs(r.shown / r.own - 1)).toBeLessThan(0.02);
+    }
+  });
+}
