@@ -8,7 +8,7 @@
  * The page carries no math library: the curves, the triangle, the surface and the normal curve are drawn here with
  * plain arithmetic, and the formulas in the background are text.
  */
-import { MCP_CONFIG, MCPB_URL, REMOTE_MCP_URL, claudeCodeCommand, codexCommand, cursorLink, lmStudioLink, vscodeLink } from '../io/mcpLinks';
+import { MCP_CONFIG, MCPB_URL, REMOTE_MCP_URL, agentPrompt, claudeCodeCommand, codexCommand, cursorLink, lmStudioLink, vscodeLink } from '../io/mcpLinks';
 
 type Out = Record<string, unknown>;
 type Binding = { el: Element; kind: 'a' | 's'; name: string; tpl: string; last?: string };
@@ -26,8 +26,8 @@ const NAMES: Record<string, Record<string, string>> = {
   ar: { graphing: 'الرسم البياني', geometry: 'الهندسة', '3d': 'الرسم ثلاثي الأبعاد', cas: 'الجبر الرمزي', probability: 'الاحتمالات', scientific: 'العلمية' },
 };
 const TEXT = {
-  en: { copy: 'Copy', copied: 'Copied', copyCfg: 'Copy config', cont: 'Continue: ' },
-  ar: { copy: 'نسخ', copied: 'تم النسخ', copyCfg: 'نسخ الإعداد', cont: 'تابِع: ' },
+  en: { copy: 'Copy', copied: 'Copied', copyCfg: 'Copy config', copyPrompt: 'Copy prompt', cont: 'Continue: ' },
+  ar: { copy: 'نسخ', copied: 'تم النسخ', copyCfg: 'نسخ الإعداد', copyPrompt: 'نسخ الطلب', cont: 'تابِع: ' },
 };
 
 const root = document.querySelector<HTMLElement>('.mh-root');
@@ -361,6 +361,11 @@ function render(): Out {
   o.copyCode = () => copy(claudeCodeCommand(), 'code');
   o.copyCodex = () => copy(codexCommand(), 'codex');
   o.copyCfg = () => copy(MCP_CONFIG, 'cfg');
+  // as in the app's Connect dialog: a ready request that the agent follows to install the server itself
+  o.codePromptLabel = st.copied === 'codePrompt' ? T.copied : T.copyPrompt;
+  o.codexPromptLabel = st.copied === 'codexPrompt' ? T.copied : T.copyPrompt;
+  o.copyCodePrompt = () => copy(agentPrompt('claudeCode', lang), 'codePrompt');
+  o.copyCodexPrompt = () => copy(agentPrompt('codex', lang), 'codexPrompt');
   return o;
 }
 

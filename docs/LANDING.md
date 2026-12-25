@@ -50,7 +50,7 @@ With reduced motion, everything is shown in place and nothing moves.
   every key from the scroll position; `apply()` writes the ones that changed.
 - **Both languages.** English and Arabic are separate HTML files with the same structure: a change to one is made to
   the other too. The Arabic page draws the scene mirrored (`dir="rtl"`).
-- **The AI section** takes its install links from `src/io/mcpLinks.ts`, like the app's Connect dialog. Claude on the
+- **The AI section** takes its install links, commands and ready agent requests (Copy prompt) from `src/io/mcpLinks.ts`, like the app's Connect dialog. Claude on the
   web and ChatGPT show "Soon" until `VITE_MCP_REMOTE_URL` is set at build time.
 - **Install app** opens the browser's install prompt where there is one (Chrome, Edge, Android) and otherwise opens
   the calculator, which has its own install button.
