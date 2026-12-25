@@ -19,7 +19,7 @@ export const test = base.extend({
 export { expect };
 
 export async function open(page: Page) {
-  await page.goto('/');
+  await page.goto('/app/');
   await page.waitForFunction(() => !!(window as any).__matharium);
 }
 

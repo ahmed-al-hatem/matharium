@@ -5,11 +5,11 @@ const SITE = 'https://matharium.ahmadhatem.dev';
 const meta = (page: import('@playwright/test').Page, attr: 'property' | 'name', key: string) =>
   page.locator(`head meta[${attr}="${key}"]`).getAttribute('content');
 
-test('the page carries the link-preview and search tags, with absolute addresses', async ({ page }) => {
+test('the calculator carries the link-preview and search tags, with absolute addresses', async ({ page }) => {
   await open(page);
   expect(await page.content()).not.toContain('%SITE_URL%');
-  expect(await page.locator('head link[rel=canonical]').getAttribute('href')).toBe(`${SITE}/`);
-  expect(await meta(page, 'property', 'og:url')).toBe(`${SITE}/`);
+  expect(await page.locator('head link[rel=canonical]').getAttribute('href')).toBe(`${SITE}/app/`);
+  expect(await meta(page, 'property', 'og:url')).toBe(`${SITE}/app/`);
   expect(await meta(page, 'property', 'og:title')).toMatch(/^Matharium/);
   expect(await meta(page, 'property', 'og:description')).toBeTruthy();
   // the card's address carries a hash of its files, so chat apps fetch a changed card instead of a cached one
@@ -28,14 +28,14 @@ test('the page carries the link-preview and search tags, with absolute addresses
   expect(await meta(page, 'name', 'twitter:image')).toBe(image);
   expect(await page.locator('head meta[name=robots]').count()).toBe(0); // the official site is indexed
   const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
-  expect(ld).toMatchObject({ '@type': 'WebApplication', name: 'Matharium', url: `${SITE}/`, isAccessibleForFree: true });
+  expect(ld).toMatchObject({ '@type': 'WebApplication', name: 'Matharium', url: `${SITE}/app/`, isAccessibleForFree: true });
 });
 
 test('the tab title names the open app, in the interface language', async ({ page }) => {
   await open(page);
   expect((await state(page)).mode).toBe('graphing');
   await expect(page).toHaveTitle('Graphing Calculator — Matharium');
-  await page.goto('/#/cas');
+  await page.goto('/app/#/cas');
   await expect(page).toHaveTitle('CAS Calculator — Matharium');
   await page.evaluate(() => (window as any).__matharium.getState().setSettings({ lang: 'ar' }));
   await expect(page).toHaveTitle('حاسبة الجبر الرمزي — Matharium');
@@ -45,7 +45,7 @@ test('the tab title names the open app, in the interface language', async ({ pag
 plain('a saved Arabic choice turns the page right-to-left before the app loads', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('matharium.lang', 'ar'));
   await page.route('**/src/main.tsx', (r) => r.abort());
-  await page.goto('/');
+  await page.goto('/app/');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
 });
@@ -55,7 +55,7 @@ plain.describe('in an Arabic browser', () => {
   plain('a first visit stays English and left-to-right', async ({ page }) => {
     expect(await page.evaluate(() => navigator.language)).toBe('ar-SY');
     await page.route('**/src/main.tsx', (r) => r.abort());
-    await page.goto('/');
+    await page.goto('/app/');
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   });

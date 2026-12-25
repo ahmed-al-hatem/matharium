@@ -37,6 +37,7 @@ UI; CI always runs it.
 
 | Path | What |
 |---|---|
+| `index.html`, `app/index.html` | The landing page at the root and the calculator in `app/` (docs/LANDING.md). |
 | `src/apps/registry.ts` | The six apps: rail sections, main component (lazy), keyboard, settings tabs, `migrateData`. |
 | `src/apps/{scientific,cas,probability}/` | The three apps with their own UI and state (`data.ts` holds each one's saved data and migration). |
 | `src/apps/cas/` | CAS: `engine.ts` (nerdamer handlers), `cas.worker.ts` (runs it off the main thread), `client.ts` (the hook the UI uses). |

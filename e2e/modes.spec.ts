@@ -76,6 +76,6 @@ test('the Connect button and a #connect link open the AI install dialog, with an
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
-  await page.goto('/#connect');
+  await page.goto('/app/#connect');
   await expect(page.getByRole('dialog', { name: 'Connect Matharium to your AI assistant' })).toBeVisible();
 });
