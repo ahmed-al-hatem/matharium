@@ -37,5 +37,6 @@ registry checks that against the version on npm, so list a version only after it
 3. `mcp-publisher publish`.
 
 Listing is what makes the install pages complete. VS Code shows a logo, description and README only for servers in its
-gallery, which GitHub fills from this registry; an install link alone shows the name and the command. Once listed, the
-VS Code button can add `"gallery": true` with the name `io.github.ahmed-al-hatem/matharium` to open the full page.
+gallery, which GitHub fills from this registry; an install link alone shows the name and the command. The VS Code
+button sends `"gallery": true` with the name `io.github.ahmed-al-hatem/matharium` (`MCP_REGISTRY_NAME` in
+`src/io/mcpLinks.ts`), so it opens that full page; keep the name in step if it ever changes.
