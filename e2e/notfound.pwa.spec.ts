@@ -21,7 +21,7 @@ test('an unknown address answers 404 with the English page, and opens the calcul
   const base = new URL(test.info().project.use.baseURL!).pathname;
   await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute('href', base);
   await page.getByRole('link', { name: 'Open calculator' }).click();
-  await page.waitForFunction(() => !!(window as any).__matharium);
+  await expect(page.locator('.topbar')).toBeVisible(); // the calculator (its test hook exists only in dev builds)
   expect(new URL(page.url()).pathname).toBe(`${base}app/`);
 });
 
@@ -51,7 +51,7 @@ test('the real pages and old links still answer 200', async ({ page }) => {
     expect((await page.goto(p))!.status(), p).toBe(200);
   }
   await page.goto('./#/cas');
-  await page.waitForFunction(() => !!(window as any).__matharium);
+  await expect(page.locator('.topbar')).toBeVisible(); // the calculator (its test hook exists only in dev builds)
   expect(new URL(page.url()).pathname).toMatch(/\/app\/$/);
 });
 
