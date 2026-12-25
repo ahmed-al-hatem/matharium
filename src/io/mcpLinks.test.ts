@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentPrompt, claudeCodeCommand, codexCommand, cursorLink, lmStudioLink, localItems, MCP_CONFIG, MCPB_URL, vscodeLink } from './mcpLinks';
+import { agentPrompt, claudeCodeCommand, codexCommand, cursorLink, lmStudioLink, localItems, MCP_CONFIG, MCP_REGISTRY_NAME, MCPB_URL, vscodeLink } from './mcpLinks';
 
 const config = (b64: string) => JSON.parse(atob(decodeURIComponent(b64)));
 
@@ -11,12 +11,14 @@ describe('MCP install links', () => {
     expect(JSON.parse(atob(url.searchParams.get('config')!))).toEqual({ command: 'npx', args: ['-y', 'matharium-mcp'] });
   });
 
-  it('VS Code: vscode:mcp/install with URL-encoded JSON, behind vscode.dev/redirect', () => {
+  it('VS Code: vscode:mcp/install with the registry name and gallery: true, behind vscode.dev/redirect', () => {
     const url = new URL(vscodeLink());
     expect(url.origin + url.pathname).toBe('https://vscode.dev/redirect');
     const inner = url.searchParams.get('url')!;
     expect(inner.startsWith('vscode:mcp/install?')).toBe(true);
-    expect(JSON.parse(decodeURIComponent(inner.slice('vscode:mcp/install?'.length)))).toEqual({ name: 'matharium', type: 'stdio', command: 'npx', args: ['-y', 'matharium-mcp'] });
+    expect(JSON.parse(decodeURIComponent(inner.slice('vscode:mcp/install?'.length)))).toEqual({
+      name: 'io.github.ahmed-al-hatem/matharium', gallery: true, type: 'stdio', command: 'npx', args: ['-y', 'matharium-mcp'],
+    });
     expect(new URL(vscodeLink(true)).searchParams.get('url')!.startsWith('vscode-insiders:mcp/install?')).toBe(true);
   });
 
@@ -49,5 +51,13 @@ describe('MCP install links', () => {
     }
     expect(agentPrompt('codex', 'ar')).toMatch(/ثبّت لي/);
     expect(localItems('ar').find((i) => i.id === 'codex')).toMatchObject({ kind: 'copy', text: codexCommand(), prompt: agentPrompt('codex', 'ar') });
+  });
+
+  it('the VS Code link uses the name the server is listed under in the MCP Registry', async () => {
+    const { readFileSync } = await import('node:fs');
+    const serverJson = JSON.parse(readFileSync(new URL('../../mcp/server.json', import.meta.url), 'utf8'));
+    const pkg = JSON.parse(readFileSync(new URL('../../mcp/package.json', import.meta.url), 'utf8'));
+    expect(MCP_REGISTRY_NAME).toBe(serverJson.name);
+    expect(MCP_REGISTRY_NAME).toBe(pkg.mcpName);
   });
 });

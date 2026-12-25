@@ -36,9 +36,17 @@ export function cursorLink(): string {
   return `https://cursor.com/install-mcp?name=${MCP_NAME}&config=${encodeURIComponent(base64(JSON.stringify(LOCAL_SERVER)))}`;
 }
 
-/** VS Code: vscode:mcp/install?<URL-encoded JSON>, behind vscode.dev/redirect so that it works from a web page. */
+/** The server's name in the official MCP Registry (mcp/server.json, and mcpName in mcp/package.json). */
+export const MCP_REGISTRY_NAME = 'io.github.ahmed-al-hatem/matharium';
+
+/**
+ * VS Code: vscode:mcp/install?<URL-encoded JSON>, behind vscode.dev/redirect so that it works from a web page.
+ * With "gallery": true and the registry name, VS Code looks the server up in its MCP gallery and opens the full page
+ * (logo, description, README); where the gallery is off or does not list it, it installs from this same config instead.
+ */
 export function vscodeLink(insiders = false): string {
-  const inner = `${insiders ? 'vscode-insiders' : 'vscode'}:mcp/install?${encodeURIComponent(JSON.stringify({ name: MCP_NAME, type: 'stdio', ...LOCAL_SERVER }))}`;
+  const payload = { name: MCP_REGISTRY_NAME, gallery: true, type: 'stdio', ...LOCAL_SERVER };
+  const inner = `${insiders ? 'vscode-insiders' : 'vscode'}:mcp/install?${encodeURIComponent(JSON.stringify(payload))}`;
   return `https://vscode.dev/redirect?url=${encodeURIComponent(inner)}`;
 }
 
