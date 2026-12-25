@@ -102,6 +102,8 @@ export function TopBar({ displayName, onHelp, onTemplates, onWorksheet, onConnec
             <button onClick={run(shareLink)}><Icon.share />{t('share')}</button>
             <button onClick={run(onConnect)}><Icon.connect />{t('connect')}</button>
             <button onClick={run(onHelp)}><Icon.help />{t('help')}</button>
+            {/* the landing page, in the interface language (docs/LANDING.md) */}
+            <button onClick={run(() => location.assign(st.settings.lang === 'ar' ? '../ar/' : '../'))}><Icon.home />{t('about')}</button>
           </nav>
         </>
       )}

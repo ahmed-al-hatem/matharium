@@ -13,7 +13,7 @@ for (const route of ['graphing', 'cas', 'probability', 'scientific']) {
     test(`Arabic ${route} at ${width}px has no sideways scrolling`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await arabic(page);
-      await page.goto(`/#/${route}`);
+      await page.goto(`/app/#/${route}`);
       await page.waitForFunction(() => !!(window as any).__matharium);
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -24,7 +24,7 @@ for (const route of ['graphing', 'cas', 'probability', 'scientific']) {
 
 test('Arabic CAS hint reads right to left, typed math left to right', async ({ page }) => {
   await arabic(page);
-  await page.goto('/#/cas');
+  await page.goto('/app/#/cas');
   const row = page.getByRole('textbox', { name: 'الصف 1' });
   await expect(row).toBeVisible();
   // the example command is isolated, so "Factor(x^4 - 1)" keeps its brackets in the Arabic sentence

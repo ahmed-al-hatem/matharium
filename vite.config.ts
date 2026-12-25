@@ -61,7 +61,8 @@ export default defineConfig({
         name: 'Matharium',
         short_name: 'Matharium',
         description: 'Free math calculators: graphing, geometry, 3D, CAS, probability and scientific. Works offline, in English and Arabic.',
-        start_url: '.',
+        // the calculator lives in app/; the landing page at the root is part of the same installed app's scope
+        start_url: 'app/',
         scope: '.',
         display: 'standalone',
         theme_color: '#000000',
@@ -82,8 +83,8 @@ export default defineConfig({
           ['cas', 'CAS Calculator', 'CAS'],
           ['probability', 'Probability Calculator', 'Probability'],
           ['scientific', 'Scientific Calculator', 'Scientific'],
-        ].map(([id, name, short_name]) => ({ name, short_name, url: `./#/${id}`, icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }] })),
-        file_handlers: [{ action: '.', accept: { 'application/x-matharium+json': ['.mth'] } }],
+        ].map(([id, name, short_name]) => ({ name, short_name, url: `app/#/${id}`, icons: [{ src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' }] })),
+        file_handlers: [{ action: 'app/', accept: { 'application/x-matharium+json': ['.mth'] } }],
       },
       workbox: {
         // app code (incl. the lazy 3D chunk), KaTeX fonts and the latin/arabic font subsets work offline
@@ -91,7 +92,9 @@ export default defineConfig({
         // the link-preview card is for chat apps, not for the app: keep it out of every visitor's offline cache
         globIgnores: ['**/node_modules/**/*', 'og/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        navigateFallback: 'index.html',
+        // the pages (landing, app/, …) are precached by their own addresses; anything else under app/ opens the calculator
+        navigateFallback: 'app/index.html',
+        navigateFallbackAllowlist: [/\/app\//],
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
@@ -108,7 +111,11 @@ export default defineConfig({
   // nerdamer is imported only by the CAS worker, so the dev server would find it on first use and reload
   // mid-session (a cold CI run lost its first CAS computation that way); pre-bundle it at startup instead
   optimizeDeps: { include: ['nerdamer'] },
-  build: { chunkSizeWarningLimit: 1600 },
+  build: {
+    chunkSizeWarningLimit: 1600,
+    // the landing page at the root and the calculator in app/ (docs/LANDING.md)
+    rollupOptions: { input: { landing: 'index.html', 'landing-ar': 'ar/index.html', privacy: 'privacy/index.html', 'privacy-ar': 'ar/privacy/index.html', app: 'app/index.html' } },
+  },
   test: {
     environment: 'node',
     exclude: ['e2e/**', 'node_modules/**', 'mcp/**'],

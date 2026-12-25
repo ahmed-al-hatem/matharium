@@ -9,7 +9,7 @@ test('is installable and keeps working offline', async ({ page, context }) => {
   const { origin, pathname: base } = new URL(test.info().project.use.baseURL!); // http://localhost:4173/ (see playwright.config.ts)
   page.on('request', (r) => { if (!r.url().startsWith(`${origin}/`)) external.push(r.url()); });
 
-  await page.goto('./');
+  await page.goto('./app/');
   await expect(page.locator('.topbar')).toBeVisible();
 
   // manifest
@@ -17,11 +17,11 @@ test('is installable and keeps working offline', async ({ page, context }) => {
   const manifestUrl = new URL(href!, page.url()).href;
   expect(manifestUrl).toBe(`${origin}${base}manifest.webmanifest`);
   const manifest = await (await page.request.get(manifestUrl)).json();
-  expect(manifest).toMatchObject({ name: 'Matharium', display: 'standalone', start_url: '.', scope: '.' });
+  expect(manifest).toMatchObject({ name: 'Matharium', display: 'standalone', start_url: 'app/', scope: '.' });
   expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === 'maskable')).toBe(true);
   // one shortcut per app of the suite, opening it by deep link
   expect(manifest.shortcuts.map((s: { url: string }) => s.url)).toEqual(
-    ['graphing', 'geometry', '3d', 'cas', 'probability', 'scientific'].map((id) => `./#/${id}`));
+    ['graphing', 'geometry', '3d', 'cas', 'probability', 'scientific'].map((id) => `app/#/${id}`));
   for (const icon of manifest.icons) {
     expect((await page.request.get(new URL(icon.src, manifestUrl).href)).ok(), icon.src).toBe(true);
   }
@@ -52,7 +52,7 @@ test('is installable and keeps working offline', async ({ page, context }) => {
 });
 
 test('first CAS use computes a derivative offline after caching Graphing', async ({ page, context }) => {
-  await page.goto('./#/graphing');
+  await page.goto('./app/#/graphing');
   await expect(page.locator('.app-title')).toHaveText('Graphing Calculator');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
@@ -70,7 +70,7 @@ test('first CAS use computes a derivative offline after caching Graphing', async
 test('Arabic CAS distinguishes jumps, unknown parameters and values offline at 360px', async ({ page, context }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.addInitScript(() => localStorage.setItem('matharium.lang', 'ar'));
-  await page.goto('./#/graphing');
+  await page.goto('./app/#/graphing');
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
