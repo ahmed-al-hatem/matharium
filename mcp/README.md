@@ -18,7 +18,7 @@ You need [Node.js](https://nodejs.org) 20 or later. The assistant starts the ser
 app (Claude Desktop, Claude Code, Codex, Cursor, VS Code, LM Studio). The same buttons:
 
 [![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)]()
-[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_server-0098FF?style=flat-square)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522matharium%2522%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522matharium-mcp%2522%255D%257D)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_server-0098FF?style=flat-square)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522io.github.ahmed-al-hatem%252Fmatharium%2522%252C%2522gallery%2522%253Atrue%252C%2522type%2522%253A%2522stdio%2522%252C%2522command%2522%253A%2522npx%2522%252C%2522args%2522%253A%255B%2522-y%2522%252C%2522matharium-mcp%2522%255D%257D)
 [![Claude Desktop extension](https://img.shields.io/badge/Claude_Desktop-Download_.mcpb-D97757?style=flat-square)](https://github.com/ahmed-al-hatem/matharium/releases/latest/download/matharium-mcp.mcpb)
 
 Or set it up by hand:
