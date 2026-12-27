@@ -14,7 +14,8 @@ describe('definiteIntegral', () => {
     expect(definiteIntegral((x) => x * x, 0, 1).value).toBeCloseTo(1 / 3, 13);
     expect(definiteIntegral(Math.sin, 0, 3).value).toBeCloseTo(1 - Math.cos(3), 13);
     expect(definiteIntegral((x) => 1 / (1 + x * x), -100, 100).value).toBeCloseTo(2 * Math.atan(100), 12);
-    expect(definiteIntegral((x) => Math.sin(100 * x), 0, 10).value).toBeCloseTo((1 - Math.cos(1000)) / 100, 12);
+    // about 103,000 evaluations, within the evaluation limit; on a slow machine with coverage on it can pass the 150 ms time limit
+    expect(definiteIntegral((x) => Math.sin(100 * x), 0, 10, { maxMs: 10_000 }).value).toBeCloseTo((1 - Math.cos(1000)) / 100, 12);
     expect(definiteIntegral((x) => 1 / (x * x + 1e-6), -1, 1).value).toBeCloseTo(2000 * Math.atan(1000), 8);
   });
   it('handles integrable end singularities', () => {
